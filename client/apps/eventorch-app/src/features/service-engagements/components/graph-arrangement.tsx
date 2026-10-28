@@ -4,9 +4,9 @@ import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/primitives/toggle-group";
+  SegmentedControl,
+  SegmentedControlOption,
+} from "@eventorch/ui/components/workflow-controls";
 
 const solidActiveClassName =
   "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background data-[state=on]:hover:bg-foreground";
@@ -36,7 +36,7 @@ export function ArrangementToggle({
   readonly value: GraphArrangement;
 }) {
   return (
-    <ToggleGroup
+    <SegmentedControl
       aria-label="Arrange graph"
       className={className}
       onValueChange={(next) => {
@@ -48,7 +48,7 @@ export function ArrangementToggle({
       variant="outline"
     >
       {GRAPH_ARRANGEMENTS.map((arrangement) => (
-        <ToggleGroupItem
+        <SegmentedControlOption
           aria-label={`Arrange by ${arrangement.label}`}
           className={cn(
             "px-3",
@@ -59,9 +59,9 @@ export function ArrangementToggle({
         >
           <Icon name={arrangement.icon} size={13} />
           <span className="text-xs">{arrangement.label}</span>
-        </ToggleGroupItem>
+        </SegmentedControlOption>
       ))}
-    </ToggleGroup>
+    </SegmentedControl>
   );
 }
 
@@ -100,7 +100,7 @@ export function OrientationToggle({
   readonly value: GraphOrientation;
 }) {
   return (
-    <ToggleGroup
+    <SegmentedControl
       aria-label="Set graph flow direction"
       className={className}
       onValueChange={(next) => {
@@ -112,7 +112,7 @@ export function OrientationToggle({
       variant="outline"
     >
       {GRAPH_ORIENTATIONS.map((orientation) => (
-        <ToggleGroupItem
+        <SegmentedControlOption
           aria-label={orientation.ariaLabel}
           className={cn(
             "px-3",
@@ -122,9 +122,9 @@ export function OrientationToggle({
           value={orientation.value}
         >
           <span className="text-xs">{orientation.label}</span>
-        </ToggleGroupItem>
+        </SegmentedControlOption>
       ))}
-    </ToggleGroup>
+    </SegmentedControl>
   );
 }
 
@@ -163,7 +163,7 @@ export function OverlayToggle({
   readonly value: readonly GraphOverlay[];
 }) {
   return (
-    <ToggleGroup
+    <SegmentedControl
       aria-label="Highlight graph information"
       className={className}
       onValueChange={(next) => onChange(next as GraphOverlay[])}
@@ -173,7 +173,7 @@ export function OverlayToggle({
       variant="outline"
     >
       {GRAPH_OVERLAYS.map((overlay) => (
-        <ToggleGroupItem
+        <SegmentedControlOption
           aria-label={overlay.ariaLabel}
           className={cn(
             "px-3",
@@ -184,8 +184,8 @@ export function OverlayToggle({
         >
           <Icon name={overlay.icon} size={13} />
           <span className="text-xs">{overlay.label}</span>
-        </ToggleGroupItem>
+        </SegmentedControlOption>
       ))}
-    </ToggleGroup>
+    </SegmentedControl>
   );
 }

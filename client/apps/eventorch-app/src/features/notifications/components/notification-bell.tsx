@@ -16,16 +16,12 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { formatTimestamp } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@eventorch/ui/primitives/popover";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { PopoverPanel } from "@eventorch/ui/components/popover-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useRouter } from "next/navigation";
 
 export function formatNotificationTime(iso: string): string {
@@ -171,8 +167,10 @@ export function NotificationBell({
   };
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <PopoverPanel
+      align="end"
+      contentClassName="w-[min(24rem,calc(100vw-2rem))] p-0"
+      trigger={
         <ActionButton
           ariaLabel={
             unreadCount > 0
@@ -194,11 +192,8 @@ export function NotificationBell({
             </span>
           ) : null}
         </ActionButton>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="w-[min(24rem,calc(100vw-2rem))] p-0"
-      >
+      }
+    >
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
             <p className="m-0 text-sm font-semibold text-foreground">
@@ -224,14 +219,14 @@ export function NotificationBell({
           {notificationsQuery.isPending ? (
             <div aria-label="Loading notifications" className="space-y-2 py-1">
               {Array.from({ length: 3 }).map((_, index) => (
-                <Skeleton className="h-20 w-full" key={index} />
+                <LoadingSkeleton className="h-20 w-full" key={index} />
               ))}
             </div>
           ) : notificationsQuery.isError ? (
-            <Alert variant="destructive">
+            <InlineNotice tone="danger" role="alert">
               <Icon name="Danger" />
-              <AlertTitle>Notifications could not load</AlertTitle>
-              <AlertDescription>
+              <InlineNoticeTitle>Notifications could not load</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 <span>Check your connection and try again.</span>
                 <ActionButton
                   onClick={() => void notificationsQuery.refetch()}
@@ -241,8 +236,8 @@ export function NotificationBell({
                 >
                   Try again
                 </ActionButton>
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : notifications.length === 0 ? (
             <EmptyState
               align="start"
@@ -275,7 +270,6 @@ export function NotificationBell({
             View all notifications
           </ActionButton>
         </div>
-      </PopoverContent>
-    </Popover>
+    </PopoverPanel>
   );
 }

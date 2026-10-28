@@ -6,14 +6,7 @@ import {
   type EventCapability,
 } from "@eventorch/api/contracts/corporate-planning";
 import { ActionButton } from "@eventorch/ui/components/action-button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/primitives/dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { useState } from "react";
 
 interface SelectServiceCapabilityDialogProps {
@@ -43,32 +36,13 @@ export function SelectServiceCapabilityDialog({
   const [selected, setSelected] = useState<EventCapability | null>(null);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Which capability delivers this?</DialogTitle>
-          <DialogDescription>
-            The service reports under this heading, and its spend rolls up to
-            the same one on the budget.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="grid gap-2 py-2 sm:grid-cols-2">
-          {EVENT_CAPABILITIES.map((capability) => (
-            <ActionButton
-              className="justify-start"
-              key={capability}
-              size="sm"
-              type="button"
-              variant={selected === capability ? "default" : "outline"}
-              onClick={() => setSelected(capability)}
-            >
-              {CAPABILITY_LABELS[capability]}
-            </ActionButton>
-          ))}
-        </div>
-
-        <DialogFooter>
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Which capability delivers this?"
+      description="The service reports under this heading, and its spend rolls up to the same one on the budget."
+      footer={
+        <div className="flex justify-end gap-2">
           <ActionButton
             size="default"
             type="button"
@@ -89,8 +63,23 @@ export function SelectServiceCapabilityDialog({
           >
             Continue
           </ActionButton>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      }
+    >
+        <div className="grid gap-2 py-2 sm:grid-cols-2">
+          {EVENT_CAPABILITIES.map((capability) => (
+            <ActionButton
+              className="justify-start"
+              key={capability}
+              size="sm"
+              type="button"
+              variant={selected === capability ? "default" : "outline"}
+              onClick={() => setSelected(capability)}
+            >
+              {CAPABILITY_LABELS[capability]}
+            </ActionButton>
+          ))}
+        </div>
+    </AppDialog>
   );
 }

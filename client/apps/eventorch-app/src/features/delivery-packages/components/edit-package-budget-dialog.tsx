@@ -9,9 +9,12 @@ import type {
 } from "@eventorch/api/contracts/coordination-commercial";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useState } from "react";
 
 interface EditPackageBudgetDialogProps {
@@ -100,39 +103,43 @@ export function EditPackageBudgetDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <Field>
-          <FieldLabel htmlFor="edit-budget-amount">Planned amount</FieldLabel>
-          <Input
+        <FormControl>
+          <FormControlLabel htmlFor="edit-budget-amount">
+            Planned amount
+          </FormControlLabel>
+          <TextInput
             id="edit-budget-amount"
             min="0"
             type="number"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
-        </Field>
+        </FormControl>
         <p className="text-xs text-foreground-muted">
           Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this in
           package setup.
         </p>
-        <Field>
-          <FieldLabel htmlFor="edit-budget-notes">Planning notes</FieldLabel>
-          <Textarea
+        <FormControl>
+          <FormControlLabel htmlFor="edit-budget-notes">
+            Planning notes
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-budget-notes"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-budget-reason">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-budget-reason">
             Why is this changing?
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-budget-reason"
             placeholder="For example: supplier research gave us a firmer working allowance."
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

@@ -2,11 +2,10 @@
 
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
-  Alert,
-  AlertDescription,
-  AlertDismiss,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import { useRouter } from "next/navigation";
 
 interface InviteTeamNudgeProps {
@@ -24,10 +23,13 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
 
   return (
     <>
-      <Alert data-tour="invite-team-nudge" variant="info">
-        <AlertDismiss onDismiss={onDismiss} />
-        <AlertTitle>Invite your team</AlertTitle>
-        <AlertDescription>
+      <InlineNotice
+        data-tour="invite-team-nudge"
+        onDismiss={onDismiss}
+        tone="info"
+       role="status">
+        <InlineNoticeTitle>Invite your team</InlineNoticeTitle>
+        <InlineNoticeDescription>
           <p>
             Add people to your organization, then assign them to this event from
             the People page.
@@ -45,8 +47,8 @@ export function InviteTeamNudge({ eventId, onDismiss }: InviteTeamNudgeProps) {
           >
             Manage organization members
           </ActionButton>
-        </AlertDescription>
-      </Alert>
+        </InlineNoticeDescription>
+      </InlineNotice>
     </>
   );
 }

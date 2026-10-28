@@ -9,16 +9,19 @@ import type {
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface PackageDependencyHandoffCardProps {
@@ -98,7 +101,7 @@ export function PackageDependencyHandoffCard({
               : `From: ${counterpartName}`
             : `Related: ${counterpartName}`}
         </p>
-        <Badge
+        <StatusPill
           className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
           variant={
             dependency.status === "ACTIVE"
@@ -109,7 +112,7 @@ export function PackageDependencyHandoffCard({
           }
         >
           {activeStatusLabel}
-        </Badge>
+        </StatusPill>
       </div>
 
       <details className="mt-2 text-xs">
@@ -150,33 +153,33 @@ export function PackageDependencyHandoffCard({
           </div>
 
           {editingOwner && isActive && outgoing && canManageOwner ? (
-            <Field className="mt-2">
-              <FieldLabel htmlFor={`handoff-owner-${dependency.id}`}>
+            <FormControl className="mt-2">
+              <FormControlLabel htmlFor={`handoff-owner-${dependency.id}`}>
                 Choose an owner
-              </FieldLabel>
-              <Select
+              </FormControlLabel>
+              <SelectControl
                 disabled={isSavingOwner}
                 value={dependency.ownerPackageMemberId ?? undefined}
                 onValueChange={(value) => void assignOwner(value)}
               >
-                <SelectTrigger
+                <SelectControlTrigger
                   className="h-8 text-xs"
                   id={`handoff-owner-${dependency.id}`}
                 >
-                  <SelectValue placeholder="Select an owner" />
-                </SelectTrigger>
-                <SelectContent>
+                  <SelectControlValue placeholder="Select an owner" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {ownerOptions.map((option) => (
-                    <SelectItem
+                    <SelectControlItem
                       key={option.packageMemberId}
                       value={option.packageMemberId}
                     >
                       {option.name}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
           ) : null}
         </div>
       ) : null}
@@ -248,11 +251,11 @@ export function PackageDependencyHandoffCard({
             This records the planner’s confirmation for the timeline. It does
             not automatically verify the work itself.
           </InlineNotice>
-          <Field>
-            <FieldLabel htmlFor={`fulfillment-note-${dependency.id}`}>
+          <FormControl>
+            <FormControlLabel htmlFor={`fulfillment-note-${dependency.id}`}>
               What was handed over?
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               autoFocus
               className="min-h-24"
               id={`fulfillment-note-${dependency.id}`}
@@ -264,7 +267,7 @@ export function PackageDependencyHandoffCard({
             <p className="m-0 text-xs text-foreground-muted">
               {fulfillmentNote.length}/1000 characters
             </p>
-          </Field>
+          </FormControl>
         </div>
       </AppDialog>
     </article>

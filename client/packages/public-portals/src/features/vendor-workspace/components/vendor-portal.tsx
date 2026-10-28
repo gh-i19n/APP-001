@@ -2,14 +2,16 @@
 
 import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
+import {
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import { Tag } from "@eventorch/ui/components/tag";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Separator } from "@eventorch/ui/primitives/separator";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
 import { useState, type FormEvent } from "react";
 import {
   useDeclineVendorRequest,
@@ -253,10 +255,10 @@ export function VendorPortal({ token }: { readonly token: string }) {
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         {isLoading ? (
           <div className="space-y-4">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-            <Skeleton className="h-40 rounded-xl" />
-            <Skeleton className="h-40 rounded-xl" />
+            <LoadingSkeleton className="h-8 w-2/3" />
+            <LoadingSkeleton className="h-4 w-1/2" />
+            <LoadingSkeleton className="h-40 rounded-xl" />
+            <LoadingSkeleton className="h-40 rounded-xl" />
           </div>
         ) : null}
 
@@ -293,9 +295,9 @@ export function VendorPortal({ token }: { readonly token: string }) {
                   </p>
                 </div>
                 {portal.eventDate ? (
-                  <Badge className="text-xs" variant="outline">
+                  <Tag className="text-xs" variant="outline">
                     Event date {formatDate(portal.eventDate)}
-                  </Badge>
+                  </Tag>
                 ) : null}
               </div>
             </section>
@@ -340,9 +342,9 @@ export function VendorPortal({ token }: { readonly token: string }) {
                               </p>
                             ) : null}
                           </div>
-                          <Badge variant="outline">
+                          <Tag variant="outline">
                             {serviceStatusLabel(service.status)}
-                          </Badge>
+                          </Tag>
                         </div>
                         {service.targetDeliveryDate ? (
                           <p className="mt-3 flex items-center gap-2 text-sm text-foreground-muted">
@@ -410,7 +412,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                         </p>
                                       ) : null}
                                     </div>
-                                    <Badge
+                                    <Tag
                                       variant={
                                         deliverable.status === "ACCEPTED"
                                           ? "success"
@@ -423,7 +425,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       {deliverableStatusLabel(
                                         deliverable.status,
                                       )}
-                                    </Badge>
+                                    </Tag>
                                   </div>
 
                                   {deliverable.status === "SUBMITTED" ? (
@@ -507,16 +509,16 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                             Add a link to the work, a note, or
                                             both. At least one is required.
                                           </p>
-                                          <Field>
-                                            <FieldLabel
+                                          <FormControl>
+                                            <FormControlLabel
                                               htmlFor={`handover-link-${deliverable.deliverableId}`}
                                             >
                                               Link to the work{" "}
                                               <span className="font-normal text-foreground-muted">
                                                 (optional)
                                               </span>
-                                            </FieldLabel>
-                                            <Input
+                                            </FormControlLabel>
+                                            <TextInput
                                               id={`handover-link-${deliverable.deliverableId}`}
                                               type="url"
                                               inputMode="url"
@@ -536,17 +538,17 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                                   : undefined
                                               }
                                             />
-                                          </Field>
-                                          <Field>
-                                            <FieldLabel
+                                          </FormControl>
+                                          <FormControl>
+                                            <FormControlLabel
                                               htmlFor={`handover-note-${deliverable.deliverableId}`}
                                             >
                                               Note for the planner{" "}
                                               <span className="font-normal text-foreground-muted">
                                                 (optional)
                                               </span>
-                                            </FieldLabel>
-                                            <Textarea
+                                            </FormControlLabel>
+                                            <TextAreaInput
                                               id={`handover-note-${deliverable.deliverableId}`}
                                               className="min-h-24 resize-y"
                                               value={handoverNote}
@@ -557,7 +559,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                               }
                                               placeholder="What should the planner know about this handover?"
                                             />
-                                          </Field>
+                                          </FormControl>
                                           {submissionError ? (
                                             <p
                                               id={`submission-error-${deliverable.deliverableId}`}
@@ -666,9 +668,9 @@ export function VendorPortal({ token }: { readonly token: string }) {
                               <h2 className="text-xl font-semibold text-foreground">
                                 {request.serviceName}
                               </h2>
-                              <Badge className="text-xs" variant="secondary">
+                              <Tag className="text-xs" variant="secondary">
                                 {request.serviceCategory}
-                              </Badge>
+                              </Tag>
                             </div>
                             {request.serviceDescription ? (
                               <p className="max-w-3xl text-sm leading-relaxed text-foreground-muted">
@@ -676,7 +678,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                               </p>
                             ) : null}
                           </div>
-                          <Badge
+                          <Tag
                             className="text-xs"
                             variant={statusVariant(request.invitationStatus)}
                           >
@@ -687,7 +689,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                 : request.invitationStatus === "DECLINED"
                                   ? "Declined"
                                   : "Expired"}
-                          </Badge>
+                          </Tag>
                         </div>
 
                         <div className="mt-4 flex flex-wrap gap-3 text-xs text-foreground-muted">
@@ -749,7 +751,6 @@ export function VendorPortal({ token }: { readonly token: string }) {
 
                         {canRespond ? (
                           <div className="mt-5 space-y-4">
-                            <Separator />
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 type="button"
@@ -768,13 +769,13 @@ export function VendorPortal({ token }: { readonly token: string }) {
 
                             {isActive ? (
                               <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-                                <Field>
-                                  <FieldLabel
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`vendor-quote-title-${request.invitationId}`}
                                   >
                                     Quote title
-                                  </FieldLabel>
-                                  <Input
+                                  </FormControlLabel>
+                                  <TextInput
                                     id={`vendor-quote-title-${request.invitationId}`}
                                     placeholder="Quote title"
                                     value={quoteForm.title}
@@ -785,15 +786,15 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       }))
                                     }
                                   />
-                                </Field>
+                                </FormControl>
                                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                                  <Field>
-                                    <FieldLabel
+                                  <FormControl>
+                                    <FormControlLabel
                                       htmlFor={`vendor-quote-amount-${request.invitationId}`}
                                     >
                                       Amount
-                                    </FieldLabel>
-                                    <Input
+                                    </FormControlLabel>
+                                    <TextInput
                                       id={`vendor-quote-amount-${request.invitationId}`}
                                       placeholder="Amount"
                                       type="number"
@@ -805,14 +806,14 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                         }))
                                       }
                                     />
-                                  </Field>
-                                  <Field className="w-28">
-                                    <FieldLabel
+                                  </FormControl>
+                                  <FormControl className="w-28">
+                                    <FormControlLabel
                                       htmlFor={`vendor-quote-currency-${request.invitationId}`}
                                     >
                                       Currency
-                                    </FieldLabel>
-                                    <Input
+                                    </FormControlLabel>
+                                    <TextInput
                                       id={`vendor-quote-currency-${request.invitationId}`}
                                       placeholder="Currency"
                                       value={quoteForm.currency}
@@ -823,15 +824,15 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                         }))
                                       }
                                     />
-                                  </Field>
+                                  </FormControl>
                                 </div>
-                                <Field>
-                                  <FieldLabel
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`vendor-quote-scope-${request.invitationId}`}
                                   >
                                     Scope of work
-                                  </FieldLabel>
-                                  <Textarea
+                                  </FormControlLabel>
+                                  <TextAreaInput
                                     id={`vendor-quote-scope-${request.invitationId}`}
                                     className="min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                     placeholder="Scope of work included in this quote…"
@@ -843,14 +844,14 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       }))
                                     }
                                   />
-                                </Field>
-                                <Field>
-                                  <FieldLabel
+                                </FormControl>
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`vendor-quote-terms-${request.invitationId}`}
                                   >
                                     Commercial terms and notes
-                                  </FieldLabel>
-                                  <Textarea
+                                  </FormControlLabel>
+                                  <TextAreaInput
                                     id={`vendor-quote-terms-${request.invitationId}`}
                                     className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                     placeholder="Commercial terms, assumptions, or delivery notes…"
@@ -862,7 +863,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       }))
                                     }
                                   />
-                                </Field>
+                                </FormControl>
                                 <div className="flex flex-wrap gap-2">
                                   <Button
                                     type="button"
@@ -896,15 +897,13 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                   </Button>
                                 </div>
 
-                                <Separator />
-
-                                <Field>
-                                  <FieldLabel
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`vendor-decline-comment-${request.invitationId}`}
                                   >
                                     Optional decline note
-                                  </FieldLabel>
-                                  <Textarea
+                                  </FormControlLabel>
+                                  <TextAreaInput
                                     id={`vendor-decline-comment-${request.invitationId}`}
                                     className="min-h-20 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
                                     placeholder="Optional note if you want to decline this request…"
@@ -916,7 +915,7 @@ export function VendorPortal({ token }: { readonly token: string }) {
                                       }))
                                     }
                                   />
-                                </Field>
+                                </FormControl>
                                 <Button
                                   type="button"
                                   variant="destructive"

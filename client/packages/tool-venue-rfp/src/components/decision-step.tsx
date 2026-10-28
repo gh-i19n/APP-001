@@ -4,9 +4,8 @@ import { Icon } from "@eventorch/icons";
 import type { ServiceBrief } from "@eventorch/tool-registry";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Separator } from "@eventorch/ui/primitives/separator";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
+import { Tag } from "@eventorch/ui/components/tag";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS } from "../types";
 
@@ -182,14 +181,14 @@ export function DecisionStep({
                     <span className="text-sm font-medium text-foreground">
                       {c.name}
                     </span>
-                    <Badge variant="secondary" className="text-xs font-normal">
+                    <Tag variant="secondary" className="text-xs font-normal">
                       {VENUE_TYPE_LABELS[c.type]}
-                    </Badge>
+                    </Tag>
                     {c.shortlisted && (
-                      <Badge className="text-xs bg-accent/10 text-accent border-accent/20">
+                      <Tag className="text-xs bg-accent/10 text-accent border-accent/20">
                         <Icon name="Star" size={9} className="mr-0.5" />
                         Shortlisted
-                      </Badge>
+                      </Tag>
                     )}
                   </div>
                   <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -230,7 +229,7 @@ export function DecisionStep({
         >
           Decision notes
         </label>
-        <Textarea
+        <TextAreaInput
           id="decision-notes"
           rows={3}
           placeholder="Why was this venue selected? Key terms agreed, next steps…"
@@ -242,9 +241,7 @@ export function DecisionStep({
         />
       </div>
 
-      <Separator />
-
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pt-2">
         <ActionButton
           type="button"
           variant="ghost"

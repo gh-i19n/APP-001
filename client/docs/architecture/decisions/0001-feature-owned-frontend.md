@@ -11,7 +11,7 @@ Shared code between applications lives in a workspace package. Application sourc
 
 `@eventorch/api` owns shared backend contracts, response handling and pure capability predicates. These predicates describe UI affordances; server authorization remains authoritative. Planner sessions, supplier sessions and public token links keep their existing, distinct contracts and route handlers.
 
-`@eventorch/ui` separates shadcn primitives from reusable compositions. Compositions own repeated presentation and interaction, including actions, fields, tables, dialogs and state notices. Feature-specific rendering may compose primitives when a shared wrapper would merely forward properties. Business permissions, endpoints and workflow decisions belong to features. Raw button rendering is consolidated behind `ActionButton`.
+`@eventorch/ui` separates shadcn primitives from reusable compositions. Compositions own repeated presentation and interaction, including actions, fields, tables, dialogs and state notices. The earlier feature-owned primitive-composition exception is superseded by [ADR-028](../../../docs/adr/ADR-028-shared-ui-composition-boundary.md): application and workspace package code consumes shared UI compositions and never imports or renders shadcn/Radix primitives directly. Business permissions, endpoints and workflow decisions remain in features. Raw button rendering is consolidated behind `ActionButton`.
 
 `@eventorch/icons` owns Tabler and the typed icon catalogue. Semantic exports support new compositions; stable drawing aliases support existing data-driven navigation. All aliases use one icon family. Brand marks remain explicit assets. No application or UI module imports an icon vendor directly.
 

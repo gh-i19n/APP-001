@@ -18,11 +18,14 @@ interface AppDialogProps {
   >["onCloseAutoFocus"];
   readonly title: string;
   readonly description?: string;
-  readonly children: ReactNode;
+  readonly children?: ReactNode;
   readonly footer?: ReactNode;
   /** Uses spacing alone when a dialog should not show header or footer dividers. */
   readonly showSeparators?: boolean;
   readonly className?: string;
+  readonly dialogHeaderClassName?: string;
+  readonly dialogTitleClassName?: string;
+  readonly dialogFooterClassName?: string;
   /** Overrides the dialog body layout for bounded composite workspaces. */
   readonly bodyClassName?: string;
   readonly presentation?: "dialog" | "page";
@@ -41,6 +44,9 @@ export function AppDialog({
   footer,
   showSeparators = true,
   className,
+  dialogHeaderClassName,
+  dialogTitleClassName,
+  dialogFooterClassName,
   bodyClassName,
   presentation = "dialog",
   contentOnly = false,
@@ -77,11 +83,13 @@ export function AppDialog({
             </h1>
           </div>
         </header>
-        <div
-          className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}
-        >
-          {children}
-        </div>
+        {children ? (
+          <div
+            className={cn("mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-5")}
+          >
+            {children}
+          </div>
+        ) : null}
         {footer && (
           <div
             className={cn(
@@ -113,10 +121,14 @@ export function AppDialog({
             "shrink-0 border-b border-border bg-surface p-5",
             contentOnly && "sr-only",
             !showSeparators && "border-b-0",
+            dialogHeaderClassName,
           )}
         >
           <DialogTitle
-            className={cn("text-xl font-semibold leading-none text-foreground")}
+            className={cn(
+              "text-xl font-semibold leading-none text-foreground",
+              dialogTitleClassName,
+            )}
           >
             {title}
           </DialogTitle>
@@ -124,20 +136,23 @@ export function AppDialog({
             {description ?? title}
           </DialogDescription>
         </DialogHeader>
-        <div
-          className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
-            contentOnly && "px-0 py-0",
-            bodyClassName,
-          )}
-        >
-          {children}
-        </div>
+        {children ? (
+          <div
+            className={cn(
+              "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5",
+              contentOnly && "px-0 py-0",
+              bodyClassName,
+            )}
+          >
+            {children}
+          </div>
+        ) : null}
         {footer && (
           <div
             className={cn(
               "shrink-0 border-t border-border bg-surface px-5 py-4",
               !showSeparators && "border-t-0",
+              dialogFooterClassName,
             )}
           >
             {footer}

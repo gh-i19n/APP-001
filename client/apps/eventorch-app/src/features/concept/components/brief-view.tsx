@@ -33,14 +33,15 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { SuccessModal } from "@eventorch/ui/components/success-modal";
+import { ApprovedDocumentIllustration } from "@eventorch/ui/illustrations/approved-document-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -328,31 +329,22 @@ export function BriefView() {
         )}
 
         <SuccessModal
+          illustration={<ApprovedDocumentIllustration />}
           description={`The client approved brief version ${approvedVersion ?? ""}. Continue to the Big Idea to develop the event concept.`}
-          footer={
-            <div className="flex w-full flex-wrap justify-end gap-2">
-              <ActionButton
-                onClick={closeApprovalDialog}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                Stay on brief
-              </ActionButton>
-              <ActionButton
-                onClick={() => {
-                  closeApprovalDialog();
-                  if (eventId)
-                    router.push(`/events/${eventId}/concept/big-idea`);
-                }}
-                size="sm"
-                type="button"
-                variant="primary"
-              >
-                Continue to Big Idea
-                <Icon className="ml-2" name="ArrowRight" size={14} />
-              </ActionButton>
-            </div>
+          actions={
+            <ActionButton
+              className="min-h-11 sm:min-h-9"
+              onClick={() => {
+                closeApprovalDialog();
+                if (eventId) router.push(`/events/${eventId}/concept/big-idea`);
+              }}
+              size="default"
+              type="button"
+              variant="primary"
+            >
+              Continue to Big Idea
+              <Icon className="ml-2" name="ArrowRight" size={14} />
+            </ActionButton>
           }
           onOpenChange={(open) => {
             if (open) setApprovalDialogOpen(true);
@@ -469,21 +461,21 @@ export function BriefView() {
 
           {reviewAtTop ? reviewPanel : null}
 
-          <Tabs
+          <WorkspaceTabs
             className={cn("mt-16 gap-0")}
             onValueChange={setActiveTab}
             value={activeTab}
           >
-            <TabsList>
-              <TabsTrigger value="understanding">Review brief</TabsTrigger>
-              <TabsTrigger value="sources">
+            <WorkspaceTabList>
+              <WorkspaceTab value="understanding">Review brief</WorkspaceTab>
+              <WorkspaceTab value="sources">
                 Uploaded briefs
                 {briefVersionsQuery.isLoading
                   ? ""
                   : ` (${briefVersions.length})`}
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent className={cn("mt-6")} value="understanding">
+              </WorkspaceTab>
+            </WorkspaceTabList>
+            <WorkspaceTabPanel className={cn("mt-6")} value="understanding">
               {hasUnderstanding || briefVersions.length === 0 ? (
                 <UnderstandingContent
                   embedded
@@ -500,7 +492,7 @@ export function BriefView() {
                           compact
                           understanding={understandingQuery.data}
                         />
-                        <div className={cn("[&>p]:ml-0 [&>p]:text-[11px]")}>
+                        <div className={cn("[&>p]:ml-0 [&>p]:text-xs")}>
                           <BriefChapterProgress
                             understanding={understandingQuery.data}
                           />
@@ -510,10 +502,12 @@ export function BriefView() {
                   }
                 />
               ) : null}
-            </TabsContent>
-            <TabsContent className={cn("mt-6")} value="sources">
+            </WorkspaceTabPanel>
+            <WorkspaceTabPanel className={cn("mt-6")} value="sources">
               {briefVersionsQuery.isLoading ? (
-                <Skeleton className={cn("mt-8 h-48 w-full rounded-lg")} />
+                <LoadingSkeleton
+                  className={cn("mt-8 h-48 w-full rounded-lg")}
+                />
               ) : briefVersionsQuery.isError ? (
                 <InlineNotice
                   className={cn("mt-8")}
@@ -554,8 +548,8 @@ export function BriefView() {
                   versions={briefVersions}
                 />
               )}
-            </TabsContent>
-          </Tabs>
+            </WorkspaceTabPanel>
+          </WorkspaceTabs>
         </PageContainer>
       </>
     </DesignShell>

@@ -12,8 +12,6 @@ import {
 import {
   DELIVERABLE_STATUS_LABELS,
   ENGAGEMENT_STATUS_LABELS,
-  RFP_STATUS_LABELS,
-  serviceStatusLabel,
 } from "@/features/delivery-packages/utilities/planner-language";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import {
@@ -35,6 +33,7 @@ import {
   useIssueProcurementRfpMutation,
   useProcurementWorkspace,
   useRecommendRfpProposalMutation,
+  useReturnRfpRecommendationMutation,
   useRecordRfpProposalMutation,
   useRemoveShortlistedRfpVendorMutation,
   useRevokeRfpCandidateInvitationMutation,
@@ -78,34 +77,41 @@ import {
   formatViewerDateTime,
 } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
+  ContentPanel,
+  ContentPanelAction,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlGroup,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import {
+  getRegisterPhase,
+  getRegisterStatusLabel,
+  serviceNeedsEstimate,
+} from "../utilities/service-register-model";
+import { servicesRegisterHref } from "../utilities/service-register-navigation";
+import {
+  ServiceDecisionDialog,
+  type ServiceDecision,
+} from "./service-decision-dialog";
+import { DirectBookingOfferDialog } from "./direct-booking-offer-dialog";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { useMemo, useState } from "react";
 
 /** Formats a commercial figure with the given currency, no decimals. */
@@ -408,18 +414,21 @@ export function ServiceWorkspaceView() {
   const serviceId =
     typeof params.serviceId === "string" ? params.serviceId : undefined;
 
+  const registerContext = useSearchParams().get("register");
+  const [decision, setDecision] = useState<ServiceDecision | null>(null);
   const commercial = useCoordinationCommercialWorkspace(eventId);
   const procurement = useProcurementWorkspace(eventId);
   const authorization = useEventAuthorization(eventId);
-  const actor = authorization.data
-    ? {
-        role: authorization.data.myEventRole,
-        permissions: authorization.data.myPermissions,
-        actions: authorization.data.myEventActions,
-        packageActions: authorization.data.myPackageActions,
-        serviceActions: authorization.data.myServiceActions,
-      }
-    : null;
+  const actor =
+    authorization.data && !authorization.isError
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+          actions: authorization.data.myEventActions,
+          packageActions: authorization.data.myPackageActions,
+          serviceActions: authorization.data.myServiceActions,
+        }
+      : null;
   const createRfp = useCreateProcurementRfpMutation(eventId);
   const updateRfp = useUpdateProcurementRfpMutation(eventId);
   const extendDeadline = useExtendProcurementRfpDeadlineMutation(eventId);
@@ -433,6 +442,7 @@ export function ServiceWorkspaceView() {
   const recordProposal = useRecordRfpProposalMutation(eventId);
   const recommendProposal = useRecommendRfpProposalMutation(eventId);
   const awardProposal = useAwardRfpProposalMutation(eventId);
+  const returnRecommendation = useReturnRfpRecommendationMutation(eventId);
   const transitionEngagement = useTransitionPackageEngagementMutation(eventId);
   const chooseRoute = useChoosePackageEngagementRouteMutation(eventId);
   const confirmArrangement =
@@ -458,11 +468,8 @@ export function ServiceWorkspaceView() {
   const [routeChoice, setRouteChoice] = useState<ServiceSourcingRoute | "">("");
   const [arrangementOpen, setArrangementOpen] = useState(false);
   const [arrangementReference, setArrangementReference] = useState("");
-  const [bookingProviderName, setBookingProviderName] = useState("");
-  const [bookingAmount, setBookingAmount] = useState("");
-  const [bookingOffer, setBookingOffer] = useState<File | null>(null);
+  const [bookingOfferOpen, setBookingOfferOpen] = useState(false);
   const [bookingAgreement, setBookingAgreement] = useState<File | null>(null);
-  const [bookingDecisionReason, setBookingDecisionReason] = useState("");
 
   const currency =
     commercial.data?.budget?.currency ??
@@ -572,8 +579,10 @@ export function ServiceWorkspaceView() {
     [resolved?.deliveryPackage.packageTeam, team.data],
   );
 
-  const currentTeamMemberId =
-    team.data?.find((member) => member.userId === session?.user.id)?.id ?? null;
+  const currentTeamMemberId = team.isError
+    ? null
+    : (team.data?.find((member) => member.userId === session?.user.id)?.id ??
+      null);
   const currentPackageMemberId =
     resolved?.deliveryPackage.packageTeam.find(
       (member) => member.teamMemberId === currentTeamMemberId,
@@ -605,7 +614,7 @@ export function ServiceWorkspaceView() {
   };
 
   const servicesHref = eventId
-    ? `/events/${eventId}/coordination/services`
+    ? servicesRegisterHref(eventId, registerContext)
     : "#";
   const masterPlanHref =
     eventId && resolved
@@ -650,24 +659,39 @@ export function ServiceWorkspaceView() {
   const isCancelled = engagement?.lifecycleStatus === "CANCELLED";
   const isArchived =
     isCancelled ||
+    engagement?.lifecycleStatus === "CLOSED" ||
     deliveryPackage?.lifecycleStatus === "CANCELLED" ||
     deliveryPackage?.lifecycleStatus === "CLOSED";
-  const canWorkOnService = canManageSourcing && !isArchived;
+  const canWorkOnService =
+    canManageSourcing &&
+    !isArchived &&
+    engagement?.lifecycleStatus !== "ACCEPTED";
   const canEditService =
-    canWorkOnService &&
+    Boolean(
+      deliveryPackage &&
+      canPackage(
+        actor,
+        deliveryPackage,
+        currentTeamMemberId,
+        "MANAGE_ASSIGNED_DELIVERY",
+      ),
+    ) &&
+    !isArchived &&
+    engagement?.lifecycleStatus !== "ACCEPTED" &&
     ["DRAFT", "PLANNED"].includes(deliveryPackage?.lifecycleStatus ?? "");
   const canApproveAward = actor?.role === "LEAD_PLANNER" && !isArchived;
   const canApproveDirectBooking = canApproveAward;
-  const allowsNoCost = deliveryPackage
-    ? ["SPONSORED", "IN_KIND", "INTERNAL_RESOURCE"].includes(
-        deliveryPackage.budgetTreatment,
-      )
-    : false;
-  const uncosted = Boolean(
-    engagement &&
-    (engagement.estimatedAmount === null ||
-      (engagement.estimatedAmount <= 0 && !allowsNoCost)),
-  );
+  const registerNeed =
+    engagement && deliveryPackage
+      ? {
+          engagement,
+          deliveryPackage,
+          rfp,
+          sourcingUnavailable: procurement.isLoading || procurement.isError,
+        }
+      : null;
+  const registerPhase = registerNeed ? getRegisterPhase(registerNeed) : null;
+  const uncosted = registerNeed ? serviceNeedsEstimate(registerNeed) : false;
   const targetDate = engagement
     ? formatDate(engagement.targetDeliveryDate, viewerTime)
     : null;
@@ -698,35 +722,7 @@ export function ServiceWorkspaceView() {
       "AWARD_PENDING",
     ].includes(engagement.lifecycleStatus);
   const directBookingStatus = engagement?.directBookingStatus ?? "NONE";
-  const serviceStep = isCancelled
-    ? "Engagement cancelled"
-    : isArchived
-      ? "Package archived"
-      : procurement.isLoading && engagement?.sourcingRoute === "RFP"
-        ? "Loading supplier progress"
-        : procurement.isError && engagement?.sourcingRoute === "RFP"
-          ? "Supplier progress unavailable"
-          : engagement?.lifecycleStatus === "AWARDED"
-            ? "Confirm arrangement"
-            : engagement?.sourcingRoute === "RFP" && rfp && !sourcingComplete
-              ? RFP_STATUS_LABELS[rfp.status]
-              : engagement?.sourcingRoute === "UNDECIDED"
-                ? "Choose sourcing route"
-                : engagement?.sourcingRoute === "RFP" &&
-                    !rfp &&
-                    awaitingArrangement
-                  ? "Prepare RFP"
-                  : engagement?.sourcingRoute !== "RFP" && awaitingArrangement
-                    ? engagement.sourcingRoute === "DIRECT_BOOKING"
-                      ? directBookingStatus === "PENDING_APPROVAL"
-                        ? "Awaiting Lead Planner approval"
-                        : directBookingStatus === "APPROVED"
-                          ? "Record the booking agreement"
-                          : "Submit a direct booking"
-                      : "Confirm arrangement"
-                    : engagement
-                      ? ENGAGEMENT_STATUS_LABELS[engagement.lifecycleStatus]
-                      : "";
+  const serviceStep = registerNeed ? getRegisterStatusLabel(registerNeed) : "";
   const routeChosen = Boolean(
     engagement && engagement.sourcingRoute !== "UNDECIDED",
   );
@@ -746,10 +742,19 @@ export function ServiceWorkspaceView() {
     engagement && ACCEPTED_STATUSES.includes(engagement.lifecycleStatus),
   );
   const serviceProgress = [
-    { label: "Fulfilment route", complete: routeChosen },
-    { label: "Supplier or arrangement", complete: agreementConfirmed },
-    { label: "Service delivery", complete: deliveryComplete },
-    { label: "Completion accepted", complete: completionAccepted },
+    {
+      label: "Define need",
+      complete:
+        routeChosen &&
+        !uncosted &&
+        Boolean(
+          engagement?.coordinatorPackageMemberId &&
+          engagement?.targetDeliveryDate,
+        ),
+    },
+    { label: "Secure supplier", complete: agreementConfirmed },
+    { label: "Deliver service", complete: deliveryComplete },
+    { label: "Accept completion", complete: completionAccepted },
   ] as const;
   const currentProgressIndex = serviceProgress.findIndex(
     (step) => !step.complete,
@@ -780,9 +785,21 @@ export function ServiceWorkspaceView() {
                     : serviceStep;
   const isIssuedRfp =
     engagement?.sourcingRoute === "RFP" && rfp?.status === "ISSUED";
-  const currentTaskHeading = isIssuedRfp
-    ? "Invite suppliers"
-    : currentTaskTitle;
+  const currentTaskHeading = completionAccepted
+    ? "Service completion accepted"
+    : registerPhase === "UNAVAILABLE"
+      ? "Sourcing status unavailable"
+      : registerPhase === "AWAITING_APPROVAL"
+        ? "Review supplier approval"
+        : registerPhase === "NEEDS_REVISION"
+          ? engagement?.sourcingRoute === "RFP"
+            ? "Revise the supplier recommendation"
+            : "Revise the booking offer"
+          : registerPhase === "NEEDS_AGREEMENT"
+            ? "Record the supplier agreement"
+            : isIssuedRfp
+              ? "Review supplier invitations"
+              : currentTaskTitle;
   const currentTaskDescription = isCancelled
     ? "This record remains available for reference. No further action can be taken."
     : isArchived
@@ -810,6 +827,18 @@ export function ServiceWorkspaceView() {
                       ? "Attach the booking confirmation or signed agreement and its reference before delivery starts."
                       : "Name the provider, enter the proposed amount and attach the offer for Lead Planner approval."
                   : "Record the booking or signed agreement that commits this service.";
+
+  const phaseDescription = completionAccepted
+    ? "The service has been accepted. Its evidence, supplier decisions and financial history remain available for reference."
+    : registerPhase === "AWAITING_APPROVAL"
+      ? "The Lead Planner must review the proposed supplier commitment. Agreement confirmation follows approval."
+      : registerPhase === "NEEDS_REVISION"
+        ? "Review the Lead Planner’s reason, revise the internal submission and send it for approval again."
+        : registerPhase === "NEEDS_AGREEMENT"
+          ? "The supplier commitment is approved. Record the required agreement evidence before delivery starts."
+          : registerPhase === "UNAVAILABLE"
+            ? "Known service details remain readable. Reload supplier progress before continuing sourcing work."
+            : currentTaskDescription;
 
   const startServiceDelivery = () => {
     if (!deliveryPackage || !engagement) return;
@@ -843,6 +872,156 @@ export function ServiceWorkspaceView() {
     );
   };
 
+  const reviewBookingDecision = (approved: boolean) => {
+    if (!engagement || !deliveryPackage) return;
+    setDecision({
+      title: approved
+        ? "Approve direct booking commitment"
+        : "Return booking for revision",
+      description: approved
+        ? "Review the offer before approving the financial commitment. The agreement must still be recorded before delivery starts."
+        : "Explain what the coordinator must revise before resubmitting this booking.",
+      confirmLabel: approved ? "Approve commitment" : "Return for revision",
+      successTitle: approved
+        ? "Booking commitment approved"
+        : "Booking returned for revision",
+      successDescription: approved
+        ? "The commitment is recorded and the coordinator has been notified. They can now record the booking agreement."
+        : "The coordinator has been notified with your reason. They can revise and resubmit the offer.",
+      requiresReason: !approved,
+      facts: [
+        {
+          label: "Provider",
+          value: engagement.directBookingProviderName ?? "Not recorded",
+        },
+        {
+          label: "Proposed amount",
+          value: formatMoney(engagement.directBookingAmount, currency),
+        },
+        {
+          label: "Offer",
+          value: engagement.directBookingOfferDocumentId ? (
+            <Link
+              className={cn("text-primary underline")}
+              href={`/events/${eventId}/documents/${engagement.directBookingOfferDocumentId}`}
+              target="_blank"
+            >
+              Open offer document
+            </Link>
+          ) : (
+            "Not available"
+          ),
+        },
+      ],
+      execute: async (reason) => {
+        try {
+          await decideDirectBooking.mutateAsync({
+            packageId: deliveryPackage.id,
+            engagementId: engagement.id,
+            approved,
+            reason,
+          });
+        } catch (error) {
+          feedback.error(error, "Unable to save the booking decision.");
+          throw error;
+        }
+      },
+    });
+  };
+
+  const reviewRfpAction = (
+    kind: "ISSUE" | "RECOMMEND" | "AWARD",
+    rfpId: string,
+    proposalId?: string,
+  ) => {
+    if (!rfp || !engagement) return;
+    const proposal = rfp.proposals.find((item) => item.id === proposalId);
+    const supplier = rfp.candidates.find(
+      (item) => item.id === proposal?.candidateId,
+    );
+    const isIssue = kind === "ISSUE";
+    const isAward = kind === "AWARD";
+    setDecision({
+      title: isIssue
+        ? "Open supplier invitations"
+        : isAward
+          ? "Approve supplier award"
+          : "Send supplier recommendation for approval",
+      description: isIssue
+        ? "Confirm the scope and response deadline. Issuing protects this request’s scope; each supplier invitation is sent separately."
+        : isAward
+          ? "Approve the financial commitment for the recommended supplier. Agreement confirmation remains a separate step before delivery."
+          : "Send your preferred supplier and quote to the Lead Planner for a financial decision. This records forecast evidence without awarding the service.",
+      confirmLabel: isIssue
+        ? "Open for invitations"
+        : isAward
+          ? "Approve supplier award"
+          : "Send for approval",
+      successTitle: isIssue
+        ? "Supplier invitations opened"
+        : isAward
+          ? "Supplier award approved"
+          : "Recommendation sent for approval",
+      successDescription: isIssue
+        ? "The request is issued. Review each supplier’s recipient and send their invitation; no emails were sent by issuing."
+        : isAward
+          ? "The commitment is recorded and the sourcing owners have been notified. Record the agreement before starting delivery."
+          : "The Lead Planner has been notified. The service is now awaiting their decision.",
+      factsColumns: isIssue ? 1 : 2,
+      facts: [
+        { label: "Service", value: engagement.name },
+        ...(supplier
+          ? [{ label: "Supplier", value: supplier.providerName }]
+          : []),
+        ...(proposal
+          ? [
+              {
+                label: "Quote",
+                value: formatMoney(proposal.proposedAmount, proposal.currency),
+              },
+            ]
+          : [
+              {
+                label: "Suppliers shortlisted",
+                value: String(rfp.candidates.length),
+              },
+            ]),
+        ...(isIssue
+          ? [
+              { label: "Scope", value: rfp.scope },
+              {
+                label: "Response deadline",
+                value:
+                  formatDate(rfp.responseDeadline, viewerTime) ?? "Not set",
+              },
+            ]
+          : []),
+      ],
+      ...(isAward && canWorkOnService
+        ? {
+            continueLabel: "Record agreement",
+            onContinue: () => setArrangementOpen(true),
+          }
+        : {}),
+      execute: async () => {
+        try {
+          if (kind === "ISSUE") await issueRfp.mutateAsync(rfpId);
+          else if (kind === "AWARD" && proposalId)
+            await awardProposal.mutateAsync({ rfpId, proposalId });
+          else if (proposalId)
+            await recommendProposal.mutateAsync({ rfpId, proposalId });
+          else throw new Error("Select a supplier proposal before continuing.");
+        } catch (error) {
+          feedback.error(
+            error,
+            "Unable to complete the supplier action. Refresh the service if its state has changed.",
+          );
+          throw error;
+        }
+      },
+    });
+  };
+
   return (
     <DesignShell
       active="coordination"
@@ -854,13 +1033,13 @@ export function ServiceWorkspaceView() {
       }}
     >
       {() => (
-        <PageContainer as="section" className="pb-16 pt-6">
+        <PageContainer as="section" className={cn("pb-16 pt-6")}>
           {loading ? (
-            <div className="flex flex-col gap-6">
-              <Skeleton className={cn("h-10 w-2/3 rounded-lg")} />
-              <Skeleton className={cn("h-5 w-full max-w-xl rounded-md")} />
-              <Skeleton className={cn("mt-2 h-28 w-full rounded-xl")} />
-              <Skeleton className={cn("mt-4 h-64 w-full rounded-xl")} />
+            <div className={cn("flex flex-col gap-6")}>
+              <LoadingSkeleton className={cn("h-10 w-2/3 rounded-lg")} />
+              <LoadingSkeleton className={cn("h-5 w-full max-w-xl rounded-md")} />
+              <LoadingSkeleton className={cn("mt-2 h-28 w-full rounded-xl")} />
+              <LoadingSkeleton className={cn("mt-4 h-64 w-full rounded-xl")} />
             </div>
           ) : isError ? (
             <>
@@ -869,25 +1048,25 @@ export function ServiceWorkspaceView() {
                 eyebrow="Coordination · Service"
                 title="Service workspace"
               />
-              <Alert className={cn("mt-6")} variant="destructive">
-                <Icon name="Warning2" size={16} />
-                <AlertTitle>This service could not be loaded</AlertTitle>
-                <AlertDescription>
-                  <div className={cn("flex flex-wrap items-center gap-3")}>
-                    <span>
-                      We could not retrieve the workspace for this service.
-                    </span>
-                    <ActionButton
-                      type="button"
-                      onClick={retry}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Try again
-                    </ActionButton>
-                  </div>
-                </AlertDescription>
-              </Alert>
+              <InlineNotice
+                className={cn("mt-6")}
+                tone="danger"
+                title={<>This service could not be loaded</>}
+              >
+                <div className={cn("flex flex-wrap items-center gap-3")}>
+                  <span>
+                    We could not retrieve the workspace for this service.
+                  </span>
+                  <ActionButton
+                    type="button"
+                    onClick={retry}
+                    size="sm"
+                    variant="outline"
+                  >
+                    Try again
+                  </ActionButton>
+                </div>
+              </InlineNotice>
             </>
           ) : !resolved || !engagement || !deliveryPackage ? (
             <EmptyState
@@ -925,82 +1104,164 @@ export function ServiceWorkspaceView() {
                 }
               />
 
-              <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-                <div className="flex min-w-0 flex-col gap-6">
-                  <Card
+              <div className={cn("mt-4 flex flex-wrap gap-3")}>
+                <ActionButton
+                  href={servicesHref}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Back to Services
+                </ActionButton>
+                <ActionButton
+                  href={packageWorkspaceHref}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Open owning package
+                </ActionButton>
+              </div>
+              {rfp?.status === "EVALUATION" &&
+              rfp.recommendationReturnReason ? (
+                <InlineNotice
+                  className={cn("mt-5")}
+                  title="The Lead Planner requested a revised recommendation"
+                  tone="warning"
+                >
+                  {rfp.recommendationReturnReason}
+                </InlineNotice>
+              ) : null}
+              {rfp?.status === "RECOMMENDED" && canApproveAward ? (
+                <InlineNotice
+                  className={cn("mt-5")}
+                  title="A supplier recommendation is awaiting your decision"
+                  tone="info"
+                  actions={
+                    <ActionButton
+                      onClick={() =>
+                        setDecision({
+                          title: "Return supplier recommendation",
+                          description:
+                            "Return the internal recommendation to the service coordinator. This does not reject or change the supplier’s quote.",
+                          confirmLabel: "Return for revision",
+                          successTitle: "Recommendation returned",
+                          successDescription:
+                            "The coordinator and Package Lead have been notified. Supplier quotes and the issued scope remain unchanged.",
+                          requiresReason: true,
+                          execute: async (reason) => {
+                            try {
+                              await returnRecommendation.mutateAsync({
+                                rfpId: rfp.id,
+                                reason,
+                              });
+                            } catch (error) {
+                              feedback.error(
+                                error,
+                                "Unable to return the recommendation.",
+                              );
+                              throw error;
+                            }
+                          },
+                        })
+                      }
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Return for revision
+                    </ActionButton>
+                  }
+                >
+                  Review the proposal below before approving the commitment, or
+                  return the recommendation with a reason.
+                </InlineNotice>
+              ) : null}
+              <div className={cn("mt-7 grid items-start gap-6 lg:grid-cols-4")}>
+                <div
+                  className={cn("flex min-w-0 flex-col gap-6 lg:col-span-3")}
+                >
+                  <ContentPanel
                     aria-labelledby="service-current-task"
-                    className="gap-0 overflow-hidden p-0 py-0"
+                    className={cn("gap-0 overflow-hidden p-0 py-0")}
                   >
-                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
-                      <CardTitle
-                        className="flex items-center gap-2 text-base"
+                    <ContentPanelHeader className={cn("gap-2 px-5 py-5 sm:px-6")}>
+                      <ContentPanelTitle
+                        className={cn("flex items-center gap-2 text-base")}
                         id="service-current-task"
                       >
                         <Icon name="TaskSquare" size={18} />
                         {currentTaskHeading}
-                      </CardTitle>
-                      <CardDescription>
-                        {currentTaskDescription}
-                      </CardDescription>
-                    </CardHeader>
+                      </ContentPanelTitle>
+                      <ContentPanelDescription>{phaseDescription}</ContentPanelDescription>
+                    </ContentPanelHeader>
 
-                    <CardContent className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
+                    <ContentPanelBody
+                      className={cn(
+                        "flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6",
+                      )}
+                    >
                       {isArchived ? (
-                        <Alert variant="warning">
-                          <Icon name="Warning2" size={16} />
-                          <AlertTitle>
-                            {isCancelled
-                              ? "This service engagement was cancelled"
-                              : "This package is archived"}
-                          </AlertTitle>
-                          <AlertDescription>
-                            The service record and its history remain available,
-                            but sourcing and delivery actions are read-only.
-                          </AlertDescription>
-                        </Alert>
+                        <InlineNotice
+                          tone="warning"
+                          title={
+                            <>
+                              {isCancelled
+                                ? "This service engagement was cancelled"
+                                : "This package is archived"}
+                            </>
+                          }
+                        >
+                          The service record and its history remain available,
+                          but sourcing and delivery actions are read-only.
+                        </InlineNotice>
                       ) : engagement.sourcingRoute === "UNDECIDED" ? (
                         canWorkOnService ? (
-                          <Field>
-                            <FieldLabel htmlFor="service-fulfilment-route">
+                          <FormControl>
+                            <FormControlLabel htmlFor="service-fulfilment-route">
                               Fulfilment route
-                            </FieldLabel>
-                            <Select
+                            </FormControlLabel>
+                            <SelectControl
                               onValueChange={(value) =>
                                 setRouteChoice(value as ServiceSourcingRoute)
                               }
                               value={routeChoice}
                             >
-                              <SelectTrigger
-                                className="w-full max-w-md"
+                              <SelectControlTrigger
+                                className={cn("w-full max-w-md")}
                                 id="service-fulfilment-route"
                               >
-                                <SelectValue placeholder="Choose a fulfilment route" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  <SelectItem value="RFP">
+                                <SelectControlValue placeholder="Choose a fulfilment route" />
+                              </SelectControlTrigger>
+                              <SelectControlContent>
+                                <SelectControlGroup>
+                                  <SelectControlItem value="RFP">
                                     Supplier quotes
-                                  </SelectItem>
-                                  <SelectItem value="DIRECT_BOOKING">
+                                  </SelectControlItem>
+                                  <SelectControlItem value="DIRECT_BOOKING">
                                     Direct booking
-                                  </SelectItem>
-                                  <SelectItem
+                                  </SelectControlItem>
+                                  <SelectControlItem
                                     disabled
                                     value="OTHER_ARRANGEMENT"
                                   >
                                     Other arrangement (unavailable)
-                                  </SelectItem>
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                            <p className="m-0 text-sm text-foreground-muted">
+                                  </SelectControlItem>
+                                </SelectControlGroup>
+                              </SelectControlContent>
+                            </SelectControl>
+                            <p
+                              className={cn(
+                                "m-0 text-sm text-foreground-muted",
+                              )}
+                            >
                               {routeChoice === "RFP"
                                 ? "Compare supplier proposals before the Lead Planner approves the commitment."
                                 : routeChoice === "DIRECT_BOOKING"
                                   ? "Use when the supplier or venue is already known and the agreement can be recorded directly."
                                   : "Choose Supplier quotes or Direct booking. Other arrangement is unavailable because it does not store supporting documents."}
                             </p>
-                            <div className="mt-3">
+                            <div className={cn("mt-3")}>
                               <ActionButton
                                 type="button"
                                 isDisabled={
@@ -1017,6 +1278,10 @@ export function ServiceWorkspaceView() {
                                     },
                                     {
                                       onSuccess: () => {
+                                        if (routeChoice === "RFP")
+                                          setCreateRfpOpen(true);
+                                        if (routeChoice === "DIRECT_BOOKING")
+                                          setBookingOfferOpen(true);
                                         setRouteChoice("");
                                         feedback.success(
                                           "Sourcing route saved",
@@ -1035,53 +1300,70 @@ export function ServiceWorkspaceView() {
                                 Save sourcing route
                               </ActionButton>
                             </div>
-                          </Field>
+                          </FormControl>
                         ) : (
-                          <p className="m-0 text-sm text-foreground-muted">
+                          <p
+                            className={cn("m-0 text-sm text-foreground-muted")}
+                          >
                             The Package Lead or service coordinator must choose
                             how this service will be fulfilled.
                           </p>
                         )
                       ) : engagement.sourcingRoute === "RFP" &&
                         procurement.isLoading ? (
-                        <Skeleton className="h-32 w-full rounded-lg" />
+                        <LoadingSkeleton className={cn("h-32 w-full rounded-lg")} />
                       ) : engagement.sourcingRoute === "RFP" &&
                         procurement.isError ? (
-                        <Alert variant="destructive">
-                          <Icon name="Warning2" size={16} />
-                          <AlertTitle>
-                            Supplier sourcing is unavailable
-                          </AlertTitle>
-                          <AlertDescription>
-                            <div className="flex flex-wrap items-center gap-3">
-                              <span>
-                                The service brief and commercial record are
-                                still available.
-                              </span>
-                              <ActionButton
-                                type="button"
-                                onClick={() => void procurement.refetch()}
-                                size="sm"
-                                variant="outline"
-                              >
-                                Retry sourcing
-                              </ActionButton>
-                            </div>
-                          </AlertDescription>
-                        </Alert>
+                        <InlineNotice
+                          tone="danger"
+                          title={<>Supplier sourcing is unavailable</>}
+                        >
+                          <div
+                            className={cn("flex flex-wrap items-center gap-3")}
+                          >
+                            <span>
+                              The service brief and commercial record are still
+                              available.
+                            </span>
+                            <ActionButton
+                              type="button"
+                              onClick={() => void procurement.refetch()}
+                              size="sm"
+                              variant="outline"
+                            >
+                              Retry sourcing
+                            </ActionButton>
+                          </div>
+                        </InlineNotice>
                       ) : engagement.sourcingRoute === "DIRECT_BOOKING" ? (
-                        <div className="flex flex-col gap-5 rounded-lg bg-surface-subtle p-4 sm:p-5">
-                          <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div
+                          className={cn(
+                            "flex flex-col gap-5 rounded-lg bg-surface-subtle p-4 sm:p-5",
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "flex flex-wrap items-start justify-between gap-3",
+                            )}
+                          >
                             <div>
-                              <p className="m-0 text-sm font-semibold text-foreground">
+                              <p
+                                className={cn(
+                                  "m-0 text-sm font-semibold text-foreground",
+                                )}
+                              >
                                 Direct booking
                               </p>
-                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              <p
+                                className={cn(
+                                  "m-0 mt-1 text-sm text-foreground-muted",
+                                )}
+                              >
                                 {engagement.directBookingProviderName ??
                                   "The provider and offer have not been submitted."}
                               </p>
                             </div>
-                            <Badge
+                            <StatusPill
                               variant={
                                 directBookingStatus === "APPROVED"
                                   ? "success"
@@ -1099,12 +1381,18 @@ export function ServiceWorkspaceView() {
                                     : directBookingStatus === "REJECTED"
                                       ? "Needs revision"
                                       : "Not submitted"}
-                            </Badge>
+                            </StatusPill>
                           </div>
 
                           {engagement.directBookingOfferDocumentId ? (
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                              <span className="font-medium text-foreground">
+                            <div
+                              className={cn(
+                                "flex flex-wrap items-center gap-x-5 gap-y-2 text-sm",
+                              )}
+                            >
+                              <span
+                                className={cn("font-medium text-foreground")}
+                              >
                                 Proposed amount:{" "}
                                 <NumericText>
                                   {formatMoney(
@@ -1114,7 +1402,9 @@ export function ServiceWorkspaceView() {
                                 </NumericText>
                               </span>
                               <Link
-                                className="inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+                                className={cn(
+                                  "inline-flex items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline",
+                                )}
                                 href={`/events/${eventId}/documents/${engagement.directBookingOfferDocumentId}`}
                               >
                                 <Icon name="DocumentText" size={16} />
@@ -1123,208 +1413,57 @@ export function ServiceWorkspaceView() {
                             </div>
                           ) : null}
                           {engagement.directBookingDecisionReason ? (
-                            <Alert variant="destructive">
-                              <Icon name="Warning2" size={16} />
-                              <AlertTitle>
-                                Booking returned for revision
-                              </AlertTitle>
-                              <AlertDescription>
-                                {engagement.directBookingDecisionReason}
-                              </AlertDescription>
-                            </Alert>
+                            <InlineNotice
+                              tone="danger"
+                              title={<>Booking returned for revision</>}
+                            >
+                              {engagement.directBookingDecisionReason}
+                            </InlineNotice>
                           ) : null}
 
                           {awaitingArrangement &&
                           (directBookingStatus === "NONE" ||
                             directBookingStatus === "REJECTED") &&
                           canWorkOnService ? (
-                            <div className="flex max-w-xl flex-col gap-4">
-                              <Field>
-                                <FieldLabel htmlFor="booking-provider-name">
-                                  Provider name
-                                </FieldLabel>
-                                <Input
-                                  id="booking-provider-name"
-                                  maxLength={255}
-                                  onChange={(event) =>
-                                    setBookingProviderName(event.target.value)
-                                  }
-                                  value={bookingProviderName}
-                                />
-                              </Field>
-                              <Field>
-                                <FieldLabel htmlFor="booking-proposed-amount">
-                                  Proposed amount ({currency})
-                                </FieldLabel>
-                                <Input
-                                  id="booking-proposed-amount"
-                                  min="0.01"
-                                  onChange={(event) =>
-                                    setBookingAmount(event.target.value)
-                                  }
-                                  step="0.01"
-                                  type="number"
-                                  value={bookingAmount}
-                                />
-                              </Field>
-                              <Field>
-                                <FieldLabel htmlFor="booking-offer">
-                                  Provider offer (PDF, up to 20 MB)
-                                </FieldLabel>
-                                <Input
-                                  accept="application/pdf,.pdf"
-                                  id="booking-offer"
-                                  onChange={(event) =>
-                                    setBookingOffer(
-                                      event.target.files?.[0] ?? null,
-                                    )
-                                  }
-                                  type="file"
-                                />
-                              </Field>
-                              <div>
-                                <ActionButton
-                                  type="button"
-                                  isDisabled={
-                                    submitDirectBooking.isPending ||
-                                    !bookingProviderName.trim() ||
-                                    !Number.isFinite(Number(bookingAmount)) ||
-                                    Number(bookingAmount) <= 0 ||
-                                    !bookingOffer
-                                  }
-                                  isLoading={submitDirectBooking.isPending}
-                                  onClick={() => {
-                                    if (!bookingOffer) return;
-                                    submitDirectBooking.mutate(
-                                      {
-                                        packageId: deliveryPackage.id,
-                                        engagementId: engagement.id,
-                                        providerName:
-                                          bookingProviderName.trim(),
-                                        amount: Number(bookingAmount),
-                                        offer: bookingOffer,
-                                      },
-                                      {
-                                        onSuccess: () => {
-                                          setBookingProviderName("");
-                                          setBookingAmount("");
-                                          setBookingOffer(null);
-                                          feedback.success(
-                                            "Booking sent to the Lead Planner",
-                                          );
-                                        },
-                                        onError: (error) =>
-                                          feedback.error(
-                                            error,
-                                            "Unable to submit the booking. Your entries are still here.",
-                                          ),
-                                      },
-                                    );
-                                  }}
-                                  variant="primary"
-                                >
-                                  Send for approval
-                                </ActionButton>
-                              </div>
-                            </div>
+                            <ActionButton
+                              onClick={() => setBookingOfferOpen(true)}
+                              type="button"
+                            >
+                              {directBookingStatus === "REJECTED"
+                                ? "Revise booking offer"
+                                : "Prepare booking offer"}
+                            </ActionButton>
                           ) : null}
 
                           {awaitingArrangement &&
                           directBookingStatus === "PENDING_APPROVAL" &&
                           canApproveDirectBooking ? (
-                            <div className="flex max-w-xl flex-col gap-3">
-                              <p className="m-0 text-sm text-foreground-muted">
-                                Review the offer and amount before approving the
-                                financial commitment.
-                              </p>
-                              <Field>
-                                <FieldLabel htmlFor="booking-decision-reason">
-                                  Reason if returning for revision
-                                </FieldLabel>
-                                <Textarea
-                                  id="booking-decision-reason"
-                                  onChange={(event) =>
-                                    setBookingDecisionReason(event.target.value)
-                                  }
-                                  value={bookingDecisionReason}
-                                />
-                              </Field>
-                              <div className="flex flex-wrap gap-2">
-                                <ActionButton
-                                  type="button"
-                                  isDisabled={decideDirectBooking.isPending}
-                                  isLoading={decideDirectBooking.isPending}
-                                  onClick={() =>
-                                    decideDirectBooking.mutate(
-                                      {
-                                        packageId: deliveryPackage.id,
-                                        engagementId: engagement.id,
-                                        approved: true,
-                                        reason: "",
-                                      },
-                                      {
-                                        onSuccess: () =>
-                                          feedback.success(
-                                            "Direct booking approved",
-                                          ),
-                                        onError: (error) =>
-                                          feedback.error(
-                                            error,
-                                            "Unable to approve the booking.",
-                                          ),
-                                      },
-                                    )
-                                  }
-                                  variant="primary"
-                                >
-                                  Approve commitment
-                                </ActionButton>
-                                <ActionButton
-                                  type="button"
-                                  isDisabled={
-                                    decideDirectBooking.isPending ||
-                                    !bookingDecisionReason.trim()
-                                  }
-                                  onClick={() =>
-                                    decideDirectBooking.mutate(
-                                      {
-                                        packageId: deliveryPackage.id,
-                                        engagementId: engagement.id,
-                                        approved: false,
-                                        reason: bookingDecisionReason.trim(),
-                                      },
-                                      {
-                                        onSuccess: () => {
-                                          setBookingDecisionReason("");
-                                          feedback.success(
-                                            "Booking returned for revision",
-                                          );
-                                        },
-                                        onError: (error) =>
-                                          feedback.error(
-                                            error,
-                                            "Unable to return the booking.",
-                                          ),
-                                      },
-                                    )
-                                  }
-                                  variant="outline"
-                                >
-                                  Return for revision
-                                </ActionButton>
-                              </div>
+                            <div className={cn("flex flex-wrap gap-3")}>
+                              <ActionButton
+                                onClick={() => reviewBookingDecision(true)}
+                                type="button"
+                              >
+                                Review and approve commitment
+                              </ActionButton>
+                              <ActionButton
+                                onClick={() => reviewBookingDecision(false)}
+                                type="button"
+                                variant="outline"
+                              >
+                                Return for revision
+                              </ActionButton>
                             </div>
                           ) : null}
 
                           {awaitingArrangement &&
                           directBookingStatus === "APPROVED" &&
                           canWorkOnService ? (
-                            <div className="flex max-w-xl flex-col gap-4">
-                              <Field>
-                                <FieldLabel htmlFor="booking-agreement-reference">
+                            <div className={cn("flex max-w-xl flex-col gap-4")}>
+                              <FormControl>
+                                <FormControlLabel htmlFor="booking-agreement-reference">
                                   Booking or signed agreement reference
-                                </FieldLabel>
-                                <Input
+                                </FormControlLabel>
+                                <TextInput
                                   id="booking-agreement-reference"
                                   maxLength={255}
                                   onChange={(event) =>
@@ -1332,13 +1471,13 @@ export function ServiceWorkspaceView() {
                                   }
                                   value={arrangementReference}
                                 />
-                              </Field>
-                              <Field>
-                                <FieldLabel htmlFor="booking-agreement">
+                              </FormControl>
+                              <FormControl>
+                                <FormControlLabel htmlFor="booking-agreement">
                                   Booking confirmation or signed agreement (PDF,
                                   up to 20 MB)
-                                </FieldLabel>
-                                <Input
+                                </FormControlLabel>
+                                <TextInput
                                   accept="application/pdf,.pdf"
                                   id="booking-agreement"
                                   onChange={(event) =>
@@ -1348,7 +1487,7 @@ export function ServiceWorkspaceView() {
                                   }
                                   type="file"
                                 />
-                              </Field>
+                              </FormControl>
                               <div>
                                 <ActionButton
                                   type="button"
@@ -1392,20 +1531,26 @@ export function ServiceWorkspaceView() {
                           ) : null}
 
                           {engagement.fulfilmentReference ? (
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-foreground">
+                            <div
+                              className={cn(
+                                "flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-foreground",
+                              )}
+                            >
                               <span>
                                 Reference: {engagement.fulfilmentReference}
                               </span>
                               {engagement.directBookingAgreementDocumentId ? (
                                 <Link
-                                  className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline",
+                                  )}
                                   href={`/events/${eventId}/documents/${engagement.directBookingAgreementDocumentId}`}
                                 >
                                   <Icon name="DocumentText" size={16} />
                                   View booking agreement
                                 </Link>
                               ) : (
-                                <span className="text-foreground-muted">
+                                <span className={cn("text-foreground-muted")}>
                                   Historical booking: no agreement file is
                                   linked
                                 </span>
@@ -1414,13 +1559,29 @@ export function ServiceWorkspaceView() {
                           ) : null}
                         </div>
                       ) : engagement.sourcingRoute !== "RFP" ? (
-                        <div className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4">
-                          <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div
+                          className={cn(
+                            "flex flex-col gap-4 rounded-lg bg-surface-subtle p-4",
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "flex flex-wrap items-start justify-between gap-3",
+                            )}
+                          >
                             <div>
-                              <p className="m-0 text-sm font-semibold text-foreground">
+                              <p
+                                className={cn(
+                                  "m-0 text-sm font-semibold text-foreground",
+                                )}
+                              >
                                 {sourcingRouteLabel(engagement.sourcingRoute)}
                               </p>
-                              <p className="m-0 mt-1 text-sm text-foreground-muted">
+                              <p
+                                className={cn(
+                                  "m-0 mt-1 text-sm text-foreground-muted",
+                                )}
+                              >
                                 {engagement.fulfilmentReference
                                   ? "Reference: " +
                                     engagement.fulfilmentReference
@@ -1428,9 +1589,9 @@ export function ServiceWorkspaceView() {
                               </p>
                             </div>
                             {engagement.fulfilmentReference ? (
-                              <Badge variant="success">
+                              <StatusPill variant="success">
                                 Arrangement confirmed
-                              </Badge>
+                              </StatusPill>
                             ) : null}
                           </div>
                           {canWorkOnService &&
@@ -1449,19 +1610,39 @@ export function ServiceWorkspaceView() {
                           ) : null}
                         </div>
                       ) : sourcingComplete ? (
-                        <div className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4">
-                          <div className="flex flex-wrap items-start justify-between gap-5">
-                            <div className="min-w-0">
-                              <p className="m-0 text-xs font-medium text-foreground-muted">
+                        <div
+                          className={cn(
+                            "flex flex-col gap-4 rounded-lg bg-surface-subtle p-4",
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "flex flex-wrap items-start justify-between gap-5",
+                            )}
+                          >
+                            <div className={cn("min-w-0")}>
+                              <p
+                                className={cn(
+                                  "m-0 text-xs font-medium text-foreground-muted",
+                                )}
+                              >
                                 Selected supplier
                               </p>
-                              <p className="m-0 mt-1 text-base font-semibold text-foreground">
+                              <p
+                                className={cn(
+                                  "m-0 mt-1 text-base font-semibold text-foreground",
+                                )}
+                              >
                                 {awardedSupplier?.providerName ??
                                   "Supplier selected"}
                               </p>
-                              <p className="m-0 mt-2 flex items-center gap-2 text-sm text-foreground">
+                              <p
+                                className={cn(
+                                  "m-0 mt-2 flex items-center gap-2 text-sm text-foreground",
+                                )}
+                              >
                                 <Icon
-                                  className="text-success"
+                                  className={cn("text-success")}
                                   name="TickCircle"
                                   size={16}
                                 />
@@ -1472,7 +1653,11 @@ export function ServiceWorkspaceView() {
                                 }
                               </p>
                               {rfp?.awardApprovedAt ? (
-                                <p className="m-0 mt-2 text-xs text-foreground-muted">
+                                <p
+                                  className={cn(
+                                    "m-0 mt-2 text-xs text-foreground-muted",
+                                  )}
+                                >
                                   Award approved by{" "}
                                   {team.data?.find(
                                     (member) =>
@@ -1487,16 +1672,28 @@ export function ServiceWorkspaceView() {
                                     : ""}
                                 </p>
                               ) : rfp?.status === "AWARDED" ? (
-                                <p className="m-0 mt-2 text-xs text-foreground-muted">
+                                <p
+                                  className={cn(
+                                    "m-0 mt-2 text-xs text-foreground-muted",
+                                  )}
+                                >
                                   Historical award · approver not recorded
                                 </p>
                               ) : null}
                             </div>
-                            <div className="sm:text-right">
-                              <p className="m-0 text-xs font-medium text-foreground-muted">
+                            <div className={cn("sm:text-right")}>
+                              <p
+                                className={cn(
+                                  "m-0 text-xs font-medium text-foreground-muted",
+                                )}
+                              >
                                 Agreed quote
                               </p>
-                              <p className="m-0 mt-1 text-base font-semibold text-foreground">
+                              <p
+                                className={cn(
+                                  "m-0 mt-1 text-base font-semibold text-foreground",
+                                )}
+                              >
                                 <NumericText>
                                   {awardedProposal
                                     ? formatMoney(
@@ -1524,32 +1721,33 @@ export function ServiceWorkspaceView() {
                           ) : null}
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-4">
+                        <div className={cn("flex flex-col gap-4")}>
                           {uncosted ? (
-                            <Alert variant="info">
-                              <Icon name="Info" size={16} />
-                              <AlertTitle>
-                                Add a working service estimate
-                              </AlertTitle>
-                              <AlertDescription>
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                  <span>
-                                    The estimate gives the Lead Planner a budget
-                                    reference when proposals are compared.
-                                  </span>
-                                  {canEditService ? (
-                                    <ActionButton
-                                      type="button"
-                                      onClick={() => setEditServiceOpen(true)}
-                                      size="sm"
-                                      variant="outline"
-                                    >
-                                      Add estimate
-                                    </ActionButton>
-                                  ) : null}
-                                </div>
-                              </AlertDescription>
-                            </Alert>
+                            <InlineNotice
+                              tone="info"
+                              title={<>Add a working service estimate</>}
+                            >
+                              <div
+                                className={cn(
+                                  "flex flex-wrap items-center justify-between gap-3",
+                                )}
+                              >
+                                <span>
+                                  The estimate gives the Lead Planner a budget
+                                  reference when proposals are compared.
+                                </span>
+                                {canEditService ? (
+                                  <ActionButton
+                                    type="button"
+                                    onClick={() => setEditServiceOpen(true)}
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    Add estimate
+                                  </ActionButton>
+                                ) : null}
+                              </div>
+                            </InlineNotice>
                           ) : null}
                           <RfpWorkingPanel
                             canManage={canWorkOnService}
@@ -1569,32 +1767,11 @@ export function ServiceWorkspaceView() {
                             showStatusHeading={false}
                             proposalReviewMode="dialog"
                             onAward={(rfpId, proposalId) =>
-                              awardProposal.mutate(
-                                { rfpId, proposalId },
-                                {
-                                  onSuccess: () =>
-                                    feedback.success("Supplier award approved"),
-                                  onError: (error) =>
-                                    feedback.error(
-                                      error,
-                                      "Unable to approve the supplier award.",
-                                    ),
-                                },
-                              )
+                              reviewRfpAction("AWARD", rfpId, proposalId)
                             }
                             onConfirmContract={() => setArrangementOpen(true)}
                             onIssueRfp={(rfpId) =>
-                              issueRfp.mutate(rfpId, {
-                                onSuccess: () =>
-                                  feedback.success(
-                                    "RFP opened for invitations",
-                                  ),
-                                onError: (error) =>
-                                  feedback.error(
-                                    error,
-                                    "Unable to open the RFP.",
-                                  ),
-                              })
+                              reviewRfpAction("ISSUE", rfpId)
                             }
                             onInviteCandidate={(candidate, recipientEmail) =>
                               inviteRfpCandidate
@@ -1638,20 +1815,7 @@ export function ServiceWorkspaceView() {
                             onPrepareRfp={() => setCreateRfpOpen(true)}
                             onEditRfp={() => setCreateRfpOpen(true)}
                             onRecommend={(rfpId, proposalId) =>
-                              recommendProposal.mutate(
-                                { rfpId, proposalId },
-                                {
-                                  onSuccess: () =>
-                                    feedback.success(
-                                      "Supplier recommended for Lead Planner approval",
-                                    ),
-                                  onError: (error) =>
-                                    feedback.error(
-                                      error,
-                                      "Unable to recommend the supplier.",
-                                    ),
-                                },
-                              )
+                              reviewRfpAction("RECOMMEND", rfpId, proposalId)
                             }
                             onRecordProposal={(candidate) =>
                               setProposalCandidate(candidate)
@@ -1707,26 +1871,30 @@ export function ServiceWorkspaceView() {
                           </ActionButton>
                         </div>
                       ) : null}
-                    </CardContent>
-                  </Card>
+                    </ContentPanelBody>
+                  </ContentPanel>
 
-                  <Card
+                  <ContentPanel
                     aria-labelledby="service-deliverables-heading"
-                    className="gap-0 p-0 py-0"
+                    className={cn("gap-0 p-0 py-0")}
                   >
-                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
-                      <CardTitle
-                        className="flex items-center gap-2 text-base"
+                    <ContentPanelHeader className={cn("gap-2 px-5 py-5 sm:px-6")}>
+                      <ContentPanelTitle
+                        className={cn("flex items-center gap-2 text-base")}
                         id="service-deliverables-heading"
                       >
                         <Icon name="ClipboardText" size={18} />
                         Service outcomes
-                      </CardTitle>
-                      <CardDescription>
+                      </ContentPanelTitle>
+                      <ContentPanelDescription>
                         The evidence and acceptance conditions used to confirm
                         this service is complete.
-                      </CardDescription>
-                      <CardAction className="col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
+                      </ContentPanelDescription>
+                      <ContentPanelAction
+                        className={cn(
+                          "col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end",
+                        )}
+                      >
                         <ActionButton
                           type="button"
                           href={packageWorkspaceHref}
@@ -1735,34 +1903,58 @@ export function ServiceWorkspaceView() {
                         >
                           Open package outputs
                         </ActionButton>
-                      </CardAction>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6">
+                      </ContentPanelAction>
+                    </ContentPanelHeader>
+                    <ContentPanelBody
+                      className={cn(
+                        "flex flex-col gap-4 px-5 pb-5 sm:px-6 sm:pb-6",
+                      )}
+                    >
                       {engagement.completionCheck ? (
-                        <div className="rounded-lg bg-surface-subtle p-4">
-                          <p className="m-0 text-xs font-medium text-foreground-muted">
+                        <div className={cn("rounded-lg bg-surface-subtle p-4")}>
+                          <p
+                            className={cn(
+                              "m-0 text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Completion check
                           </p>
-                          <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-foreground">
+                          <p
+                            className={cn(
+                              "m-0 mt-2 whitespace-pre-wrap text-sm text-foreground",
+                            )}
+                          >
                             {engagement.completionCheck}
                           </p>
                         </div>
                       ) : null}
 
                       {serviceDeliverables.length === 0 ? (
-                        <div className="flex items-start gap-3 rounded-lg bg-surface-subtle p-4">
+                        <div
+                          className={cn(
+                            "flex items-start gap-3 rounded-lg bg-surface-subtle p-4",
+                          )}
+                        >
                           <Icon
-                            className="mt-0.5 text-foreground-muted"
+                            className={cn("mt-0.5 text-foreground-muted")}
                             name="DocumentText"
                             size={16}
                           />
                           <div>
-                            <p className="m-0 text-sm font-medium text-foreground">
+                            <p
+                              className={cn(
+                                "m-0 text-sm font-medium text-foreground",
+                              )}
+                            >
                               {engagement.completionCheck
                                 ? "No separate handover required"
                                 : "No service outcome recorded"}
                             </p>
-                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                            <p
+                              className={cn(
+                                "m-0 mt-1 text-sm text-foreground-muted",
+                              )}
+                            >
                               {engagement.completionCheck
                                 ? "The completion check above is the acceptance evidence for this service."
                                 : "Add an output or a completion check before the package is submitted for approval."}
@@ -1770,48 +1962,85 @@ export function ServiceWorkspaceView() {
                           </div>
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-5">
+                        <div className={cn("flex flex-col gap-5")}>
                           {serviceDeliverables.map((deliverable) => (
                             <article
-                              className="rounded-lg bg-surface-subtle p-4 sm:p-5"
+                              className={cn(
+                                "rounded-lg bg-surface-subtle p-4 sm:p-5",
+                              )}
                               key={deliverable.id}
                             >
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="min-w-0 max-w-xl">
-                                  <h3 className="m-0 text-sm font-semibold text-foreground">
+                              <div
+                                className={cn(
+                                  "flex items-start justify-between gap-4",
+                                )}
+                              >
+                                <div className={cn("min-w-0 max-w-xl")}>
+                                  <h3
+                                    className={cn(
+                                      "m-0 text-sm font-semibold text-foreground",
+                                    )}
+                                  >
                                     {deliverable.name}
                                   </h3>
                                   {deliverable.description ? (
-                                    <p className="m-0 mt-2 text-sm text-foreground-muted">
+                                    <p
+                                      className={cn(
+                                        "m-0 mt-2 text-sm text-foreground-muted",
+                                      )}
+                                    >
                                       {deliverable.description}
                                     </p>
                                   ) : null}
                                 </div>
-                                <Badge className="shrink-0" variant="secondary">
+                                <StatusPill
+                                  className={cn("shrink-0")}
+                                  variant="secondary"
+                                >
                                   {
                                     DELIVERABLE_STATUS_LABELS[
                                       deliverable.status
                                     ]
                                   }
-                                </Badge>
+                                </StatusPill>
                               </div>
 
-                              <div className="mt-5 max-w-xl">
-                                <p className="m-0 text-xs font-medium text-foreground-muted">
+                              <div className={cn("mt-5 max-w-xl")}>
+                                <p
+                                  className={cn(
+                                    "m-0 text-xs font-medium text-foreground-muted",
+                                  )}
+                                >
                                   Acceptance criteria
                                 </p>
-                                <p className="m-0 mt-1 text-sm leading-6 text-foreground">
+                                <p
+                                  className={cn(
+                                    "m-0 mt-1 text-sm leading-6 text-foreground",
+                                  )}
+                                >
                                   {deliverable.acceptanceCriteria}
                                 </p>
                               </div>
 
-                              <dl className="m-0 mt-5 flex flex-wrap gap-x-10 gap-y-4">
+                              <dl
+                                className={cn(
+                                  "m-0 mt-5 flex flex-wrap gap-x-10 gap-y-4",
+                                )}
+                              >
                                 <div>
-                                  <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                                  <dt
+                                    className={cn(
+                                      "flex items-center gap-1.5 text-xs font-medium text-foreground-muted",
+                                    )}
+                                  >
                                     <Icon name="User" size={13} />
                                     Owner
                                   </dt>
-                                  <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                                  <dd
+                                    className={cn(
+                                      "m-0 mt-1 text-sm font-medium text-foreground",
+                                    )}
+                                  >
                                     {deliverable.ownerPackageMemberId
                                       ? (packageMemberNameById.get(
                                           deliverable.ownerPackageMemberId,
@@ -1820,11 +2049,19 @@ export function ServiceWorkspaceView() {
                                   </dd>
                                 </div>
                                 <div>
-                                  <dt className="flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                                  <dt
+                                    className={cn(
+                                      "flex items-center gap-1.5 text-xs font-medium text-foreground-muted",
+                                    )}
+                                  >
                                     <Icon name="Calendar" size={13} />
                                     Due date
                                   </dt>
-                                  <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                                  <dd
+                                    className={cn(
+                                      "m-0 mt-1 text-sm font-medium text-foreground",
+                                    )}
+                                  >
                                     <NumericText>
                                       {formatDate(
                                         deliverable.dueDate,
@@ -1838,26 +2075,30 @@ export function ServiceWorkspaceView() {
                           ))}
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
+                    </ContentPanelBody>
+                  </ContentPanel>
 
-                  <Card
+                  <ContentPanel
                     aria-labelledby="service-commercial-trail"
-                    className="gap-0 p-0 py-0"
+                    className={cn("gap-0 p-0 py-0")}
                   >
-                    <CardHeader className="gap-2 px-5 py-5 sm:px-6">
-                      <CardTitle
-                        className="flex items-center gap-2 text-base"
+                    <ContentPanelHeader className={cn("gap-2 px-5 py-5 sm:px-6")}>
+                      <ContentPanelTitle
+                        className={cn("flex items-center gap-2 text-base")}
                         id="service-commercial-trail"
                       >
                         <Icon name="WalletMoney" size={18} />
                         Commercial record
-                      </CardTitle>
-                      <CardDescription>
+                      </ContentPanelTitle>
+                      <ContentPanelDescription>
                         Supplier quotes, award commitments and other financial
                         records for this service, newest first.
-                      </CardDescription>
-                      <CardAction className="col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
+                      </ContentPanelDescription>
+                      <ContentPanelAction
+                        className={cn(
+                          "col-start-1 row-start-3 mt-2 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end",
+                        )}
+                      >
                         <ActionButton
                           type="button"
                           href={"/events/" + eventId + "/budget"}
@@ -1866,28 +2107,44 @@ export function ServiceWorkspaceView() {
                         >
                           View event budget
                         </ActionButton>
-                      </CardAction>
-                    </CardHeader>
-                    <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
+                      </ContentPanelAction>
+                    </ContentPanelHeader>
+                    <ContentPanelBody className={cn("px-5 pb-5 sm:px-6 sm:pb-6")}>
                       {commercialTrail.length === 0 ? (
-                        <div className="flex items-start gap-3 rounded-lg bg-surface-subtle p-4">
+                        <div
+                          className={cn(
+                            "flex items-start gap-3 rounded-lg bg-surface-subtle p-4",
+                          )}
+                        >
                           <Icon
-                            className="mt-0.5 text-foreground-muted"
+                            className={cn("mt-0.5 text-foreground-muted")}
                             name="DocumentText"
                             size={16}
                           />
                           <div>
-                            <p className="m-0 text-sm font-medium text-foreground">
+                            <p
+                              className={cn(
+                                "m-0 text-sm font-medium text-foreground",
+                              )}
+                            >
                               No commercial entries yet
                             </p>
-                            <p className="m-0 mt-1 text-sm text-foreground-muted">
+                            <p
+                              className={cn(
+                                "m-0 mt-1 text-sm text-foreground-muted",
+                              )}
+                            >
                               Financial activity will appear here when a quote,
                               commitment, invoice or payment is recorded.
                             </p>
                           </div>
                         </div>
                       ) : (
-                        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                        <ol
+                          className={cn(
+                            "m-0 flex list-none flex-col gap-3 p-0",
+                          )}
+                        >
                           {commercialTrail.map((entry) => {
                             const proposalId =
                               proposalIdFromCommercialReference(
@@ -1960,20 +2217,34 @@ export function ServiceWorkspaceView() {
 
                             return (
                               <li
-                                className="grid gap-3 rounded-lg bg-surface-subtle p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                                className={cn(
+                                  "grid gap-3 rounded-lg bg-surface-subtle p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
+                                )}
                                 key={entry.id}
                               >
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-sm font-semibold text-foreground">
+                                <div className={cn("min-w-0")}>
+                                  <div
+                                    className={cn(
+                                      "flex flex-wrap items-center gap-2",
+                                    )}
+                                  >
+                                    <span
+                                      className={cn(
+                                        "text-sm font-semibold text-foreground",
+                                      )}
+                                    >
                                       {label}
                                     </span>
-                                    <Badge variant={status.variant}>
+                                    <StatusPill variant={status.variant}>
                                       {status.label}
-                                    </Badge>
+                                    </StatusPill>
                                   </div>
                                   {relationshipText ? (
-                                    <p className="m-0 mt-1 text-sm text-foreground-muted">
+                                    <p
+                                      className={cn(
+                                        "m-0 mt-1 text-sm text-foreground-muted",
+                                      )}
+                                    >
                                       {relationshipText}
                                     </p>
                                   ) : null}
@@ -1983,7 +2254,9 @@ export function ServiceWorkspaceView() {
                                         ? "Reference " + entry.reference
                                         : "No reference"
                                     }
-                                    className="m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted"
+                                    className={cn(
+                                      "m-0 mt-1 max-w-full truncate font-mono text-xs text-foreground-muted",
+                                    )}
                                     title={entry.reference ?? undefined}
                                   >
                                     {displayCommercialReference(
@@ -1991,10 +2264,16 @@ export function ServiceWorkspaceView() {
                                     )}
                                   </p>
                                 </div>
-                                <div className="sm:text-right">
-                                  <p className="m-0 text-sm font-semibold tabular-nums text-foreground">
+                                <div className={cn("sm:text-right")}>
+                                  <p
+                                    className={cn(
+                                      "m-0 text-sm font-semibold tabular-nums text-foreground",
+                                    )}
+                                  >
                                     {entry.amount == null ? (
-                                      <span className="text-foreground-muted">
+                                      <span
+                                        className={cn("text-foreground-muted")}
+                                      >
                                         Amount not recorded
                                       </span>
                                     ) : (
@@ -2006,7 +2285,11 @@ export function ServiceWorkspaceView() {
                                       </NumericText>
                                     )}
                                   </p>
-                                  <p className="m-0 mt-1 text-xs text-foreground-muted">
+                                  <p
+                                    className={cn(
+                                      "m-0 mt-1 text-xs text-foreground-muted",
+                                    )}
+                                  >
                                     {activityTimestamp ? (
                                       <>
                                         {activityLabel}{" "}
@@ -2028,7 +2311,11 @@ export function ServiceWorkspaceView() {
                                   </p>
                                   {effectiveDate &&
                                   activityDate !== effectiveDate ? (
-                                    <p className="m-0 mt-1 text-xs text-foreground-muted">
+                                    <p
+                                      className={cn(
+                                        "m-0 mt-1 text-xs text-foreground-muted",
+                                      )}
+                                    >
                                       Effective {effectiveDate}
                                     </p>
                                   ) : null}
@@ -2038,29 +2325,35 @@ export function ServiceWorkspaceView() {
                           })}
                         </ol>
                       )}
-                    </CardContent>
-                  </Card>
+                    </ContentPanelBody>
+                  </ContentPanel>
                 </div>
 
                 <aside
                   aria-label="Service context"
-                  className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6"
+                  className={cn(
+                    "flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:col-span-1",
+                  )}
                 >
-                  <Card className="gap-0 p-0 py-0">
-                    <CardHeader className="gap-2 px-4 py-4">
-                      <CardTitle className="flex items-center gap-2">
+                  <ContentPanel className={cn("gap-0 p-0 py-0")}>
+                    <ContentPanelHeader className={cn("gap-2 px-4 py-4")}>
+                      <ContentPanelTitle className={cn("flex items-center gap-2")}>
                         <Icon name="Briefcase" size={17} />
                         Service details
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="px-4 pb-5">
-                      <div className="mb-5">
-                        <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
+                      </ContentPanelTitle>
+                    </ContentPanelHeader>
+                    <ContentPanelBody className={cn("px-4 pb-5")}>
+                      <div className={cn("mb-5")}>
+                        <p
+                          className={cn(
+                            "m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted",
+                          )}
+                        >
                           <Icon name="RecordCircle" size={13} />
                           Current status
                         </p>
-                        <Badge
-                          className="mt-1"
+                        <StatusPill
+                          className={cn("mt-1")}
                           variant={
                             isCancelled
                               ? "danger"
@@ -2069,24 +2362,40 @@ export function ServiceWorkspaceView() {
                                 : "secondary"
                           }
                         >
-                          {serviceStatusLabel(engagement)}
-                        </Badge>
+                          {serviceStep}
+                        </StatusPill>
                       </div>
-                      <dl className="m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4">
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                      <dl
+                        className={cn(
+                          "m-0 flex flex-col gap-4 rounded-md bg-surface-subtle p-4",
+                        )}
+                      >
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="Briefcase" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Owning package
                           </dt>
-                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground",
+                            )}
+                          >
                             {masterPlanHref ? (
                               <Link
-                                className="underline-offset-4 hover:underline"
+                                className={cn(
+                                  "underline-offset-4 hover:underline",
+                                )}
                                 href={masterPlanHref}
                               >
                                 {deliveryPackage.name}
@@ -2096,19 +2405,25 @@ export function ServiceWorkspaceView() {
                             )}
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="WalletMoney" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Service estimate
                           </dt>
                           <dd
                             className={cn(
-                              "col-start-2 row-start-2 m-0 mt-1 text-sm font-medium",
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium",
                               uncosted ? "text-danger" : "text-foreground",
                             )}
                           >
@@ -2122,78 +2437,120 @@ export function ServiceWorkspaceView() {
                             </NumericText>
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="Calendar" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Service ready by
                           </dt>
-                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground",
+                            )}
+                          >
                             <NumericText>{targetDate ?? "Not set"}</NumericText>
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="Calendar" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Event coverage
                           </dt>
-                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground",
+                            )}
+                          >
                             {eventCoverageLabel(engagement.scheduleWindow)}
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="User" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Service coordinator
                           </dt>
-                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground",
+                            )}
+                          >
                             {coordinatorName}
                           </dd>
                         </div>
-                        <div className="grid grid-cols-[13px_minmax(0,1fr)] gap-x-1.5">
+                        <div className={cn("grid grid-cols-12 gap-x-1.5")}>
                           <span
                             aria-hidden="true"
-                            className="col-start-1 row-start-1 flex items-center"
+                            className={cn(
+                              "col-start-1 row-start-1 flex items-center",
+                            )}
                           >
                             <Icon name="Diagram" size={13} />
                           </span>
-                          <dt className="col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted">
+                          <dt
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-1 flex items-center text-xs font-medium text-foreground-muted",
+                            )}
+                          >
                             Fulfilment route
                           </dt>
-                          <dd className="col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground">
+                          <dd
+                            className={cn(
+                              "col-span-11 col-start-2 row-start-2 m-0 mt-1 text-sm font-medium text-foreground",
+                            )}
+                          >
                             {sourcingRouteLabel(engagement.sourcingRoute)}
                           </dd>
                         </div>
                       </dl>
-                    </CardContent>
-                  </Card>
+                    </ContentPanelBody>
+                  </ContentPanel>
 
-                  <Card className="gap-0 p-0 py-0">
-                    <CardHeader className="gap-2 px-4 py-4">
-                      <CardTitle className="flex items-center gap-2">
+                  <ContentPanel className={cn("gap-0 p-0 py-0")}>
+                    <ContentPanelHeader className={cn("gap-2 px-4 py-4")}>
+                      <ContentPanelTitle className={cn("flex items-center gap-2")}>
                         <Icon name="TickCircle" size={17} />
                         Service progress
-                      </CardTitle>
-                      <CardDescription>
+                      </ContentPanelTitle>
+                      <ContentPanelDescription>
                         From fulfilment decision to accepted delivery.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="px-3 pb-3">
-                      <ol className="m-0 flex list-none flex-col gap-1 p-0">
+                      </ContentPanelDescription>
+                    </ContentPanelHeader>
+                    <ContentPanelBody className={cn("px-3 pb-3")}>
+                      <ol
+                        className={cn("m-0 flex list-none flex-col gap-1 p-0")}
+                      >
                         {serviceProgress.map((step, index) => {
                           const isCurrent =
                             !step.complete && index === currentProgressIndex;
@@ -2207,14 +2564,14 @@ export function ServiceWorkspaceView() {
                           return (
                             <li
                               className={cn(
-                                "grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-2.5",
+                                "flex items-center gap-2 rounded-md px-2 py-2.5",
                                 isCurrent && "bg-surface-subtle",
                               )}
                               key={step.label}
                             >
                               <span
                                 className={cn(
-                                  "flex size-7 items-center justify-center rounded-full",
+                                  "flex size-7 shrink-0 items-center justify-center rounded-full",
                                   step.complete
                                     ? "bg-success/10 text-success"
                                     : isCurrent
@@ -2231,8 +2588,12 @@ export function ServiceWorkspaceView() {
                                   size={16}
                                 />
                               </span>
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium text-foreground">
+                              <span className={cn("min-w-0")}>
+                                <span
+                                  className={cn(
+                                    "block text-sm font-medium text-foreground",
+                                  )}
+                                >
                                   {step.label}
                                 </span>
                                 <span
@@ -2252,14 +2613,14 @@ export function ServiceWorkspaceView() {
                           );
                         })}
                       </ol>
-                    </CardContent>
-                  </Card>
+                    </ContentPanelBody>
+                  </ContentPanel>
                 </aside>
               </div>
 
               {rfp && sourcingComplete ? (
                 <AppDialog
-                  className="sm:max-w-2xl"
+                  className={cn("sm:max-w-2xl")}
                   description={
                     "Supplier shortlist and quote history for " +
                     engagement.name +
@@ -2319,6 +2680,36 @@ export function ServiceWorkspaceView() {
                 </AppDialog>
               ) : null}
 
+              {bookingOfferOpen ? (
+                <DirectBookingOfferDialog
+                  currency={currency}
+                  initialAmount={engagement.directBookingAmount}
+                  initialProvider={engagement.directBookingProviderName}
+                  onClose={() => setBookingOfferOpen(false)}
+                  onSubmit={async (input) => {
+                    try {
+                      await submitDirectBooking.mutateAsync({
+                        packageId: deliveryPackage.id,
+                        engagementId: engagement.id,
+                        ...input,
+                      });
+                    } catch (error) {
+                      feedback.error(
+                        error,
+                        "Unable to submit the booking. Your entries are still here.",
+                      );
+                      throw error;
+                    }
+                  }}
+                  serviceName={engagement.name}
+                />
+              ) : null}
+              {decision ? (
+                <ServiceDecisionDialog
+                  decision={decision}
+                  onClose={() => setDecision(null)}
+                />
+              ) : null}
               <EditProviderServiceDialog
                 coordinators={serviceCoordinatorOptions}
                 currentPackageMemberId={currentPackageMemberId}
@@ -2336,14 +2727,14 @@ export function ServiceWorkspaceView() {
               />
 
               <AppDialog
-                className="sm:max-w-lg"
+                className={cn("sm:max-w-lg")}
                 description={
                   engagement.sourcingRoute === "OTHER_ARRANGEMENT"
                     ? "Record a reference that identifies this arrangement. This route does not store an agreement file."
                     : "Record the booking confirmation or signed agreement reference used for this service."
                 }
                 footer={
-                  <div className="flex justify-end gap-2">
+                  <div className={cn("flex justify-end gap-2")}>
                     <ActionButton
                       type="button"
                       onClick={() => setArrangementOpen(false)}
@@ -2389,27 +2780,27 @@ export function ServiceWorkspaceView() {
                 title="Confirm service arrangement"
                 onOpenChange={setArrangementOpen}
               >
-                <Field>
-                  <FieldLabel htmlFor="service-arrangement-reference">
+                <FormControl>
+                  <FormControlLabel htmlFor="service-arrangement-reference">
                     {engagement.sourcingRoute === "OTHER_ARRANGEMENT"
                       ? "Arrangement reference"
                       : "Booking or signed agreement reference"}
-                  </FieldLabel>
-                  <Input
+                  </FormControlLabel>
+                  <TextInput
                     id="service-arrangement-reference"
                     value={arrangementReference}
                     onChange={(event) =>
                       setArrangementReference(event.target.value)
                     }
                   />
-                </Field>
+                </FormControl>
               </AppDialog>
 
               <AppDialog
-                className="sm:max-w-lg"
+                className={cn("sm:max-w-lg")}
                 description="Record what you checked when confirming this service is complete."
                 footer={
-                  <div className="flex justify-end gap-2">
+                  <div className={cn("flex justify-end gap-2")}>
                     <ActionButton
                       type="button"
                       variant="ghost"
@@ -2455,16 +2846,16 @@ export function ServiceWorkspaceView() {
                 title="Confirm service completion"
                 onOpenChange={setCompletionAcceptanceOpen}
               >
-                <Field>
-                  <FieldLabel htmlFor="service-completion-note">
+                <FormControl>
+                  <FormControlLabel htmlFor="service-completion-note">
                     How was the completion check met?
-                  </FieldLabel>
-                  <Textarea
+                  </FormControlLabel>
+                  <TextAreaInput
                     id="service-completion-note"
                     value={completionNote}
                     onChange={(event) => setCompletionNote(event.target.value)}
                   />
-                </Field>
+                </FormControl>
               </AppDialog>
 
               {canWorkOnService && engagement.sourcingRoute === "RFP" ? (
@@ -2508,6 +2899,7 @@ export function ServiceWorkspaceView() {
                       {
                         onSuccess: () => {
                           setCreateRfpOpen(false);
+                          setShortlistOpen(true);
                           feedback.success("RFP draft created");
                         },
                         onError: (error) =>

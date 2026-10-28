@@ -11,12 +11,15 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { FormField } from "@eventorch/ui/components/inputs/index";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
-import { FieldGroup } from "@eventorch/ui/primitives/field";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
+import { FormControlGroup } from "@eventorch/ui/components/form-controls";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useEffect } from "react";
@@ -70,17 +73,17 @@ export function Login() {
         </>
       }
     >
-      <Card className="gap-0 p-0">
-        <CardContent className="p-5 sm:p-6">
+      <ContentPanel className="gap-0 p-0">
+        <ContentPanelBody className="p-5 sm:p-6">
           <FormProvider {...form}>
             <form onSubmit={submit} noValidate>
-              <FieldGroup className="gap-5">
+              <FormControlGroup className="gap-5">
                 {rootError ? (
-                  <Alert variant="destructive" role="alert">
+                  <InlineNotice tone="danger" role="alert">
                     <Icon name="AlertTriangle" size={16} />
-                    <AlertTitle>Could not sign in</AlertTitle>
-                    <AlertDescription>{rootError}</AlertDescription>
-                  </Alert>
+                    <InlineNoticeTitle>Could not sign in</InlineNoticeTitle>
+                    <InlineNoticeDescription>{rootError}</InlineNoticeDescription>
+                  </InlineNotice>
                 ) : null}
                 <FormField
                   name="email"
@@ -119,11 +122,11 @@ export function Login() {
                   )}
                   {pending ? "Signing in…" : "Sign in"}
                 </ActionButton>
-              </FieldGroup>
+              </FormControlGroup>
             </form>
           </FormProvider>
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
     </AuthShell>
   );
 }

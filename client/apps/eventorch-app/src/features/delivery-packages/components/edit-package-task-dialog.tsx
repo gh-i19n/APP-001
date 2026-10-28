@@ -10,16 +10,19 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useState } from "react";
 
 interface EditPackageTaskDialogProps {
@@ -113,49 +116,53 @@ export function EditPackageTaskDialog({
   return (
     <AppDialog onOpenChange={onOpenChange} open={open} title="Edit task">
       <form className="space-y-4" onSubmit={save}>
-        <Field>
-          <FieldLabel htmlFor="package-task-title">Task title</FieldLabel>
-          <Input
+        <FormControl>
+          <FormControlLabel htmlFor="package-task-title">
+            Task title
+          </FormControlLabel>
+          <TextInput
             id="package-task-title"
             onChange={(event) => setTitle(event.target.value)}
             value={title}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="package-task-description">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="package-task-description">
             What does done look like?
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="package-task-description"
             onChange={(event) => setDescription(event.target.value)}
             value={description}
           />
-        </Field>
+        </FormControl>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel>Assignee</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Assignee</FormControlLabel>
+            <SelectControl
               onValueChange={setAssignedPackageMemberId}
               value={assignedPackageMemberId}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Unassigned" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">Unassigned</SelectItem>
+              <SelectControlTrigger className="w-full">
+                <SelectControlValue placeholder="Unassigned" />
+              </SelectControlTrigger>
+              <SelectControlContent>
+                <SelectControlItem value="__none__">
+                  Unassigned
+                </SelectControlItem>
                 {taskAssignees.map((assignee) => (
-                  <SelectItem
+                  <SelectControlItem
                     key={assignee.packageMemberId}
                     value={assignee.packageMemberId}
                   >
                     {assignee.name}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>Preparation task due date</FieldLabel>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel>Preparation task due date</FormControlLabel>
             <DatePicker
               disabled={!packageWindowIsSet}
               maxDate={latestAllowedReadyDate}
@@ -180,7 +187,7 @@ export function EditPackageTaskDialog({
                 {`Choose a date from ${formatEventWindowDate(packagePreparationStartDate!)} through ${formatEventWindowDate(latestAllowedReadyDate!)}. Package preparation must finish before the event starts.`}
               </InlineNotice>
             ) : null}
-          </Field>
+          </FormControl>
         </div>
         <div className="flex justify-end gap-2">
           <ActionButton

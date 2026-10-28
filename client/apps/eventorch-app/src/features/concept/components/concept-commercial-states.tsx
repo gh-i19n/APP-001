@@ -2,7 +2,7 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 
 /** Mirrors the final authority workspace so loading does not cause a layout jump. */
 export function ConceptCommercialLoading() {
@@ -17,18 +17,18 @@ export function ConceptCommercialLoading() {
           "rounded-xl bg-surface p-5 border border-border sm:p-6 lg:col-span-3",
         )}
       >
-        <Skeleton className={cn("h-3 w-32")} />
-        <Skeleton className={cn("mt-4 h-7 w-2/3")} />
-        <Skeleton className={cn("mt-3 h-4 w-full max-w-xl")} />
-        <Skeleton className={cn("mt-8 h-20 w-full")} />
-        <Skeleton className={cn("mt-6 h-10 w-full")} />
-        <Skeleton className={cn("mt-6 h-28 w-full")} />
+        <LoadingSkeleton className={cn("h-3 w-32")} />
+        <LoadingSkeleton className={cn("mt-4 h-7 w-2/3")} />
+        <LoadingSkeleton className={cn("mt-3 h-4 w-full max-w-xl")} />
+        <LoadingSkeleton className={cn("mt-8 h-20 w-full")} />
+        <LoadingSkeleton className={cn("mt-6 h-10 w-full")} />
+        <LoadingSkeleton className={cn("mt-6 h-28 w-full")} />
       </div>
       <div className={cn("rounded-xl bg-surface p-5 border border-border")}>
-        <Skeleton className={cn("h-4 w-36")} />
-        <Skeleton className={cn("mt-5 h-12 w-full")} />
-        <Skeleton className={cn("mt-4 h-12 w-full")} />
-        <Skeleton className={cn("mt-4 h-12 w-full")} />
+        <LoadingSkeleton className={cn("h-4 w-36")} />
+        <LoadingSkeleton className={cn("mt-5 h-12 w-full")} />
+        <LoadingSkeleton className={cn("mt-4 h-12 w-full")} />
+        <LoadingSkeleton className={cn("mt-4 h-12 w-full")} />
       </div>
     </div>
   );

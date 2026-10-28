@@ -38,7 +38,12 @@ export function useCoordinationCommercialWorkspace(
       eventId ?? "none",
     ),
     (service) => service.getCoordinationCommercialWorkspace(eventId!),
-    { enabled: enabled && Boolean(eventId), staleTime: 10_000, retry: false },
+    {
+      enabled: enabled && Boolean(eventId),
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
   );
 }
 

@@ -9,16 +9,19 @@ import type {
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 export type FinancialRecordKind = "invoice" | "payment";
@@ -180,9 +183,9 @@ export function AddFinancialRecordDialog({
     >
       <div className="space-y-4">
         {kind === "invoice" ? (
-          <Field>
-            <FieldLabel>Delivery package</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Delivery package</FormControlLabel>
+            <SelectControl
               value={packageId ?? ""}
               onValueChange={(value) => {
                 setPackageId(value);
@@ -190,25 +193,25 @@ export function AddFinancialRecordDialog({
                 setParentEntryId(undefined);
               }}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Choose the package being charged" />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger>
+                <SelectControlValue placeholder="Choose the package being charged" />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {packages.map((deliveryPackage) => (
-                  <SelectItem
+                  <SelectControlItem
                     key={deliveryPackage.id}
                     value={deliveryPackage.id}
                   >
                     {deliveryPackage.name}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
         ) : (
-          <Field>
-            <FieldLabel>Approved invoice to settle</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Approved invoice to settle</FormControlLabel>
+            <SelectControl
               value={parentEntryId ?? ""}
               onValueChange={(value) => {
                 const invoice = payableInvoices.find(
@@ -219,62 +222,64 @@ export function AddFinancialRecordDialog({
                 setEngagementId(invoice?.serviceEngagementId ?? undefined);
               }}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Choose the approved invoice" />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger>
+                <SelectControlValue placeholder="Choose the approved invoice" />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {payableInvoices.map((invoice) => {
                   const invoicePackage = packages.find(
                     (item) => item.id === invoice.deliveryPackageId,
                   );
                   return (
-                    <SelectItem key={invoice.id} value={invoice.id}>
+                    <SelectControlItem key={invoice.id} value={invoice.id}>
                       {`${invoice.reference ?? "Invoice"} · ${invoicePackage?.name ?? "Package"} · ${invoice.amount - (settledByInvoiceId.get(invoice.id) ?? 0)} remaining`}
-                    </SelectItem>
+                    </SelectControlItem>
                   );
                 })}
-              </SelectContent>
-            </Select>
+              </SelectControlContent>
+            </SelectControl>
             {payableInvoices.length === 0 ? (
               <p className="m-0 text-xs text-foreground-muted">
                 No approved invoice has an outstanding balance.
               </p>
             ) : null}
-          </Field>
+          </FormControl>
         )}
         {kind === "invoice" && selectedPackage ? (
-          <Field>
-            <FieldLabel>Approved provider commitment</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Approved provider commitment</FormControlLabel>
+            <SelectControl
               value={engagementId ?? ""}
               onValueChange={(value) => {
                 setEngagementId(value);
                 setParentEntryId(commitmentByServiceId.get(value)?.id);
               }}
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Choose the service commitment" />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger>
+                <SelectControlValue placeholder="Choose the service commitment" />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {eligibleServices.map((engagement) => (
-                  <SelectItem key={engagement.id} value={engagement.id}>
+                  <SelectControlItem key={engagement.id} value={engagement.id}>
                     {engagement.name}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </SelectControlContent>
+            </SelectControl>
             {eligibleServices.length === 0 ? (
               <p className="m-0 text-xs text-foreground-muted">
                 An invoice needs an approved provider commitment in this
                 package.
               </p>
             ) : null}
-          </Field>
+          </FormControl>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="financial-record-amount">Amount</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="financial-record-amount">
+              Amount
+            </FormControlLabel>
+            <TextInput
               id="financial-record-amount"
               max={kind === "payment" ? selectedInvoiceBalance : undefined}
               min="0"
@@ -282,11 +287,11 @@ export function AddFinancialRecordDialog({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
-          </Field>
-          <Field>
-            <FieldLabel>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel>
               {kind === "invoice" ? "Invoice date" : "Payment date"} *
-            </FieldLabel>
+            </FormControlLabel>
             <DatePicker
               placeholder={
                 kind === "invoice"
@@ -296,26 +301,28 @@ export function AddFinancialRecordDialog({
               value={date}
               onChange={setDate}
             />
-          </Field>
+          </FormControl>
         </div>
-        <Field>
-          <FieldLabel htmlFor="financial-record-reference">
+        <FormControl>
+          <FormControlLabel htmlFor="financial-record-reference">
             {kind === "invoice" ? "Invoice number" : "Payment reference"} *
-          </FieldLabel>
-          <Input
+          </FormControlLabel>
+          <TextInput
             id="financial-record-reference"
             value={reference}
             onChange={(event) => setReference(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="financial-record-description">Notes</FieldLabel>
-          <Textarea
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="financial-record-description">
+            Notes
+          </FormControlLabel>
+          <TextAreaInput
             id="financial-record-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

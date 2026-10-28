@@ -3,20 +3,17 @@ import { ActionFailedIllustration } from "../illustrations/action-failed-illustr
 import { AttentionNeededIllustration } from "../illustrations/attention-needed-illustration";
 import { DocumentsCompleteIllustration } from "../illustrations/documents-complete-illustration";
 import { EmptyReviewQueueIllustration } from "../illustrations/empty-review-queue-illustration";
-import { EmptySearchIllustration } from "../illustrations/empty-search-illustration";
 import { PageNotFoundIllustration } from "../illustrations/page-not-found-illustration";
 import { cn } from "../lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "../primitives/alert";
 
 type StateNoticeKind =
-  | "empty"
   | "error"
   | "waiting"
   | "success"
   | "restricted"
   | "not-found";
 const illustrations: Record<StateNoticeKind, ReactNode> = {
-  empty: <EmptySearchIllustration />,
   error: <ActionFailedIllustration />,
   waiting: <EmptyReviewQueueIllustration />,
   success: <DocumentsCompleteIllustration />,

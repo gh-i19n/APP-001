@@ -1,12 +1,12 @@
 import { Icon } from "@eventorch/icons";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
+  ContentPanel,
+  ContentPanelAction,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
 import Link from "next/link";
 
 const LINKS = [
@@ -55,19 +55,21 @@ export default function SettingsPage() {
             href={item.href}
             className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
           >
-            <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-surface-subtle">
-              <CardHeader>
-                <CardTitle className="transition-colors group-hover:text-primary">
+            <ContentPanel className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-surface-subtle">
+              <ContentPanelHeader>
+                <ContentPanelTitle className="transition-colors group-hover:text-primary">
                   {item.label}
-                </CardTitle>
-                <CardDescription>{item.description}</CardDescription>
-                <CardAction>
+                </ContentPanelTitle>
+                <ContentPanelDescription>
+                  {item.description}
+                </ContentPanelDescription>
+                <ContentPanelAction>
                   <span className="grid size-10 place-items-center rounded-lg bg-primary-subtle text-primary">
                     <Icon name={item.icon} size={18} />
                   </span>
-                </CardAction>
-              </CardHeader>
-            </Card>
+                </ContentPanelAction>
+              </ContentPanelHeader>
+            </ContentPanel>
           </Link>
         ))}
       </nav>

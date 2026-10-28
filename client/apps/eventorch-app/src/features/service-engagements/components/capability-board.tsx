@@ -6,11 +6,11 @@ import type {
 } from "@/features/event-workspace/types/design-types";
 import { Icon } from "@eventorch/icons";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
+  DisclosureGroup,
+  DisclosureContent,
+  DisclosureItem,
+  DisclosureTrigger,
+} from "@eventorch/ui/components/disclosure-group";
 import Link from "next/link";
 
 interface CapabilityBoardProps {
@@ -94,7 +94,7 @@ export function CapabilityBoard({
           </p>
         </div>
       ) : (
-        <Accordion
+        <DisclosureGroup
           className="flex w-full flex-col gap-3 p-4"
           type="multiple"
           defaultValue={capabilities.slice(0, 2).map((item) => item.id)}
@@ -105,12 +105,12 @@ export function CapabilityBoard({
             );
 
             return (
-              <AccordionItem
+              <DisclosureItem
                 className="overflow-hidden rounded-lg border border-border bg-surface  last:border-border"
                 key={capability.id}
                 value={capability.id}
               >
-                <AccordionTrigger className="px-4 hover:no-underline">
+                <DisclosureTrigger className="px-4 hover:no-underline">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="text-base font-semibold text-foreground">
@@ -138,9 +138,9 @@ export function CapabilityBoard({
                         : "Task-only"}
                     </p>
                   </div>
-                </AccordionTrigger>
+                </DisclosureTrigger>
 
-                <AccordionContent className="bg-surface-subtle px-4 pb-4">
+                <DisclosureContent className="bg-surface-subtle px-4 pb-4">
                   {/* Two independent lists, side by side on wide screens. The
                       layout is the sibling rule made visible: neither column
                       contains the other. */}
@@ -227,11 +227,11 @@ export function CapabilityBoard({
                       )}
                     </section>
                   </div>
-                </AccordionContent>
-              </AccordionItem>
+                </DisclosureContent>
+              </DisclosureItem>
             );
           })}
-        </Accordion>
+        </DisclosureGroup>
       )}
     </div>
   );

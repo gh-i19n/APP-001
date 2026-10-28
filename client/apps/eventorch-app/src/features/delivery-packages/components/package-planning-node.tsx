@@ -5,7 +5,7 @@ import { PACKAGE_HEALTH_LABELS } from "@/features/delivery-packages/utilities/pl
 import type { DeliveryPackage } from "@eventorch/api/contracts/coordination-commercial";
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 export interface PackagePlanningNodeData extends Record<string, unknown> {
@@ -48,7 +48,7 @@ export function PackagePlanningNodeComponent({
             {item.name}
           </h3>
         </div>
-        <Badge
+        <StatusPill
           className="h-5 shrink-0 px-1.5 py-0 text-xs"
           variant={
             data.planningIncomplete && item.health === "ON_TRACK"
@@ -65,7 +65,7 @@ export function PackagePlanningNodeComponent({
               ? "Review required"
               : "Planning incomplete"
             : PACKAGE_HEALTH_LABELS[item.health]}
-        </Badge>
+        </StatusPill>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-foreground-muted">
         <span className="inline-flex items-center gap-1">

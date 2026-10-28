@@ -8,9 +8,12 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { formatTimestamp } from "@eventorch/ui/lib/utils/date-time";
 import { UserAvatarProfile } from "@eventorch/ui/components/user-avatar-profile";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import { type ReactNode, useState } from "react";
 
 /**
@@ -146,9 +149,11 @@ export function ProfileView() {
           )}
           {editing && (
             <div className="space-y-4">
-              <Field>
-                <FieldLabel htmlFor="profile-first-name">First name</FieldLabel>
-                <Input
+              <FormControl>
+                <FormControlLabel htmlFor="profile-first-name">
+                  First name
+                </FormControlLabel>
+                <TextInput
                   id="profile-first-name"
                   value={draft.firstName}
                   onChange={(e) =>
@@ -157,10 +162,12 @@ export function ProfileView() {
                   placeholder="First name"
                   disabled={updateMutation.isPending}
                 />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="profile-last-name">Last name</FieldLabel>
-                <Input
+              </FormControl>
+              <FormControl>
+                <FormControlLabel htmlFor="profile-last-name">
+                  Last name
+                </FormControlLabel>
+                <TextInput
                   id="profile-last-name"
                   value={draft.lastName}
                   onChange={(e) =>
@@ -169,7 +176,7 @@ export function ProfileView() {
                   placeholder="Last name"
                   disabled={updateMutation.isPending}
                 />
-              </Field>
+              </FormControl>
               <div className="flex gap-2 pt-2">
                 <ActionButton
                   type="button"
@@ -207,11 +214,11 @@ export function ProfileView() {
           </div>
           <div className="flex items-center justify-between py-3">
             <span className="text-xs text-foreground-muted">Role</span>
-            <Badge
+            <StatusPill
               variant={profile.role === "ORG_ADMIN" ? "success" : "secondary"}
             >
               {profile.role === "ORG_ADMIN" ? "Administrator" : "Member"}
-            </Badge>
+            </StatusPill>
           </div>
           <div className="flex items-center justify-between pt-3">
             <span className="text-xs text-foreground-muted">Member since</span>

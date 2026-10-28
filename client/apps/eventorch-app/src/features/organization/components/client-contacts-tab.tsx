@@ -1,15 +1,16 @@
 "use client";
 
-import { useEventAuthorization } from "@/features/event-workspace/hooks/use-planner-event";
+import {
+  useEventAuthorization } from "@/features/event-workspace/hooks/use-planner-event";
 import {
   useAddClientContactMutation,
   useClientPortalAccess,
   useEventClientContacts,
-} from "@/features/event-workspace/services/event-client-contact.service";
+  } from "@/features/event-workspace/services/event-client-contact.service";
 import {
   ClientContactDialog,
   EMPTY_CONTACT_FORM,
-} from "@/features/organization/components/client-contact-dialog";
+  } from "@/features/organization/components/client-contact-dialog";
 import { ClientContactRow } from "@/features/organization/components/client-contact-row";
 import { useOrganizationClientContacts } from "@/features/organization/services/organization-client-contact.service";
 import { feedback } from "@/infrastructure/services/feedback";
@@ -18,24 +19,22 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageContainer } from "@eventorch/ui/components/page-container";
-import { Avatar, AvatarFallback } from "@eventorch/ui/primitives/avatar";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelAction,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useState } from "react";
 
 export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
@@ -73,48 +72,48 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
   return (
     <PageContainer className="pb-10 pt-5 lg:pb-14 lg:pt-6">
       {isLoading ? (
-        <Card aria-label="Loading client contacts">
-          <CardHeader>
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-72 max-w-full" />
-          </CardHeader>
-          <CardContent className="space-y-3 px-0">
+        <ContentPanel aria-label="Loading client contacts">
+          <ContentPanelHeader>
+            <LoadingSkeleton className="h-4 w-32" />
+            <LoadingSkeleton className="h-3 w-72 max-w-full" />
+          </ContentPanelHeader>
+          <ContentPanelBody className="space-y-3 px-0">
             {[0, 1, 2].map((row) => (
               <div
                 className="flex items-center gap-3 border-t border-border px-4 pt-3"
                 key={row}
               >
-                <Skeleton className="size-8 rounded-full" />
+                <LoadingSkeleton className="size-8 rounded-full" />
                 <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3 w-40" />
-                  <Skeleton className="h-3 w-56 max-w-full" />
+                  <LoadingSkeleton className="h-3 w-40" />
+                  <LoadingSkeleton className="h-3 w-56 max-w-full" />
                 </div>
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </ContentPanelBody>
+        </ContentPanel>
       ) : (
         <div className="space-y-6 mt-4">
           {availableSavedContacts.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Saved contacts</CardTitle>
-                <CardDescription>
+            <ContentPanel>
+              <ContentPanelHeader>
+                <ContentPanelTitle>Saved contacts</ContentPanelTitle>
+                <ContentPanelDescription>
                   Add contacts from your organization directory to this event.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="px-0">
-                <Table containerClassName="rounded-md">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Contact</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>
+                </ContentPanelDescription>
+              </ContentPanelHeader>
+              <ContentPanelBody className="px-0">
+                <RecordTable containerClassName="rounded-md">
+                  <RecordTableHeader>
+                    <tr>
+                      <RecordTableHeading>Contact</RecordTableHeading>
+                      <RecordTableHeading>Role</RecordTableHeading>
+                      <RecordTableHeading>
                         <span className="sr-only">Action</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                      </RecordTableHeading>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {availableSavedContacts.map((contact) => {
                       const initials = contact.name
                         .split(" ")
@@ -123,14 +122,16 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                         .join("")
                         .toUpperCase();
                       return (
-                        <TableRow key={contact.id}>
-                          <TableCell>
+                        <tr key={contact.id}>
+                          <RecordTableCell>
                             <div className="flex min-w-0 items-center gap-3">
-                              <Avatar className="border border-border">
-                                <AvatarFallback className="text-xs font-semibold">
-                                  {initials}
-                                </AvatarFallback>
-                              </Avatar>
+                              <MemberAvatar
+                                className="border border-border"
+                                decorative
+                                fallbackClassName="text-xs font-semibold"
+                                initials={initials}
+                                name={contact.name}
+                              />
                               <div className="min-w-0">
                                 <div className="truncate font-medium">
                                   {contact.name}
@@ -140,11 +141,11 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                                 </div>
                               </div>
                             </div>
-                          </TableCell>
-                          <TableCell className="text-foreground-muted">
+                          </RecordTableCell>
+                          <RecordTableCell className="text-foreground-muted">
                             {contact.role || "Not specified"}
-                          </TableCell>
-                          <TableCell className="text-right">
+                          </RecordTableCell>
+                          <RecordTableCell className="text-right">
                             {canManageTeam ? (
                               <ActionButton
                                 size="sm"
@@ -176,14 +177,14 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                                 Add to event
                               </ActionButton>
                             ) : null}
-                          </TableCell>
-                        </TableRow>
+                          </RecordTableCell>
+                        </tr>
                       );
                     })}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                  </tbody>
+                </RecordTable>
+              </ContentPanelBody>
+            </ContentPanel>
           ) : null}
 
           {contacts.length === 0 && availableSavedContacts.length === 0 ? (
@@ -207,16 +208,16 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
             />
           ) : null}
           {contacts.length > 0 ? (
-            <Card className="bg-transparent p-0 border-none">
-              <CardHeader>
-                <CardTitle>Client contacts</CardTitle>
-                <CardDescription>
+            <ContentPanel className="bg-transparent p-0 border-none">
+              <ContentPanelHeader>
+                <ContentPanelTitle>Client contacts</ContentPanelTitle>
+                <ContentPanelDescription>
                   {contacts.length}{" "}
                   {contacts.length === 1 ? "person" : "people"} saved for client
                   requests and event access.
-                </CardDescription>
+                </ContentPanelDescription>
                 {canManageTeam ? (
-                  <CardAction>
+                  <ContentPanelAction>
                     <ActionButton
                       type="button"
                       variant="primary"
@@ -225,22 +226,22 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                       <Icon name="Add" size={14} className="mr-1.5" />
                       Add contact
                     </ActionButton>
-                  </CardAction>
+                  </ContentPanelAction>
                 ) : null}
-              </CardHeader>
-              <CardContent className="px-0">
-                <Table containerClassName="rounded-md">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Contact</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Portal access</TableHead>
-                      <TableHead>
+              </ContentPanelHeader>
+              <ContentPanelBody className="px-0">
+                <RecordTable containerClassName="rounded-md">
+                  <RecordTableHeader>
+                    <tr>
+                      <RecordTableHeading>Contact</RecordTableHeading>
+                      <RecordTableHeading>Role</RecordTableHeading>
+                      <RecordTableHeading>Portal access</RecordTableHeading>
+                      <RecordTableHeading>
                         <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                      </RecordTableHeading>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {contacts.map((contact) => (
                       <ClientContactRow
                         key={contact.id}
@@ -252,10 +253,10 @@ export function ClientContactsTab({ eventId }: { readonly eventId: string }) {
                         canManageTeam={canManageTeam}
                       />
                     ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                  </tbody>
+                </RecordTable>
+              </ContentPanelBody>
+            </ContentPanel>
           ) : null}
         </div>
       )}

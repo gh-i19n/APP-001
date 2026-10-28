@@ -7,18 +7,18 @@ import { requiredPublicEnv } from "@eventorch/config/public-environment";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -76,11 +76,11 @@ export function OnboardingSetup() {
     completed
   ) {
     return (
-      <Card className="gap-0 p-0">
-        <CardContent className="flex flex-col gap-4 p-5 sm:p-6">
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
+      <ContentPanel className="gap-0 p-0">
+        <ContentPanelBody className="flex flex-col gap-4 p-5 sm:p-6">
+          <LoadingSkeleton className="h-6 w-2/3" />
+          <LoadingSkeleton className="h-4 w-full" />
+          <LoadingSkeleton className="h-4 w-5/6" />
           <p
             className="m-0 flex items-center gap-2 text-sm text-foreground-muted"
             role="status"
@@ -88,8 +88,8 @@ export function OnboardingSetup() {
             <Icon name="Loader2" size={18} className="animate-spin" />
             Opening your workspace…
           </p>
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
     );
   }
 
@@ -130,25 +130,25 @@ export function OnboardingSetup() {
       </header>
 
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <InlineNotice tone="danger" role="alert">
           <Icon name="AlertTriangle" size={16} />
-          <AlertTitle>Could not finish setup</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+          <InlineNoticeTitle>Could not finish setup</InlineNoticeTitle>
+          <InlineNoticeDescription>{error}</InlineNoticeDescription>
+        </InlineNotice>
       ) : null}
 
       {createdSlug ? (
-        <Card className="gap-0 p-0">
-          <CardHeader className="p-5 pb-0 sm:p-6 sm:pb-0">
-            <CardTitle className="flex items-center gap-2">
+        <ContentPanel className="gap-0 p-0">
+          <ContentPanelHeader className="p-5 pb-0 sm:p-6 sm:pb-0">
+            <ContentPanelTitle className="flex items-center gap-2">
               <Icon name="CheckCircle2" size={19} />
               Event created
-            </CardTitle>
-            <CardDescription>
+            </ContentPanelTitle>
+            <ContentPanelDescription>
               Your event is saved. Continue to open it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-5 sm:p-6">
+            </ContentPanelDescription>
+          </ContentPanelHeader>
+          <ContentPanelBody className="p-5 sm:p-6">
             <ActionButton
               type="button"
               onClick={() => finish(createdSlug)}
@@ -162,8 +162,8 @@ export function OnboardingSetup() {
               )}
               {busy ? "Saving setup…" : "Open event"}
             </ActionButton>
-          </CardContent>
-        </Card>
+          </ContentPanelBody>
+        </ContentPanel>
       ) : (
         <>
           <CreateEventChooserView

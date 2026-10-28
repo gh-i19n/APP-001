@@ -6,13 +6,13 @@ import { useSession } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -77,14 +77,14 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       );
     }
     return (
-      <Badge
+      <StatusPill
         variant="outline"
         className="max-w-40 gap-1.5 px-2.5 py-1.5 text-foreground-muted"
         aria-label={`Active organization: ${activeName}`}
       >
         <Icon name="Building2" size={14} className="shrink-0" />
         <span className="truncate">{activeName}</span>
-      </Badge>
+      </StatusPill>
     );
   }
 
@@ -108,8 +108,8 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ActionMenuRoot>
+      <ActionMenuTrigger asChild>
         {isSidebar ? (
           <ActionButton
             type="button"
@@ -159,8 +159,8 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             />
           </ActionButton>
         )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
+      </ActionMenuTrigger>
+      <ActionMenuContent
         align="start"
         className={cn(
           "min-w-52",
@@ -168,7 +168,7 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
         )}
       >
         {memberships.map((membership) => (
-          <DropdownMenuItem
+          <ActionMenuItem
             key={membership.organizationId}
             disabled={switching}
             onClick={() => switchTo(membership.organizationId)}
@@ -179,9 +179,9 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             {membership.organizationId === activeOrgId ? (
               <Icon name="Check" size={14} className="text-primary" />
             ) : null}
-          </DropdownMenuItem>
+          </ActionMenuItem>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </ActionMenuContent>
+    </ActionMenuRoot>
   );
 }

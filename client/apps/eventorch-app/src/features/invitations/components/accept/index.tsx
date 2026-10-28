@@ -9,8 +9,8 @@ import {
 import { useSession } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -108,41 +108,41 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>
-              <Input
+            <FormControl>
+              <FormControlLabel htmlFor="invite-first-name">First name</FormControlLabel>
+              <TextInput
                 id="invite-first-name"
                 placeholder="First"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="invite-last-name">Last name</FieldLabel>
-              <Input
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="invite-last-name">Last name</FormControlLabel>
+              <TextInput
                 id="invite-last-name"
                 placeholder="Last"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 className="bg-surface border-border text-foreground placeholder:text-foreground-muted"
               />
-            </Field>
+            </FormControl>
           </div>
 
-          <Field>
-            <FieldLabel htmlFor="invite-email">Email</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="invite-email">Email</FormControlLabel>
+            <TextInput
               id="invite-email"
               value={invite.email}
               disabled
               className="bg-surface border-border text-foreground-muted"
             />
-          </Field>
+          </FormControl>
 
-          <Field>
-            <FieldLabel htmlFor="invite-password">Password</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="invite-password">Password</FormControlLabel>
+            <TextInput
               id="invite-password"
               type="password"
               placeholder="Set a password or enter existing"
@@ -154,7 +154,7 @@ export function AcceptInviteView({ token }: AcceptViewProps) {
             <p className="text-xs text-foreground-muted">
               If you already have an account, enter your existing password.
             </p>
-          </Field>
+          </FormControl>
 
           {error ? <p className="text-sm text-danger">{error}</p> : null}
 

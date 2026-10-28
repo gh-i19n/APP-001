@@ -13,8 +13,11 @@ import { Icon } from "@eventorch/icons";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn, formatNumber } from "@eventorch/ui/lib/utils";
 import { formatDateRange } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import { Tag } from "@eventorch/ui/components/tag";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
 
 interface SectionUnderstandingCardProperties {
   /**
@@ -268,9 +271,9 @@ function RequirementRow({
         {label}
       </span>
       {!met ? (
-        <Badge className="shrink-0" variant="warning">
+        <Tag className="shrink-0" variant="warning">
           {negativeLabel}
-        </Badge>
+        </Tag>
       ) : null}
     </li>
   );
@@ -375,8 +378,8 @@ export function SectionUnderstandingCard({
   const hasRemaining = Object.values(remaining).some(hasValue);
 
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="space-y-6 px-5 py-5">
+    <ContentPanel className="gap-0 py-0">
+      <ContentPanelBody className="space-y-6 px-5 py-5">
         {requirements.length > 0 ? (
           <div>
             <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -549,7 +552,7 @@ export function SectionUnderstandingCard({
         {hasRemaining ? (
           <UnderstandingFieldList layout="stacked" value={remaining} />
         ) : null}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

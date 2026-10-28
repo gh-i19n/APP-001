@@ -2,16 +2,15 @@
 
 import type { InternalAssignee } from "@/features/concept/types/resolution-engine-types";
 import { feedback } from "@/infrastructure/services/feedback";
-import { formatInitials } from "@eventorch/ui/lib/utils";
-import { Avatar, AvatarFallback } from "@eventorch/ui/primitives/avatar";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useState } from "react";
 
 const UNASSIGNED = "unassigned";
@@ -43,18 +42,19 @@ export function IssueAssigneeControl({
     <div className="w-full" onClick={(event) => event.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2">
         {selected ? (
-          <Badge variant="outline" className="gap-1 px-2 py-1 text-xs">
-            <Avatar className="size-5">
-              <AvatarFallback className="bg-primary-subtle text-primary text-xs">
-                {formatInitials(`${selected.firstName} ${selected.lastName}`)}
-              </AvatarFallback>
-            </Avatar>
+          <StatusPill variant="outline" className="gap-1 px-2 py-1 text-xs">
+            <MemberAvatar
+              className="size-5"
+              decorative
+              fallbackClassName="bg-primary-subtle text-primary text-xs"
+              name={`${selected.firstName} ${selected.lastName}`}
+            />
             {selected.firstName} {selected.lastName}
-          </Badge>
+          </StatusPill>
         ) : null}
       </div>
       <div className="mt-2 w-full">
-        <Select
+        <SelectControl
           value={value ?? UNASSIGNED}
           disabled={disabled || saving}
           onValueChange={(nextValue) => {
@@ -70,21 +70,21 @@ export function IssueAssigneeControl({
               .finally(() => setSaving(false));
           }}
         >
-          <SelectTrigger
+          <SelectControlTrigger
             aria-label="Assign internally"
             className="w-full border-border bg-surface text-sm shadow-none"
           >
-            <SelectValue placeholder="Assign internally" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+            <SelectControlValue placeholder="Assign internally" />
+          </SelectControlTrigger>
+          <SelectControlContent>
+            <SelectControlItem value={UNASSIGNED}>Unassigned</SelectControlItem>
             {assignees.map((assignee) => (
-              <SelectItem key={assignee.id} value={assignee.id}>
+              <SelectControlItem key={assignee.id} value={assignee.id}>
                 {assignee.firstName} {assignee.lastName}
-              </SelectItem>
+              </SelectControlItem>
             ))}
-          </SelectContent>
-        </Select>
+          </SelectControlContent>
+        </SelectControl>
       </div>
     </div>
   );

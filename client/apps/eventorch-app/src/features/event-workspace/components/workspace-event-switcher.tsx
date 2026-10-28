@@ -3,13 +3,13 @@
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuLabel,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 
 export interface EventSwitcherItem {
   readonly id: string;
@@ -53,8 +53,8 @@ export function EventSwitcher({
   className,
 }: EventSwitcherProperties) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ActionMenuRoot>
+      <ActionMenuTrigger asChild>
         <button
           aria-label="Switch event"
           className={cn(
@@ -80,18 +80,18 @@ export function EventSwitcher({
             size={12}
           />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72 flex flex-col">
-        <DropdownMenuLabel className="shrink-0">
+      </ActionMenuTrigger>
+      <ActionMenuContent align="start" className="w-72 flex flex-col">
+        <ActionMenuLabel className="shrink-0">
           <span className="text-xs text-foreground-muted font-medium">
             {title}
           </span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="shrink-0" />
+        </ActionMenuLabel>
+        <ActionMenuSeparator className="shrink-0" />
         <div className="overflow-y-auto max-h-72">
           {items.length ? (
             items.map((item) => (
-              <DropdownMenuItem
+              <ActionMenuItem
                 className={cn(
                   "min-h-11 cursor-pointer rounded-md px-3",
                   item.isActive ? "bg-primary-subtle/40" : "",
@@ -109,26 +109,26 @@ export function EventSwitcher({
                     </span>
                   ) : null}
                 </span>
-              </DropdownMenuItem>
+              </ActionMenuItem>
             ))
           ) : (
-            <DropdownMenuItem disabled>
+            <ActionMenuItem disabled>
               <span className="text-xs text-foreground-muted">
                 {emptyLabel}
               </span>
-            </DropdownMenuItem>
+            </ActionMenuItem>
           )}
         </div>
-        <DropdownMenuSeparator className="shrink-0" />
-        <DropdownMenuItem
+        <ActionMenuSeparator className="shrink-0" />
+        <ActionMenuItem
           className="shrink-0 min-h-10 cursor-pointer rounded-md px-3"
           onSelect={onBrowseAll}
         >
           <span className="text-xs text-primary font-medium">
             {browseLabel}
           </span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </ActionMenuItem>
+      </ActionMenuContent>
+    </ActionMenuRoot>
   );
 }

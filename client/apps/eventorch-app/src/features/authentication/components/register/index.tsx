@@ -15,15 +15,15 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
   InlineNotice,
   InlineNoticeDescription,
+  InlineNoticeTitle,
 } from "@eventorch/ui/components/inline-notice";
 import { FormField } from "@eventorch/ui/components/inputs/index";
+
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
-import { FieldGroup } from "@eventorch/ui/primitives/field";
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
+import { FormControlGroup } from "@eventorch/ui/components/form-controls";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -88,34 +88,34 @@ export function Register() {
         </>
       }
     >
-      <Card className="gap-0 p-0">
-        <CardContent className="p-5 sm:p-6">
+      <ContentPanel className="gap-0 p-0">
+        <ContentPanelBody className="p-5 sm:p-6">
           <FormProvider {...form}>
             <form onSubmit={submit} noValidate>
-              <FieldGroup className="gap-5">
+              <FormControlGroup className="gap-5">
                 {rootError ? (
-                  <Alert
-                    variant={createdWithoutSession ? "info" : "destructive"}
+                  <InlineNotice
+                    tone={createdWithoutSession ? "info" : "danger"}
                     role={createdWithoutSession ? "status" : "alert"}
                   >
                     <Icon
                       name={createdWithoutSession ? "Info" : "AlertTriangle"}
                       size={16}
                     />
-                    <AlertTitle>
+                    <InlineNoticeTitle>
                       {createdWithoutSession
                         ? "Organization created"
                         : "Could not create organization"}
-                    </AlertTitle>
-                    <AlertDescription>
+                    </InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       {rootError}{" "}
                       {createdWithoutSession ? (
                         <Link className="underline" href="/login">
                           Go to sign in
                         </Link>
                       ) : null}
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 ) : null}
                 <FormField
                   name="organizationName"
@@ -179,11 +179,11 @@ export function Register() {
                   )}
                   {pending ? "Creating organization…" : "Create organization"}
                 </ActionButton>
-              </FieldGroup>
+              </FormControlGroup>
             </form>
           </FormProvider>
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
     </AuthShell>
   );
 }

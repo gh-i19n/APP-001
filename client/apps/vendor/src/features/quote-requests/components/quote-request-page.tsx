@@ -6,9 +6,12 @@ import { SupplierAccountShell } from "@/features/supplier-workspace/components/s
 import { displayDate } from "@/shared/time/display-date";
 import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -102,9 +105,11 @@ export default function SupplierRequestPage() {
                   </p>
                   <form className="space-y-5" onSubmit={submit}>
                     <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-                      <Field>
-                        <FieldLabel htmlFor="amount">Total price</FieldLabel>
-                        <Input
+                      <FormControl>
+                        <FormControlLabel htmlFor="amount">
+                          Total price
+                        </FormControlLabel>
+                        <TextInput
                           id="amount"
                           name="amount"
                           type="number"
@@ -113,10 +118,12 @@ export default function SupplierRequestPage() {
                           inputMode="decimal"
                           required
                         />
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor="currency">Currency</FieldLabel>
-                        <Input
+                      </FormControl>
+                      <FormControl>
+                        <FormControlLabel htmlFor="currency">
+                          Currency
+                        </FormControlLabel>
+                        <TextInput
                           id="currency"
                           name="currency"
                           defaultValue={request.data.preferredCurrency ?? "NGN"}
@@ -124,26 +131,26 @@ export default function SupplierRequestPage() {
                           minLength={3}
                           required
                         />
-                      </Field>
+                      </FormControl>
                     </div>
-                    <Field>
-                      <FieldLabel htmlFor="deliverySummary">
+                    <FormControl>
+                      <FormControlLabel htmlFor="deliverySummary">
                         What is included?
-                      </FieldLabel>
-                      <Textarea
+                      </FormControlLabel>
+                      <TextAreaInput
                         id="deliverySummary"
                         name="deliverySummary"
                         rows={5}
                         required
                         placeholder="Describe the service, quantities and what your price covers"
                       />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="terms">
+                    </FormControl>
+                    <FormControl>
+                      <FormControlLabel htmlFor="terms">
                         Terms or exclusions (optional)
-                      </FieldLabel>
-                      <Textarea id="terms" name="terms" rows={3} />
-                    </Field>
+                      </FormControlLabel>
+                      <TextAreaInput id="terms" name="terms" rows={3} />
+                    </FormControl>
                     {error ? (
                       <p role="alert" className="text-sm text-destructive">
                         {error}

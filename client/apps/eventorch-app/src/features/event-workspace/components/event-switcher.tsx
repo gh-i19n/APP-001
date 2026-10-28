@@ -7,22 +7,18 @@ import type {
   EventBlueprint,
 } from "@eventorch/api/contracts/orchestration";
 import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@eventorch/ui/primitives/sidebar";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuLabel,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
+import { useWorkspaceSidebarState } from "@eventorch/ui/components/workspace-sidebar";
 import { usePathname, useRouter } from "next/navigation";
 
 interface EventSwitcherProperties {
@@ -52,7 +48,8 @@ const formatEventDate = (event: EventApiListItem): string => {
 export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isMobile, state } = useSidebar();
+  const { isMobile, collapsed, closeMobileNavigation } =
+    useWorkspaceSidebarState();
   const { data } = useEventList({
     page: 0,
     size: 20,
@@ -66,20 +63,23 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
     : `${blueprint.dateRange} · ${blueprint.totalServices} services`;
 
   const switchEvent = (event: EventApiListItem) => {
+    if (isMobile) closeMobileNavigation();
     router.push(mapPathToEvent(pathname, eventId, event.slug ?? event.id));
   };
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem className="flex justify-center">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
+    <div className="flex w-full justify-center">
+        <ActionMenuRoot>
+          <ActionMenuTrigger asChild>
+            <ActionButton
+              type="button"
+              variant="ghost"
+              size="lg"
+              ariaLabel={`Switch event. Current event: ${activeName}`}
               className={cn(
-                "h-auto gap-3 px-2 py-2 data-[state=open]:bg-sidebar-accent",
+                "h-auto w-full justify-start gap-3 px-2 py-2 text-sidebar-foreground data-[state=open]:bg-sidebar-accent",
                 "data-[state=open]:text-sidebar-accent-foreground",
               )}
-              size="lg"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-subtle text-xl italic text-foreground">
                 e
@@ -87,7 +87,7 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               <span
                 className={cn(
                   "min-w-0 flex-1 text-left",
-                  state === "collapsed" && "hidden",
+                  collapsed && "hidden",
                 )}
               >
                 <span className="block truncate text-sm font-semibold">
@@ -98,26 +98,26 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                 </span>
               </span>
               <Icon
-                className={cn("shrink-0", state === "collapsed" && "hidden")}
+                className={cn("shrink-0", collapsed && "hidden")}
                 name="ArrowSwapVertical"
                 size={14}
               />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
+            </ActionButton>
+          </ActionMenuTrigger>
+          <ActionMenuContent
             align="start"
             className="w-(--radix-dropdown-menu-trigger-width) min-w-64 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             sideOffset={12}
           >
-            <DropdownMenuLabel className="text-xs text-foreground-muted">
+            <ActionMenuLabel className="text-xs text-foreground-muted">
               Events
-            </DropdownMenuLabel>
+            </ActionMenuLabel>
             {events.map((event) => {
               const isSelected = event.id === eventId;
 
               return (
-                <DropdownMenuItem
+                <ActionMenuItem
                   className="gap-2 p-2"
                   key={event.id}
                   onClick={() => switchEvent(event)}
@@ -136,13 +136,16 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
                       {formatEventDate(event)} · {event.status ?? "Planning"}
                     </p>
                   </div>
-                </DropdownMenuItem>
+                </ActionMenuItem>
               );
             })}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
+            <ActionMenuSeparator />
+            <ActionMenuItem
               className="gap-2 p-2"
-              onClick={() => router.push("/events")}
+              onClick={() => {
+                if (isMobile) closeMobileNavigation();
+                router.push("/events");
+              }}
             >
               <div className="grid size-7 place-items-center rounded-md border bg-transparent">
                 <Icon name="Calendar" size={15} />
@@ -150,10 +153,9 @@ export function EventSwitcher({ blueprint, eventId }: EventSwitcherProperties) {
               <span className="font-medium text-foreground-muted">
                 View all events
               </span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+            </ActionMenuItem>
+          </ActionMenuContent>
+        </ActionMenuRoot>
+    </div>
   );
 }

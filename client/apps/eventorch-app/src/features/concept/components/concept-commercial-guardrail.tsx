@@ -27,13 +27,13 @@ import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { SuccessModal } from "@eventorch/ui/components/success-modal";
 import { cn, formatCurrency, formatNumber } from "@eventorch/ui/lib/utils";
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlDescription,
+  FormControlError,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -60,27 +60,31 @@ function BudgetEstimateSuccessDialog({
   return (
     <SuccessModal
       description={description}
-      footer={
-        <div className="flex w-full flex-wrap justify-end gap-2">
+      actions={
+        <>
           <ActionButton
+            className="min-h-11 sm:min-h-9"
             onClick={() => onOpenChange(false)}
+            size="default"
             type="button"
             variant="outline"
           >
             Stay on Budget Estimate
           </ActionButton>
           <ActionButton
+            className="min-h-11 sm:min-h-9"
             onClick={() => {
               onOpenChange(false);
               router.push(`/events/${eventId}/concept/approval`);
             }}
+            size="default"
             type="button"
             variant="primary"
           >
             Continue to Concept Approval
             <Icon className="ml-2" name="ArrowRight" size={14} />
           </ActionButton>
-        </div>
+        </>
       }
       onOpenChange={onOpenChange}
       open={open}
@@ -455,13 +459,13 @@ export function ConceptCommercialGuardrail({
           ) : null}
 
           <div className={cn("mt-7 space-y-6")}>
-            <Field data-invalid={ceilingBelowTarget || undefined}>
-              <FieldLabel
+            <FormControl data-invalid={ceilingBelowTarget || undefined}>
+              <FormControlLabel
                 htmlFor="guardrail-ceiling"
                 className="text-foreground"
               >
                 Approved maximum ceiling
-              </FieldLabel>
+              </FormControlLabel>
               <div className={cn("relative")}>
                 <span
                   className={cn(
@@ -470,7 +474,7 @@ export function ConceptCommercialGuardrail({
                 >
                   {currency ?? "—"}
                 </span>
-                <Input
+                <TextInput
                   aria-describedby="guardrail-ceiling-help"
                   aria-invalid={ceilingBelowTarget || undefined}
                   className={cn(
@@ -486,15 +490,15 @@ export function ConceptCommercialGuardrail({
                 />
               </div>
               {ceilingBelowTarget ? (
-                <FieldError>
+                <FormControlError>
                   The approved maximum must be at least the working target of{" "}
                   <NumericText>
                     {displayMoney(targetAmount, currency)}
                   </NumericText>
                   .
-                </FieldError>
+                </FormControlError>
               ) : (
-                <FieldDescription
+                <FormControlDescription
                   id="guardrail-ceiling-help"
                   className="text-xs font-normal text-info/70 flex items-center gap-1"
                 >
@@ -503,18 +507,18 @@ export function ConceptCommercialGuardrail({
                     The hard limit Coordination must stay within before seeking
                     additional authority.
                   </span>
-                </FieldDescription>
+                </FormControlDescription>
               )}
-            </Field>
+            </FormControl>
 
-            <Field>
-              <FieldLabel
+            <FormControl>
+              <FormControlLabel
                 htmlFor="guardrail-assumptions"
                 className="text-foreground"
               >
                 Inclusions, exclusions and assumptions
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 className="placeholder:text-foreground-muted/50"
                 disabled={readOnly}
                 id="guardrail-assumptions"
@@ -523,14 +527,14 @@ export function ConceptCommercialGuardrail({
                 rows={5}
                 value={assumptions}
               />
-              <FieldDescription className="text-xs font-normal text-info/70 flex items-center gap-1">
+              <FormControlDescription className="text-xs font-normal text-info/70 flex items-center gap-1">
                 <Icon name="Info" size={14} />
                 <span>
                   Capture what this authority covers so scope disputes can be
                   resolved against the approved Concept later.
                 </span>
-              </FieldDescription>
-            </Field>
+              </FormControlDescription>
+            </FormControl>
           </div>
 
           <footer className={cn("mt-7 border-t border-border/50 pt-5")}>

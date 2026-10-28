@@ -36,7 +36,7 @@ import { cn } from "@eventorch/ui/lib/utils";
 import type { DateTimeContext } from "@eventorch/ui/lib/utils/date-time";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useState } from "react";
 
 interface ClientApprovalGateProperties {
@@ -453,7 +453,7 @@ export function ClientApprovalGate({
           (conceptLocked && latest.status === "APPROVED")) ? (
           <ConceptSummaryPreviewFromJson json={latest.snapshotJson} />
         ) : summaryQuery.isLoading ? (
-          <Skeleton className={cn("h-72 w-full rounded-xl")} />
+          <LoadingSkeleton className={cn("h-72 w-full rounded-xl")} />
         ) : summaryQuery.data ? (
           <ConceptSummaryPreview snapshot={summaryQuery.data} />
         ) : (

@@ -6,9 +6,9 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useState } from "react";
 
 interface CreateRfpDialogProps {
@@ -111,36 +111,36 @@ export function CreateRfpDialog({
       onOpenChange={onOpenChange}
     >
       <div className="space-y-4">
-        <Field>
-          <FieldLabel htmlFor="rfp-title">RFP title</FieldLabel>
-          <Input
+        <FormControl>
+          <FormControlLabel htmlFor="rfp-title">RFP title</FormControlLabel>
+          <TextInput
             id="rfp-title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="rfp-scope">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="rfp-scope">
             What should vendors include in their response?
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="rfp-scope"
             value={scope}
             onChange={(event) => setScope(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="rfp-criteria">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="rfp-criteria">
             How will proposals be evaluated?
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="rfp-criteria"
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel>Proposal deadline</FieldLabel>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel>Proposal deadline</FormControlLabel>
           <DatePicker
             disabled={!minimumResponseDate || !maximumResponseDate}
             maxDate={maximumResponseDate ?? undefined}
@@ -170,7 +170,7 @@ export function CreateRfpDialog({
               be ready.
             </p>
           )}
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

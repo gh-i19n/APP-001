@@ -20,7 +20,7 @@ import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
 
@@ -35,10 +35,10 @@ function OpenQuestionsLoading() {
       <div
         className={cn("rounded-xl bg-surface p-5 border border-border sm:p-6")}
       >
-        <Skeleton className={cn("h-3 w-28")} />
-        <Skeleton className={cn("mt-4 h-7 w-2/3")} />
-        <Skeleton className={cn("mt-3 h-4 w-full max-w-xl")} />
-        <Skeleton className={cn("mt-6 h-2 w-full")} />
+        <LoadingSkeleton className={cn("h-3 w-28")} />
+        <LoadingSkeleton className={cn("mt-4 h-7 w-2/3")} />
+        <LoadingSkeleton className={cn("mt-3 h-4 w-full max-w-xl")} />
+        <LoadingSkeleton className={cn("mt-6 h-2 w-full")} />
       </div>
       <div
         className={cn(
@@ -50,9 +50,9 @@ function OpenQuestionsLoading() {
             className={cn("border-b border-border p-5 last:border-b-0")}
             key={row}
           >
-            <Skeleton className={cn("h-3 w-24")} />
-            <Skeleton className={cn("mt-3 h-4 w-5/6")} />
-            <Skeleton className={cn("mt-2 h-3 w-1/2")} />
+            <LoadingSkeleton className={cn("h-3 w-24")} />
+            <LoadingSkeleton className={cn("mt-3 h-4 w-5/6")} />
+            <LoadingSkeleton className={cn("mt-2 h-3 w-1/2")} />
           </div>
         ))}
       </div>

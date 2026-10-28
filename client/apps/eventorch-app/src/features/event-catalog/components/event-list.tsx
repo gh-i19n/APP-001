@@ -1,26 +1,27 @@
 "use client";
 
-import { DeleteEventDialog } from "@/features/event-catalog/components/delete-event-dialog";
+import {
+  DeleteEventDialog } from "@/features/event-catalog/components/delete-event-dialog";
 import { EventCatalogShell } from "@/features/event-catalog/components/event-catalog-shell";
 import {
   getEventLifecycleStatus,
   getEventStatusLabel,
   statusPill,
   type LifecycleStatus,
-} from "@/features/event-catalog/components/event-list-columns";
+  } from "@/features/event-catalog/components/event-list-columns";
 import { NeedsAttentionWidget } from "@/features/event-catalog/components/needs-attention-widget";
 import { OpenItemsWidget } from "@/features/event-catalog/components/open-items-widget";
 import { UpcomingEvents } from "@/features/event-catalog/components/upcoming-events";
 import {
   useEventList,
   useEventPortfolioSnapshot,
-} from "@/features/event-workspace/hooks/use-planner-event";
+  } from "@/features/event-workspace/hooks/use-planner-event";
 import { getEventLifecyclePath } from "@/features/event-workspace/utilities/event-routing";
 import {
   eventTypeOptions,
   type EventApiListItem,
   type EventPortfolioSnapshot,
-} from "@eventorch/api/contracts/orchestration";
+  } from "@eventorch/api/contracts/orchestration";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
@@ -30,32 +31,30 @@ import { cn } from "@eventorch/ui/lib/utils";
 import {
   formatDateRange,
   viewerTodayCalendarDate,
-} from "@eventorch/ui/lib/utils/date-time";
+  } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Input } from "@eventorch/ui/primitives/input";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+  } from "@eventorch/ui/components/select-control";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -142,8 +141,8 @@ function PortfolioSummary({
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
-          <Card key={metric.label} className={cn("min-h-36 px-0")}>
-            <CardContent className="flex flex-1 flex-col justify-between gap-6">
+          <ContentPanel key={metric.label} className={cn("min-h-36 px-0")}>
+            <ContentPanelBody className="flex flex-1 flex-col justify-between gap-6">
               <div className="flex items-center justify-between gap-4">
                 <h3 className="text-sm font-normal text-foreground-muted">
                   {metric.label}
@@ -172,8 +171,8 @@ function PortfolioSummary({
                   {metric.context}
                 </p>
               </div>
-            </CardContent>
-          </Card>
+            </ContentPanelBody>
+          </ContentPanel>
         ))}
       </div>
     </section>
@@ -193,10 +192,10 @@ function EventDirectorySkeleton() {
           key={row}
         >
           <div className="flex-1 space-y-3">
-            <Skeleton className="h-5 w-2/5" />
-            <Skeleton className="h-4 w-3/5" />
+            <LoadingSkeleton className="h-5 w-2/5" />
+            <LoadingSkeleton className="h-4 w-3/5" />
           </div>
-          <Skeleton className="h-8 w-24" />
+          <LoadingSkeleton className="h-8 w-24" />
         </div>
       ))}
     </div>
@@ -304,7 +303,7 @@ export function EventListView() {
           className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           {[0, 1, 2, 3].map((item) => (
-            <Skeleton className="h-36 rounded-xl" key={item} />
+            <LoadingSkeleton className="h-36 rounded-xl" key={item} />
           ))}
         </section>
       ) : null}
@@ -379,12 +378,12 @@ export function EventListView() {
               </div>
             </InlineNotice>
           ) : null}
-          <Card className="overflow-hidden">
-            <CardHeader className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <ContentPanel className="overflow-hidden">
+            <ContentPanelHeader className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div>
-                <CardTitle className="text-xl font-semibold tracking-tight text-foreground">
+                <ContentPanelTitle className="text-xl font-semibold tracking-tight text-foreground">
                   Events
-                </CardTitle>
+                </ContentPanelTitle>
                 {snapshot ? (
                   <p className="mt-1 text-xs text-foreground-muted">
                     {snapshot.scope === "ORGANIZATION"
@@ -394,7 +393,7 @@ export function EventListView() {
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                <Select
+                <SelectControl
                   onValueChange={(value) => {
                     setStageFilter(
                       value === "ALL" ? null : (value as LifecycleStatus),
@@ -403,28 +402,33 @@ export function EventListView() {
                   }}
                   value={stageFilter ?? "ALL"}
                 >
-                  <SelectTrigger
+                  <SelectControlTrigger
                     aria-label="Filter events by lifecycle stage"
                     className="w-full sm:w-64"
                   >
-                    <SelectValue placeholder="Filter by stage" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">All stages</SelectItem>
+                    <SelectControlValue placeholder="Filter by stage" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
+                    <SelectControlItem value="ALL">
+                      All stages
+                    </SelectControlItem>
                     {stageOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
+                      <SelectControlItem
+                        key={option.value}
+                        value={option.value}
+                      >
                         {option.label}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </SelectControlContent>
+                </SelectControl>
                 <div className="relative w-full sm:w-72">
                   <Icon
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
                     name="SearchNormal"
                     size={15}
                   />
-                  <Input
+                  <TextInput
                     aria-label="Search events"
                     className="pl-9 placeholder:font-light"
                     id="event-search"
@@ -439,9 +443,9 @@ export function EventListView() {
                   />
                 </div>
               </div>
-            </CardHeader>
+            </ContentPanelHeader>
 
-            <CardContent className="p-0" data-tour="event-list">
+            <ContentPanelBody className="p-0" data-tour="event-list">
               {isLoading ? (
                 <EventDirectorySkeleton />
               ) : isError && items.length === 0 ? (
@@ -483,41 +487,44 @@ export function EventListView() {
                   }
                 />
               ) : (
-                <Table
+                <RecordTable
                   className="min-w-[720px] table-fixed"
                   containerClassName="rounded-none border-0 bg-surface shadow-none"
                 >
-                  <TableHeader className="bg-muted">
-                    <TableRow>
-                      <TableHead className="w-[30%] text-xs font-medium text-muted-foreground">
+                  <RecordTableHeader className="bg-muted">
+                    <tr>
+                      <RecordTableHeading className="w-[30%] text-xs font-medium text-muted-foreground">
                         Event
-                      </TableHead>
-                      <TableHead className="w-[18%] text-xs font-medium text-muted-foreground">
+                      </RecordTableHeading>
+                      <RecordTableHeading className="w-[18%] text-xs font-medium text-muted-foreground">
                         Services
-                      </TableHead>
-                      <TableHead className="w-[16%] text-xs font-medium text-muted-foreground">
+                      </RecordTableHeading>
+                      <RecordTableHeading className="w-[16%] text-xs font-medium text-muted-foreground">
                         Stage
-                      </TableHead>
-                      <TableHead className="w-[15%] text-xs font-medium text-muted-foreground">
+                      </RecordTableHeading>
+                      <RecordTableHeading className="w-[15%] text-xs font-medium text-muted-foreground">
                         Start date
-                      </TableHead>
-                      <TableHead className="w-[15%] text-xs font-medium text-muted-foreground">
+                      </RecordTableHeading>
+                      <RecordTableHeading className="w-[15%] text-xs font-medium text-muted-foreground">
                         End date
-                      </TableHead>
+                      </RecordTableHeading>
                       {hasAvailableActions ? (
-                        <TableHead className="w-[6%] text-right text-xs font-medium text-muted-foreground">
+                        <RecordTableHeading className="w-[6%] text-right text-xs font-medium text-muted-foreground">
                           <span className="sr-only">Actions</span>
-                        </TableHead>
+                        </RecordTableHeading>
                       ) : null}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {items.map((item) => {
                       const status = getEventLifecycleStatus(item);
                       const pastEvent = isPastEvent(item, asOf);
                       return (
-                        <TableRow key={item.id} className="hover:bg-muted/50">
-                          <TableCell className="py-4">
+                        <tr
+                          key={item.id}
+                          className="hover:bg-muted/50"
+                        >
+                          <RecordTableCell className="py-4">
                             <Link
                               className="no-underline"
                               href={getEventLifecyclePath(
@@ -538,17 +545,17 @@ export function EventListView() {
                                     "Event"}
                                 </span>
                                 {pastEvent ? (
-                                  <Badge
+                                  <StatusPill
                                     className="h-5 px-1.5 text-[11px]"
                                     variant="danger"
                                   >
                                     Past event
-                                  </Badge>
+                                  </StatusPill>
                                 ) : null}
                               </span>
                             </Link>
-                          </TableCell>
-                          <TableCell className="py-4">
+                          </RecordTableCell>
+                          <RecordTableCell className="py-4">
                             {item.totalServices > 0 ? (
                               <span className="text-xs">
                                 {item.completedServices} of {item.totalServices}{" "}
@@ -559,18 +566,18 @@ export function EventListView() {
                                 No services yet
                               </span>
                             )}
-                          </TableCell>
-                          <TableCell className="py-4">
-                            <Badge
+                          </RecordTableCell>
+                          <RecordTableCell className="py-4">
+                            <StatusPill
                               className={cn(
                                 "inline-flex h-6 items-center rounded-md px-2 text-xs font-light!",
                                 statusPill[status],
                               )}
                             >
                               {getEventStatusLabel(status)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell
+                            </StatusPill>
+                          </RecordTableCell>
+                          <RecordTableCell
                             className={cn(
                               "py-4",
                               pastEvent && "text-foreground-muted",
@@ -581,8 +588,8 @@ export function EventListView() {
                                 {formatDateRange(item.startDate, null)}
                               </span>
                             </div>
-                          </TableCell>
-                          <TableCell
+                          </RecordTableCell>
+                          <RecordTableCell
                             className={cn("py-4", pastEvent && "text-danger")}
                           >
                             <div className="flex flex-col items-start gap-1">
@@ -590,25 +597,25 @@ export function EventListView() {
                                 {formatDateRange(item.endDate, null)}
                               </span>
                             </div>
-                          </TableCell>
+                          </RecordTableCell>
                           {hasAvailableActions ? (
-                            <TableCell className="py-4 text-right">
+                            <RecordTableCell className="py-4 text-right">
                               <DeleteEventDialog
                                 eventId={item.id}
                                 eventName={displayName(item.name)}
                                 status={item.status ?? "PLANNING"}
                                 permissions={item.myPermissions ?? []}
                               />
-                            </TableCell>
+                            </RecordTableCell>
                           ) : null}
-                        </TableRow>
+                        </tr>
                       );
                     })}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </RecordTable>
               )}
-            </CardContent>
-          </Card>
+            </ContentPanelBody>
+          </ContentPanel>
         </section>
       ) : null}
 

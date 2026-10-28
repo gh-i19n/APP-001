@@ -6,7 +6,7 @@ import { Icon } from "@eventorch/icons";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Progress } from "@eventorch/ui/primitives/progress";
+import { ProgressMeter } from "@eventorch/ui/components/progress-meter";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
@@ -49,17 +49,17 @@ export function CompletionChecklistView() {
           ) : (
             <>
               <div className="mb-6 rounded-xl border border-border bg-surface p-5">
-                <div className="mb-2 flex items-baseline justify-between">
-                  <p className="m-0 text-sm font-semibold text-foreground">
-                    {completed === total
+                <ProgressMeter
+                  label={
+                    completed === total
                       ? "Ready to close"
-                      : `${completed} of ${total} complete`}
-                  </p>
-                  <span className="font-mono text-xs text-foreground-muted">
-                    {total > 0 ? Math.round((completed / total) * 100) : 0}%
-                  </span>
-                </div>
-                <Progress value={total > 0 ? (completed / total) * 100 : 0} />
+                      : `${completed} of ${total} complete`
+                  }
+                  labelClassName="text-sm font-semibold"
+                  value={total > 0 ? (completed / total) * 100 : 0}
+                  valueLabel={`${total > 0 ? Math.round((completed / total) * 100) : 0}%`}
+                  trackClassName="h-2"
+                />
               </div>
               <ul className="m-0 grid list-none gap-2.5 p-0">
                 {items.map((item) => (

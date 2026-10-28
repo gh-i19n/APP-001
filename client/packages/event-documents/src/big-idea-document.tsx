@@ -9,12 +9,12 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
-import { Progress } from "@eventorch/ui/primitives/progress";
+  DisclosureContent,
+  DisclosureGroup,
+  DisclosureItem,
+  DisclosureTrigger,
+} from "@eventorch/ui/components/disclosure-group";
+import { ProgressMeter } from "@eventorch/ui/components/progress-meter";
 import {
   createContext,
   useContext,
@@ -203,13 +203,13 @@ function CollapsibleSection({
   const RegenerationSection = useContext(BigIdeaEditorContext).regeneration;
 
   return (
-    <AccordionItem
+    <DisclosureItem
       className={cn(
         "overflow-hidden rounded-xl border border-border bg-surface",
       )}
       value={value}
     >
-      <AccordionTrigger
+      <DisclosureTrigger
         bare
         className={cn(
           "w-full items-center justify-between px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 sm:px-6",
@@ -227,9 +227,9 @@ function CollapsibleSection({
           )}
           data-section-chevron=""
         />
-      </AccordionTrigger>
+      </DisclosureTrigger>
 
-      <AccordionContent className={cn("px-5 pb-6 pt-2 sm:px-6")}>
+      <DisclosureContent className={cn("px-5 pb-6 pt-2 sm:px-6")}>
         {sectionKey && planId && !readOnly && RegenerationSection ? (
           <RegenerationSection
             planId={planId}
@@ -241,8 +241,8 @@ function CollapsibleSection({
         ) : (
           children
         )}
-      </AccordionContent>
-    </AccordionItem>
+      </DisclosureContent>
+    </DisclosureItem>
   );
 }
 
@@ -824,9 +824,11 @@ function AiMetadataSection({ bigIdea }: { readonly bigIdea: EventBigIdea }) {
                 {meta.confidenceScore}%
               </span>
             </div>
-            <Progress
-              aria-label={`AI confidence ${meta.confidenceScore}%`}
-              className={cn("h-1.5 bg-surface-hover")}
+            <ProgressMeter
+              label={`AI confidence ${meta.confidenceScore}%`}
+              showLabel={false}
+              className="space-y-0"
+              trackClassName={cn("h-1.5 bg-surface-hover")}
               indicatorClassName={cn("bg-primary")}
               value={meta.confidenceScore}
             />
@@ -961,9 +963,10 @@ function BigIdeaDocumentBody({
           planId={planId}
           readOnly={readOnly}
         />
-        <Accordion
+        <DisclosureGroup
           className={cn("space-y-3")}
           collapsible
+          label="Big Idea sections"
           onValueChange={setOpenSection}
           type="single"
           value={openSection}
@@ -999,7 +1002,7 @@ function BigIdeaDocumentBody({
             readOnly={readOnly}
           />
           <AiMetadataSection bigIdea={bigIdea} />
-        </Accordion>
+        </DisclosureGroup>
         {onRegenerate || onExport ? (
           <div
             className={cn(

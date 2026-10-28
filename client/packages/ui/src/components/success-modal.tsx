@@ -1,17 +1,18 @@
 "use client";
 
-import { Icon } from "@eventorch/icons";
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { AppDialog } from "./app-dialog";
+import { SuccessFeedback } from "./success-feedback";
 
 interface SuccessModalProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
   readonly description: string;
+  readonly illustration?: ReactNode;
   readonly children?: ReactNode;
-  readonly footer?: ReactNode;
+  readonly actions?: ReactNode;
   readonly className?: string;
 }
 
@@ -21,27 +22,35 @@ export function SuccessModal({
   onOpenChange,
   title,
   description,
+  illustration,
   children,
-  footer,
+  actions,
   className,
 }: SuccessModalProps) {
   return (
     <AppDialog
-      bodyClassName="flex flex-col items-center gap-5 px-6 py-7 text-center"
+      bodyClassName="flex flex-col items-center gap-6 px-6 py-16 text-center"
       className={cn("sm:max-w-lg", className)}
       description={description}
-      footer={footer}
+      dialogHeaderClassName="sr-only p-0"
+      dialogTitleClassName="sr-only"
       onOpenChange={onOpenChange}
       open={open}
       title={title}
+      showSeparators={false}
     >
-      <div className="flex size-16 items-center justify-center rounded-full bg-success/10 text-success">
-        <Icon aria-hidden="true" name="TickCircle" size={40} />
-      </div>
-      <p className="m-0 max-w-sm text-sm text-foreground-muted">
-        {description}
-      </p>
-      {children}
+      <SuccessFeedback
+        title={title}
+        description={description}
+        illustration={illustration}
+      >
+        {children}
+      </SuccessFeedback>
+      {actions ? (
+        <div className="flex w-full flex-wrap items-center justify-center gap-2">
+          {actions}
+        </div>
+      ) : null}
     </AppDialog>
   );
 }

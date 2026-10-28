@@ -34,18 +34,20 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Switch } from "@eventorch/ui/primitives/switch";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { SwitchControl } from "@eventorch/ui/components/switch-control";
 import { useEffect, useState } from "react";
 
 export type PackageRecordKind =
@@ -513,182 +515,192 @@ export function AddPackageRecordDialog({
       ) : (
         <div className={cn("space-y-4")}>
           {kind !== "allocation" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-name">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-name">
                 {kind === "task"
                   ? "Task"
                   : kind === "ledger"
                     ? "Estimate name"
                     : "Name"}
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="package-record-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "allocation" ? (
             <>
-              <Field>
-                <FieldLabel htmlFor="package-record-amount">
+              <FormControl>
+                <FormControlLabel htmlFor="package-record-amount">
                   Planned package budget
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="package-record-amount"
                   min="0"
                   type="number"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </Field>
+              </FormControl>
               <p className={cn("text-xs text-foreground-muted")}>
                 Funding: {BUDGET_TREATMENT_LABELS[budgetTreatment]}. Update this
                 in package setup.
               </p>
-              <Field>
-                <FieldLabel htmlFor="package-record-description">
+              <FormControl>
+                <FormControlLabel htmlFor="package-record-description">
                   Planning note{" "}
                   <span className={cn("text-foreground-muted")}>
                     (optional)
                   </span>
-                </FieldLabel>
-                <Textarea
+                </FormControlLabel>
+                <TextAreaInput
                   id="package-record-description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                 />
-              </Field>
+              </FormControl>
             </>
           ) : null}
 
           {kind === "ledger" ? (
             <>
-              <Field>
-                <FieldLabel>
+              <FormControl>
+                <FormControlLabel>
                   Which budget purpose does this estimate belong to?
-                </FieldLabel>
-                <Select value={allocationId} onValueChange={setAllocationId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a package budget purpose" />
-                  </SelectTrigger>
-                  <SelectContent>
+                </FormControlLabel>
+                <SelectControl
+                  value={allocationId}
+                  onValueChange={setAllocationId}
+                >
+                  <SelectControlTrigger>
+                    <SelectControlValue placeholder="Choose a package budget purpose" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
                     {allocations.map((allocation) => (
-                      <SelectItem key={allocation.id} value={allocation.id}>
+                      <SelectControlItem
+                        key={allocation.id}
+                        value={allocation.id}
+                      >
                         {allocation.label}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="package-record-ledger-amount">
+                  </SelectControlContent>
+                </SelectControl>
+              </FormControl>
+              <FormControl>
+                <FormControlLabel htmlFor="package-record-ledger-amount">
                   Amount
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="package-record-ledger-amount"
                   min="0"
                   type="number"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                 />
-              </Field>
+              </FormControl>
             </>
           ) : null}
 
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel>Sourcing route</FieldLabel>
-              <Select
+            <FormControl>
+              <FormControlLabel>Sourcing route</FormControlLabel>
+              <SelectControl
                 value={sourcingRoute}
                 onValueChange={(value) =>
                   setSourcingRoute(value as ServiceSourcingRoute)
                 }
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose how this service will be sourced" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="RFP">Request supplier quotes</SelectItem>
-                  <SelectItem value="DIRECT_BOOKING">Direct booking</SelectItem>
-                  <SelectItem disabled value="OTHER_ARRANGEMENT">
+                <SelectControlTrigger>
+                  <SelectControlValue placeholder="Choose how this service will be sourced" />
+                </SelectControlTrigger>
+                <SelectControlContent>
+                  <SelectControlItem value="RFP">
+                    Request supplier quotes
+                  </SelectControlItem>
+                  <SelectControlItem value="DIRECT_BOOKING">
+                    Direct booking
+                  </SelectControlItem>
+                  <SelectControlItem disabled value="OTHER_ARRANGEMENT">
                     Other arrangement (unavailable)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                  </SelectControlItem>
+                </SelectControlContent>
+              </SelectControl>
               <p className="m-0 text-sm text-foreground-muted">
                 Other arrangement is unavailable because it does not store
                 supporting documents. Choose supplier quotes or direct booking.
               </p>
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel>Event coverage</FieldLabel>
-              <Select
+            <FormControl>
+              <FormControlLabel>Event coverage</FormControlLabel>
+              <SelectControl
                 value={serviceScheduleWindow}
                 onValueChange={(value) =>
                   setServiceScheduleWindow(value as PackageScheduleWindow)
                 }
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose when this service supports the event" />
-                </SelectTrigger>
-                <SelectContent>
+                <SelectControlTrigger>
+                  <SelectControlValue placeholder="Choose when this service supports the event" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
                     ([value, label]) => (
-                      <SelectItem key={value} value={value}>
+                      <SelectControlItem key={value} value={value}>
                         {label}
-                      </SelectItem>
+                      </SelectControlItem>
                     ),
                   )}
-                </SelectContent>
-              </Select>
+                </SelectControlContent>
+              </SelectControl>
               <p className="m-0 text-xs text-foreground-muted">
                 This describes when the service is needed; its readiness date
                 still has to fit inside the package window.
               </p>
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-service-estimate">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-service-estimate">
                 Service estimate
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="package-record-service-estimate"
                 min="0"
                 type="number"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind !== "allocation" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-description">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-description">
                 {kind === "engagement"
                   ? "Provider service brief"
                   : "Description"}
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-record-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-completion-check">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-completion-check">
                 Service completion check (optional)
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-record-completion-check"
                 value={completionCheck}
                 onChange={(event) => setCompletionCheck(event.target.value)}
@@ -697,46 +709,46 @@ export function AddPackageRecordDialog({
                 Use this when the provider completes the service without handing
                 over a separate output. Otherwise, define a service deliverable.
               </p>
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "deliverable" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-criteria">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-criteria">
                 Acceptance criteria
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-record-criteria"
                 value={criteria}
                 onChange={(event) => setCriteria(event.target.value)}
               />
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="service-coordinator">
+            <FormControl>
+              <FormControlLabel htmlFor="service-coordinator">
                 Service coordinator
-              </FieldLabel>
+              </FormControlLabel>
               {serviceCoordinators.length ? (
-                <Select
+                <SelectControl
                   value={serviceCoordinatorId}
                   onValueChange={setServiceCoordinatorId}
                 >
-                  <SelectTrigger id="service-coordinator">
-                    <SelectValue placeholder="Choose a service coordinator" />
-                  </SelectTrigger>
-                  <SelectContent>
+                  <SelectControlTrigger id="service-coordinator">
+                    <SelectControlValue placeholder="Choose a service coordinator" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
                     {serviceCoordinators.map((coordinator) => (
-                      <SelectItem
+                      <SelectControlItem
                         key={coordinator.packageMemberId}
                         value={coordinator.packageMemberId}
                       >
                         {coordinator.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </SelectControlContent>
+                </SelectControl>
               ) : (
                 <InlineNotice
                   title="Add a service coordinator first"
@@ -746,31 +758,33 @@ export function AddPackageRecordDialog({
                   Team section, then return here.
                 </InlineNotice>
               )}
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "deliverable" ? (
-            <Field>
-              <FieldLabel htmlFor="output-owner">Output owner</FieldLabel>
+            <FormControl>
+              <FormControlLabel htmlFor="output-owner">
+                Output owner
+              </FormControlLabel>
               {taskAssignees.length ? (
-                <Select
+                <SelectControl
                   value={deliverableOwnerId}
                   onValueChange={setDeliverableOwnerId}
                 >
-                  <SelectTrigger id="output-owner">
-                    <SelectValue placeholder="Choose who prepares this output" />
-                  </SelectTrigger>
-                  <SelectContent>
+                  <SelectControlTrigger id="output-owner">
+                    <SelectControlValue placeholder="Choose who prepares this output" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
                     {taskAssignees.map((owner) => (
-                      <SelectItem
+                      <SelectControlItem
                         key={owner.packageMemberId}
                         value={owner.packageMemberId}
                       >
                         {owner.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </SelectControlContent>
+                </SelectControl>
               ) : (
                 <InlineNotice
                   title="Establish the package team first"
@@ -780,7 +794,7 @@ export function AddPackageRecordDialog({
                   Team section before defining an owned output.
                 </InlineNotice>
               )}
-            </Field>
+            </FormControl>
           ) : null}
 
           {kind === "deliverable" && initialServiceEngagementId ? (
@@ -807,66 +821,57 @@ export function AddPackageRecordDialog({
                 accepted within the package window.
               </p>
 
-              <div className={cn("flex items-start justify-between gap-3")}>
-                <div className={cn("space-y-0.5")}>
-                  <Label htmlFor="package-record-deemed">
-                    Allow auto-accept if left unreviewed
-                  </Label>
-                  <p className={cn("text-xs text-foreground-muted")}>
-                    When enabled, a submitted output can be accepted
-                    automatically after the selected number of days.
-                  </p>
-                </div>
-                <Switch
-                  id="package-record-deemed"
-                  checked={deemedEnabled}
-                  onCheckedChange={setDeemedEnabled}
-                />
-              </div>
+              <SwitchControl
+                checked={deemedEnabled}
+                description="When enabled, a submitted output can be accepted automatically after the selected number of days."
+                id="package-record-deemed"
+                label="Allow auto-accept if left unreviewed"
+                onCheckedChange={setDeemedEnabled}
+              />
 
               {deemedEnabled ? (
-                <Field>
-                  <FieldLabel htmlFor="package-record-deemed-days">
+                <FormControl>
+                  <FormControlLabel htmlFor="package-record-deemed-days">
                     Days before auto-accept
-                  </FieldLabel>
-                  <Input
+                  </FormControlLabel>
+                  <TextInput
                     id="package-record-deemed-days"
                     min="1"
                     type="number"
                     value={deemedDays}
                     onChange={(event) => setDeemedDays(event.target.value)}
                   />
-                </Field>
+                </FormControl>
               ) : null}
             </>
           ) : null}
 
           {kind === "task" ? (
-            <Field>
-              <FieldLabel>Assignee</FieldLabel>
-              <Select value={taskOwnerId} onValueChange={setTaskOwnerId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Unassigned" />
-                </SelectTrigger>
-                <SelectContent>
+            <FormControl>
+              <FormControlLabel>Assignee</FormControlLabel>
+              <SelectControl value={taskOwnerId} onValueChange={setTaskOwnerId}>
+                <SelectControlTrigger>
+                  <SelectControlValue placeholder="Unassigned" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {taskAssignees.map((assignee) => (
-                    <SelectItem
+                    <SelectControlItem
                       key={assignee.packageMemberId}
                       value={assignee.packageMemberId}
                     >
                       {assignee.name}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
           ) : null}
 
           {kind !== "allocation" && kind !== "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-date">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-date">
                 {kind === "ledger" ? "Effective date" : "Due date"}
-              </FieldLabel>
+              </FormControlLabel>
               <DatePicker
                 disabled={
                   (kind === "task" || kind === "deliverable") &&
@@ -926,13 +931,13 @@ export function AddPackageRecordDialog({
                   {formatEventWindowDate(linkedServiceReadyByDate!)}.
                 </InlineNotice>
               ) : null}
-            </Field>
+            </FormControl>
           ) : null}
           {kind === "engagement" ? (
-            <Field>
-              <FieldLabel htmlFor="package-record-service-ready-by">
+            <FormControl>
+              <FormControlLabel htmlFor="package-record-service-ready-by">
                 Service ready by
-              </FieldLabel>
+              </FormControlLabel>
               <DatePicker
                 disabled={!packageWindowIsSet}
                 id="package-record-service-ready-by"
@@ -978,7 +983,7 @@ export function AddPackageRecordDialog({
                   {formatEventWindowDate(latestAllowedReadyDate!)}.
                 </p>
               )}
-            </Field>
+            </FormControl>
           ) : null}
           {kind === "engagement" ? (
             <section aria-label="Service deliverable" className="space-y-4">

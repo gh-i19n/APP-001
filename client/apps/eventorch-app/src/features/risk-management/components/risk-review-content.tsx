@@ -14,26 +14,26 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
+  FormControl,
+  FormControlDescription,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlGroup,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 
 interface RiskReviewContentProperties {
   readonly risk: EventRisk;
@@ -74,7 +74,7 @@ export function RiskReviewContent({
     <div className={cn("flex flex-col gap-6")}>
       <div className={cn("flex flex-col gap-3")}>
         <div className={cn("flex flex-wrap items-center gap-2")}>
-          <Badge variant="secondary">{riskStatusLabel(risk.status)}</Badge>
+          <StatusPill variant="secondary">{riskStatusLabel(risk.status)}</StatusPill>
           <span className={cn("text-xs text-foreground-muted")}>
             {riskSourceLabel(risk)}
           </span>
@@ -169,48 +169,48 @@ export function RiskReviewContent({
         </details>
       ) : null}
       {choices.length ? (
-        <FieldGroup className={cn("gap-4")}>
+        <FormControlGroup className={cn("gap-4")}>
           {validationMessages.length ? (
-            <Alert id="risk-decision-validation" role="alert" variant="warning">
-              <AlertTitle>Before you can continue</AlertTitle>
-              <AlertDescription>
+            <InlineNotice id="risk-decision-validation" role="alert" tone="warning">
+              <InlineNoticeTitle>Before you can continue</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 <ul className={cn("m-0 list-disc pl-5")}>
                   {validationMessages.map((error) => (
                     <li key={error}>{error}</li>
                   ))}
                 </ul>
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
-          <Field>
-            <FieldLabel id="risk-decision-label">Decision</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel id="risk-decision-label">Decision</FormControlLabel>
+            <SelectControl
               disabled={pending}
               value={decision}
               onValueChange={(value) =>
                 onDecisionChange(value as EventRiskStatus)
               }
             >
-              <SelectTrigger
+              <SelectControlTrigger
                 aria-labelledby="risk-decision-label"
                 className={cn("w-full")}
               >
-                <SelectValue placeholder="Choose how to handle this risk" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
+                <SelectControlValue placeholder="Choose how to handle this risk" />
+              </SelectControlTrigger>
+              <SelectControlContent>
+                <SelectControlGroup>
                   {choices.map((choice) => (
-                    <SelectItem key={choice} value={choice}>
+                    <SelectControlItem key={choice} value={choice}>
                       {riskDecisionLabel(choice, risk.status === "CANDIDATE")}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="risk-decision-note">Decision note</FieldLabel>
-            <Textarea
+                </SelectControlGroup>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="risk-decision-note">Decision note</FormControlLabel>
+            <TextAreaInput
               id="risk-decision-note"
               maxLength={2000}
               value={note}
@@ -224,9 +224,9 @@ export function RiskReviewContent({
               onChange={(event) => onNoteChange(event.target.value)}
               placeholder="Explain why you are making this decision"
             />
-            <FieldDescription>Required to save your decision.</FieldDescription>
-          </Field>
-        </FieldGroup>
+            <FormControlDescription>Required to save your decision.</FormControlDescription>
+          </FormControl>
+        </FormControlGroup>
       ) : null}
     </div>
   );

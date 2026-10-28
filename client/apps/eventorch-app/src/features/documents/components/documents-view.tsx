@@ -1,6 +1,7 @@
 "use client";
 
-import { useEventDocuments } from "@/features/documents/hooks/use-documents";
+import {
+  useEventDocuments } from "@/features/documents/hooks/use-documents";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import type { EventDocumentDto } from "@eventorch/api/contracts/documents";
 import { Icon } from "@eventorch/icons";
@@ -11,23 +12,21 @@ import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -63,8 +62,8 @@ function DocumentRow({
 }) {
   const viewerTime = useViewerDateTimeContext();
   return (
-    <TableRow className="group hover:bg-surface-subtle">
-      <TableCell className="min-w-[20rem] py-4">
+    <tr className="group hover:bg-surface-subtle">
+      <RecordTableCell className="min-w-[20rem] py-4">
         <Link
           className="flex min-w-0 items-center gap-3"
           href={`/events/${eventId}/documents/${document.id}`}
@@ -90,16 +89,16 @@ function DocumentRow({
             Open service
           </Link>
         ) : null}
-      </TableCell>
-      <TableCell>
-        <Badge className="w-fit" variant="secondary">
+      </RecordTableCell>
+      <RecordTableCell>
+        <StatusPill className="w-fit" variant="secondary">
           {DOCUMENT_TYPE_LABEL[document.documentType] ?? document.documentType}
-        </Badge>
-      </TableCell>
-      <TableCell className="whitespace-nowrap text-xs text-foreground-muted">
+        </StatusPill>
+      </RecordTableCell>
+      <RecordTableCell className="whitespace-nowrap text-xs text-foreground-muted">
         {formatSize(document.sizeBytes)}
-      </TableCell>
-      <TableCell className="w-12 text-right">
+      </RecordTableCell>
+      <RecordTableCell className="w-12 text-right">
         <Link
           aria-label={`Open ${document.filename}`}
           className="inline-flex rounded-md p-1 text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
@@ -107,8 +106,8 @@ function DocumentRow({
         >
           <Icon aria-hidden="true" name="ArrowRight2" size={16} />
         </Link>
-      </TableCell>
-    </TableRow>
+      </RecordTableCell>
+    </tr>
   );
 }
 
@@ -177,10 +176,12 @@ export function DocumentsView() {
               : "Refresh the page and try again."}
           </InlineNotice>
         ) : (
-          <Card className="mt-8 overflow-hidden">
-            <CardHeader className="px-5 py-4 flex items-center justify-between">
+          <ContentPanel className="mt-8 overflow-hidden">
+            <ContentPanelHeader className="px-5 py-4 flex items-center justify-between">
               <div>
-                <CardTitle className="text-base">Event documents</CardTitle>
+                <ContentPanelTitle className="text-base">
+                  Event documents
+                </ContentPanelTitle>
                 <p className="m-0 mt-1 text-xs text-foreground-muted">
                   {documents?.length ?? 0}{" "}
                   {documents?.length === 1 ? "file" : "files"} attached to this
@@ -194,7 +195,7 @@ export function DocumentsView() {
                   name="SearchNormal"
                   size={15}
                 />
-                <Input
+                <TextInput
                   aria-label="Search documents"
                   className="pl-9"
                   onChange={(event) => setSearch(event.target.value)}
@@ -202,28 +203,28 @@ export function DocumentsView() {
                   value={search}
                 />
               </div>
-            </CardHeader>
+            </ContentPanelHeader>
 
             {isLoading ? (
-              <CardContent className="space-y-3 p-5">
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-              </CardContent>
+              <ContentPanelBody className="space-y-3 p-5">
+                <LoadingSkeleton className="h-16 w-full" />
+                <LoadingSkeleton className="h-16 w-full" />
+                <LoadingSkeleton className="h-16 w-full" />
+              </ContentPanelBody>
             ) : filteredDocuments.length > 0 ? (
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead className="w-12 text-right">
+              <ContentPanelBody>
+                <RecordTable>
+                  <RecordTableHeader>
+                    <tr>
+                      <RecordTableHeading>Name</RecordTableHeading>
+                      <RecordTableHeading>Type</RecordTableHeading>
+                      <RecordTableHeading>Size</RecordTableHeading>
+                      <RecordTableHeading className="w-12 text-right">
                         <span className="sr-only">Open</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                      </RecordTableHeading>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {filteredDocuments.map((document) => (
                       <DocumentRow
                         document={document}
@@ -231,9 +232,9 @@ export function DocumentsView() {
                         key={document.id}
                       />
                     ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
+                  </tbody>
+                </RecordTable>
+              </ContentPanelBody>
             ) : (
               <EmptyState
                 actions={
@@ -262,7 +263,7 @@ export function DocumentsView() {
                 title={search ? "No matching documents" : "No documents yet"}
               />
             )}
-          </Card>
+          </ContentPanel>
         )}
       </PageContainer>
     </DesignShell>

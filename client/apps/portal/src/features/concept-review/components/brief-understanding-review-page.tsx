@@ -19,31 +19,20 @@ import {
   HttpAdapter,
 } from "@eventorch/public-portals";
 import { ActionButton } from "@eventorch/ui/components/action-button";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import {
   InlineNotice,
   InlineNoticeDescription,
 } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
+import { SuccessModal } from "@eventorch/ui/components/success-modal";
+import { ApprovedDocumentIllustration } from "@eventorch/ui/illustrations/approved-document-illustration";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@eventorch/ui/primitives/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/primitives/dialog";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -388,55 +377,15 @@ export default function BriefUnderstandingReviewPage() {
                 ) : null}
               </ConfirmDialog>
 
-              <Dialog
+              <AppDialog
                 onOpenChange={(open) => {
                   if (!open) closeDecisionDialog();
                 }}
                 open={decision === "CHANGES_REQUESTED"}
-              >
-                <DialogContent hideClose>
-                  <DialogHeader>
-                    <DialogTitle>Request changes</DialogTitle>
-                    <DialogDescription>
-                      Tell the planning team what needs correcting before they
-                      continue with the brief.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <Field>
-                    <FieldLabel
-                      className="block text-sm font-medium text-foreground"
-                      htmlFor="brief-change-request"
-                    >
-                      What needs to change? (required)
-                    </FieldLabel>
-                    <Textarea
-                      aria-describedby={
-                        error && !comment.trim()
-                          ? "brief-response-error"
-                          : undefined
-                      }
-                      aria-invalid={Boolean(error) && !comment.trim()}
-                      className="min-h-32 resize-y bg-surface"
-                      disabled={submitting}
-                      id="brief-change-request"
-                      onChange={(event) => {
-                        setComment(event.target.value);
-                        setError(null);
-                      }}
-                      placeholder="Describe the changes you need"
-                      value={comment}
-                    />
-                  </Field>
-                  {error ? (
-                    <p
-                      className="m-0 text-sm text-danger"
-                      id="brief-response-error"
-                      role="alert"
-                    >
-                      {error}
-                    </p>
-                  ) : null}
-                  <DialogFooter>
+                title="Request changes"
+                description="Tell the planning team what needs correcting before they continue with the brief."
+                footer={
+                  <div className="flex justify-end gap-2">
                     <ActionButton
                       isDisabled={submitting}
                       onClick={closeDecisionDialog}
@@ -454,35 +403,68 @@ export default function BriefUnderstandingReviewPage() {
                     >
                       {submitting ? "Sending request…" : "Send change request"}
                     </ActionButton>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </div>
+                }
+              >
+                <FormControl>
+                  <FormControlLabel
+                    className="block text-sm font-medium text-foreground"
+                    htmlFor="brief-change-request"
+                  >
+                    What needs to change? (required)
+                  </FormControlLabel>
+                  <TextAreaInput
+                    aria-describedby={
+                      error && !comment.trim()
+                        ? "brief-response-error"
+                        : undefined
+                    }
+                    aria-invalid={Boolean(error) && !comment.trim()}
+                    className="min-h-32 resize-y bg-surface"
+                    disabled={submitting}
+                    id="brief-change-request"
+                    onChange={(event) => {
+                      setComment(event.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Describe the changes you need"
+                    value={comment}
+                  />
+                </FormControl>
+                {error ? (
+                  <p
+                    className="m-0 text-sm text-danger"
+                    id="brief-response-error"
+                    role="alert"
+                  >
+                    {error}
+                  </p>
+                ) : null}
+              </AppDialog>
             </section>
           ) : null}
         </>
       ) : null}
-      <AlertDialog onOpenChange={setFeedbackOpen} open={feedbackOpen}>
-        <AlertDialogContent>
-          <span className="flex size-10 items-center justify-center rounded-full bg-success-subtle">
-            <Icon className="text-success" name="TickCircle" size={22} />
-          </span>
-          <AlertDialogHeader className="text-left">
-            <AlertDialogTitle>
-              {completedDecision === "APPROVED"
-                ? "Your confirmation is recorded"
-                : "Your change request is recorded"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {completedDecision === "APPROVED"
-                ? "Your confirmation has been sent to the planning team."
-                : "Your requested changes have been sent to the planning team."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction>Done</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <SuccessModal
+        open={feedbackOpen}
+        onOpenChange={setFeedbackOpen}
+        title={
+          completedDecision === "APPROVED"
+            ? "Your confirmation is recorded"
+            : "Your change request is recorded"
+        }
+        description={
+          completedDecision === "APPROVED"
+            ? "Your confirmation has been sent to the planning team."
+            : "Your requested changes have been sent to the planning team."
+        }
+        illustration={<ApprovedDocumentIllustration />}
+        actions={
+          <ActionButton onClick={() => setFeedbackOpen(false)} type="button">
+            Done
+          </ActionButton>
+        }
+      />
     </PageContainer>
   );
 }

@@ -15,11 +15,11 @@ import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -151,14 +151,14 @@ export function NotificationInboxView() {
         {feed.isPending ? (
           <div aria-label="Loading notifications" className="grid gap-3">
             {Array.from({ length: 5 }).map((_, index) => (
-              <Skeleton className="h-24 w-full rounded-lg" key={index} />
+              <LoadingSkeleton className="h-24 w-full rounded-lg" key={index} />
             ))}
           </div>
         ) : feed.isError ? (
-          <Alert variant="destructive">
+          <InlineNotice tone="danger" role="alert">
             <Icon name="Danger" />
-            <AlertTitle>Notifications could not load</AlertTitle>
-            <AlertDescription>
+            <InlineNoticeTitle>Notifications could not load</InlineNoticeTitle>
+            <InlineNoticeDescription>
               <span>Check your connection or access, then try again.</span>
               <ActionButton
                 onClick={() => void feed.refetch()}
@@ -168,8 +168,8 @@ export function NotificationInboxView() {
               >
                 Try again
               </ActionButton>
-            </AlertDescription>
-          </Alert>
+            </InlineNoticeDescription>
+          </InlineNotice>
         ) : !data?.items.length ? (
           <EmptyState
             className="bg-surface"

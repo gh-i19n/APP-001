@@ -10,25 +10,25 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlDescription,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlGroup,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -181,10 +181,10 @@ export function AddOrganizationMemberDialog({
             </div>
           </div>
           {result.inviteUrl && result.deliveryStatus !== "SENT" ? (
-            <Alert variant="info">
+            <InlineNotice tone="info" role="status">
               <Icon name="Info" size={16} />
-              <AlertTitle>Share the invitation link</AlertTitle>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <InlineNoticeTitle>Share the invitation link</InlineNoticeTitle>
+              <InlineNoticeDescription className="flex flex-wrap items-center justify-between gap-3">
                 <span className="break-all">{result.inviteUrl}</span>
                 <ActionButton
                   type="button"
@@ -199,29 +199,29 @@ export function AddOrganizationMemberDialog({
                   />
                   {copied ? "Copied" : "Copy link"}
                 </ActionButton>
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
           {result.outcome === "DIRECTLY_ADDED" &&
           result.deliveryStatus !== "SENT" ? (
-            <Alert variant="warning">
+            <InlineNotice tone="warning" role="status">
               <Icon name="Info" size={16} />
-              <AlertTitle>Membership is active</AlertTitle>
-              <AlertDescription>
+              <InlineNoticeTitle>Membership is active</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 The person was added, but the notification email could not be
                 sent.
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
         </div>
       ) : (
         <form id="add-organization-member" onSubmit={submit} className="py-1">
-          <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor="organization-member-email">
+          <FormControlGroup className="gap-5">
+            <FormControl>
+              <FormControlLabel htmlFor="organization-member-email">
                 Work email
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="organization-member-email"
                 type="email"
                 autoComplete="email"
@@ -230,42 +230,42 @@ export function AddOrganizationMemberDialog({
                 onChange={(event) => setEmail(event.target.value)}
                 required
               />
-              <FieldDescription>
+              <FormControlDescription>
                 Existing accounts are added now. New people receive an
                 organization invitation.
-              </FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="organization-member-role">
+              </FormControlDescription>
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="organization-member-role">
                 Organization role
-              </FieldLabel>
-              <Select
+              </FormControlLabel>
+              <SelectControl
                 value={orgRole}
                 onValueChange={(value) => setOrgRole(value as OrganizationRole)}
               >
-                <SelectTrigger id="organization-member-role" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ORG_MEMBER">Member</SelectItem>
-                    <SelectItem value="ORG_ADMIN">Admin</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <FieldDescription>
+                <SelectControlTrigger id="organization-member-role" className="w-full">
+                  <SelectControlValue />
+                </SelectControlTrigger>
+                <SelectControlContent>
+                  <SelectControlGroup>
+                    <SelectControlItem value="ORG_MEMBER">Member</SelectControlItem>
+                    <SelectControlItem value="ORG_ADMIN">Admin</SelectControlItem>
+                  </SelectControlGroup>
+                </SelectControlContent>
+              </SelectControl>
+              <FormControlDescription>
                 Admins can manage organization access. Members can work in
                 events they are assigned to.
-              </FieldDescription>
-            </Field>
+              </FormControlDescription>
+            </FormControl>
             {error ? (
-              <Alert variant="destructive" role="alert">
+              <InlineNotice tone="danger" role="alert">
                 <Icon name="AlertCircle" size={16} />
-                <AlertTitle>Could not add this person</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+                <InlineNoticeTitle>Could not add this person</InlineNoticeTitle>
+                <InlineNoticeDescription>{error}</InlineNoticeDescription>
+              </InlineNotice>
             ) : null}
-          </FieldGroup>
+          </FormControlGroup>
         </form>
       )}
     </AppDialog>

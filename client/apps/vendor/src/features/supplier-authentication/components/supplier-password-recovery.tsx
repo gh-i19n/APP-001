@@ -4,18 +4,18 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import { PasswordInput } from "@eventorch/ui/components/password-input";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlDescription,
+  FormControlError,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -107,50 +107,52 @@ export function SupplierPasswordRecovery({ token }: { token?: string }) {
         </div>
         <div className="mt-8">
           {resetting && !token ? (
-            <Alert variant="destructive" role="alert">
-              <AlertTitle>Reset link missing</AlertTitle>
-              <AlertDescription>
+            <InlineNotice tone="danger" role="alert">
+              <InlineNoticeTitle>Reset link missing</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 <Link href="/forgot-password" className="underline">
                   Request a new link
                 </Link>
                 .
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : complete ? (
-            <Alert role="status">
+            <InlineNotice role="status">
               <Icon name="MailOpen" size={18} />
-              <AlertTitle>
+              <InlineNoticeTitle>
                 {resetting ? "Password updated" : "Check your email"}
-              </AlertTitle>
-              <AlertDescription>
+              </InlineNoticeTitle>
+              <InlineNoticeDescription>
                 {resetting
                   ? "You can now sign in."
                   : "If an account exists for that address, a reset link is on its way. It expires in 30 minutes."}
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : (
             <form onSubmit={submit}>
-              <FieldGroup className="gap-5">
+              <FormControlGroup className="gap-5">
                 {error ? (
-                  <Alert variant="destructive" role="alert">
-                    <AlertTitle>
+                  <InlineNotice tone="danger" role="alert">
+                    <InlineNoticeTitle>
                       Could not{" "}
                       {resetting ? "reset password" : "send a reset link"}
-                    </AlertTitle>
-                    <AlertDescription>
+                    </InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       {error}{" "}
                       {resetting ? (
                         <Link className="underline" href="/forgot-password">
                           Request another link
                         </Link>
                       ) : null}
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 ) : null}
                 {resetting ? (
                   <>
-                    <Field data-invalid={Boolean(error)}>
-                      <FieldLabel htmlFor="password">New password</FieldLabel>
+                    <FormControl data-invalid={Boolean(error)}>
+                      <FormControlLabel htmlFor="password">
+                        New password
+                      </FormControlLabel>
                       <PasswordInput
                         id="password"
                         name="password"
@@ -161,14 +163,14 @@ export function SupplierPasswordRecovery({ token }: { token?: string }) {
                         maxLength={72}
                         required
                       />
-                      <FieldDescription>
+                      <FormControlDescription>
                         Use 8 to 72 characters and a unique password.
-                      </FieldDescription>
-                    </Field>
-                    <Field data-invalid={Boolean(error)}>
-                      <FieldLabel htmlFor="confirm">
+                      </FormControlDescription>
+                    </FormControl>
+                    <FormControl data-invalid={Boolean(error)}>
+                      <FormControlLabel htmlFor="confirm">
                         Confirm new password
-                      </FieldLabel>
+                      </FormControlLabel>
                       <PasswordInput
                         id="confirm"
                         name="confirm"
@@ -182,16 +184,18 @@ export function SupplierPasswordRecovery({ token }: { token?: string }) {
                         required
                       />
                       {error ? (
-                        <FieldError id="recovery-field-error">
+                        <FormControlError id="recovery-field-error">
                           {error}
-                        </FieldError>
+                        </FormControlError>
                       ) : null}
-                    </Field>
+                    </FormControl>
                   </>
                 ) : (
-                  <Field>
-                    <FieldLabel htmlFor="email">Email address</FieldLabel>
-                    <Input
+                  <FormControl>
+                    <FormControlLabel htmlFor="email">
+                      Email address
+                    </FormControlLabel>
+                    <TextInput
                       id="email"
                       name="email"
                       type="email"
@@ -199,7 +203,7 @@ export function SupplierPasswordRecovery({ token }: { token?: string }) {
                       required
                       placeholder="name@business.com"
                     />
-                  </Field>
+                  </FormControl>
                 )}
                 <Button
                   type="submit"
@@ -217,7 +221,7 @@ export function SupplierPasswordRecovery({ token }: { token?: string }) {
                       ? "Update password"
                       : "Send reset link"}
                 </Button>
-              </FieldGroup>
+              </FormControlGroup>
             </form>
           )}
           <Link

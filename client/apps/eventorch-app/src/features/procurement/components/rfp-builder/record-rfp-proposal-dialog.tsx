@@ -3,9 +3,9 @@
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface RecordRfpProposalDialogProps {
@@ -81,51 +81,51 @@ export function RecordRfpProposalDialog({
     >
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-3">
-          <Field>
-            <FieldLabel htmlFor="proposal-currency">Currency</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="proposal-currency">Currency</FormControlLabel>
+            <TextInput
               id="proposal-currency"
               value={currency}
               onChange={(event) => setCurrency(event.target.value)}
             />
-          </Field>
-          <Field className="col-span-2 ">
-            <FieldLabel htmlFor="proposal-amount">Quoted amount</FieldLabel>
-            <Input
+          </FormControl>
+          <FormControl className="col-span-2 ">
+            <FormControlLabel htmlFor="proposal-amount">Quoted amount</FormControlLabel>
+            <TextInput
               id="proposal-amount"
               min="0"
               type="number"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
-          </Field>
+          </FormControl>
         </div>
-        <Field>
-          <FieldLabel htmlFor="proposal-summary">
+        <FormControl>
+          <FormControlLabel htmlFor="proposal-summary">
             What will this vendor deliver?
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="proposal-summary"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="proposal-terms">Commercial terms</FieldLabel>
-          <Textarea
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="proposal-terms">Commercial terms</FormControlLabel>
+          <TextAreaInput
             id="proposal-terms"
             value={terms}
             onChange={(event) => setTerms(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel>Quote valid until</FieldLabel>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel>Quote valid until</FormControlLabel>
           <DatePicker
             placeholder="Select validity date"
             value={validUntil}
             onChange={setValidUntil}
           />
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

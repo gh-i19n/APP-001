@@ -1,3 +1,4 @@
+import { cn } from "../lib/utils";
 import { Skeleton } from "../primitives/skeleton";
 
 /** A shared loading surface keeps layout stable while announcing the pending state. */
@@ -20,5 +21,26 @@ export function LoadingPlaceholder({
         <Skeleton className="h-40 w-full" />
       </div>
     </div>
+  );
+}
+
+/** Shared, aria-hidden loading shape for slots inside a larger skeleton layout. */
+export function LoadingSkeleton({
+  shape = "line",
+  className,
+}: {
+  readonly shape?: "line" | "block" | "circle";
+  readonly className?: string;
+}) {
+  const shapeClasses = {
+    line: "h-4 w-full rounded-md",
+    block: "min-h-24 w-full rounded-lg",
+    circle: "size-9 rounded-full",
+  };
+  return (
+    <Skeleton
+      aria-hidden="true"
+      className={cn(shapeClasses[shape], className)}
+    />
   );
 }

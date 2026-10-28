@@ -1,7 +1,7 @@
 "use client";
 
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
 
 import { formatEventWindowDate } from "@/features/delivery-packages/utilities/package-readiness-action";
 import type { ProcurementRfp } from "@eventorch/api/contracts/procurement";
@@ -74,12 +74,12 @@ export function ExtendRfpDeadlineDialog({
       title="Extend supplier response deadline"
       onOpenChange={onOpenChange}
     >
-      <Field>
+      <FormControl>
         <p className="m-0 text-sm text-foreground-muted">
           No proposal was received before the previous deadline. Keep the
           existing shortlist and set a new date for responses.
         </p>
-        <FieldLabel>New response deadline</FieldLabel>
+        <FormControlLabel>New response deadline</FormControlLabel>
         <DatePicker
           disabled={!minimumResponseDate || !maximumResponseDate}
           maxDate={maximumResponseDate ?? undefined}
@@ -104,7 +104,7 @@ export function ExtendRfpDeadlineDialog({
             {`Choose a response deadline from ${formatEventWindowDate(minimumResponseDate)} through ${formatEventWindowDate(maximumResponseDate)}.`}
           </InlineNotice>
         ) : null}
-      </Field>
+      </FormControl>
     </AppDialog>
   );
 }

@@ -3,8 +3,7 @@
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { FormField } from "@eventorch/ui/components/inputs/form-field";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Separator } from "@eventorch/ui/primitives/separator";
+import { Tag } from "@eventorch/ui/components/tag";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -39,9 +38,9 @@ const VENUE_TYPE_OPTIONS = (
 // Centre"). Pulled out so the label lookup only happens in one place.
 function VenueTypeChip({ type }: { readonly type: VenueType }) {
   return (
-    <Badge variant="secondary" className="text-xs font-normal">
+    <Tag variant="secondary" className="text-xs font-normal">
       {VENUE_TYPE_LABELS[type]}
-    </Badge>
+    </Tag>
   );
 }
 
@@ -130,12 +129,12 @@ export function CandidatesStep() {
                   </span>
                   <VenueTypeChip type={c.type} />
                   {c.rfpSentAt && (
-                    <Badge
+                    <Tag
                       variant="outline"
                       className="text-xs text-success border-success/30"
                     >
                       RFP sent
-                    </Badge>
+                    </Tag>
                   )}
                 </div>
                 <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -275,7 +274,6 @@ export function CandidatesStep() {
 
       {state.candidates.length > 0 && (
         <>
-          <Separator />
           <div className="flex justify-end">
             <ActionButton
               type="button"

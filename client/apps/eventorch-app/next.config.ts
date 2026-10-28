@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        source: "/events/:eventId/coordination/vendors",
+        destination: "/events/:eventId/coordination/services?view=SOURCING",
+        permanent: false,
+      },
+    ];
+  },
   outputFileTracingRoot: path.resolve(__dirname, "../.."),
   // "standalone" makes `next build` trace every file this app actually
   // needs at runtime (its own compiled code, plus only the node_modules it

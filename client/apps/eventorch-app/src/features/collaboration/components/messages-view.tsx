@@ -47,10 +47,10 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Avatar, AvatarFallback } from "@eventorch/ui/primitives/avatar";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useQueries } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -174,11 +174,13 @@ function MessageBubble({
       )}
     >
       {!isMine ? (
-        <Avatar className={cn("size-7 shrink-0")}>
-          <AvatarFallback className={cn("text-[10px] font-semibold")}>
-            {authorInitials}
-          </AvatarFallback>
-        </Avatar>
+        <MemberAvatar
+          className={cn("size-7 shrink-0")}
+          decorative
+          fallbackClassName="text-[10px] font-semibold"
+          initials={authorInitials}
+          name={authorName}
+        />
       ) : null}
       <div className={cn("min-w-0 max-w-[88%] sm:max-w-[76%]")}>
         <p
@@ -213,7 +215,7 @@ function MessageBubble({
           ) : null}
           {editing ? (
             <div className={cn("space-y-2")}>
-              <Textarea
+              <TextAreaInput
                 aria-label="Edit message"
                 className={cn(
                   isMine
@@ -794,7 +796,7 @@ export function MessagesView() {
                     "pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground-muted",
                   )}
                 />
-                <Input
+                <TextInput
                   aria-label="Search conversations"
                   className={cn("pl-9")}
                   onChange={(event) => setSearch(event.target.value)}
@@ -904,15 +906,17 @@ export function MessagesView() {
                           onClick={() => selectConversation(conversation.id)}
                           type="button"
                         >
-                          <Avatar className={cn("size-10 shrink-0")}>
-                            <AvatarFallback
-                              className={cn("text-xs font-semibold")}
-                            >
-                              {counterpartInitials(
-                                conversation.counterpartName,
-                              )}
-                            </AvatarFallback>
-                          </Avatar>
+                          <MemberAvatar
+                            className={cn("size-10 shrink-0")}
+                            decorative
+                            fallbackClassName="text-xs font-semibold"
+                            initials={counterpartInitials(
+                              conversation.counterpartName,
+                            )}
+                            name={
+                              conversation.counterpartName ?? "Conversation"
+                            }
+                          />
                           <span className={cn("min-w-0 flex-1")}>
                             <span className={cn("flex items-baseline gap-2")}>
                               <span
@@ -1011,17 +1015,19 @@ export function MessagesView() {
                       className={cn("md:hidden")}
                       onClick={() => setSelectedId(null)}
                     />
-                    <Avatar className={cn("size-7 shrink-0")}>
-                      <AvatarFallback
-                        className={cn("text-[10px] font-semibold")}
-                      >
-                        {activeThread === "PACKAGE_TEAM"
+                    <MemberAvatar
+                      className={cn("size-7 shrink-0")}
+                      decorative
+                      fallbackClassName="text-[10px] font-semibold"
+                      initials={
+                        activeThread === "PACKAGE_TEAM"
                           ? "TM"
                           : counterpartInitials(
                               activeLeadership?.counterpartName ?? null,
-                            )}
-                      </AvatarFallback>
-                    </Avatar>
+                            )
+                      }
+                      name={activeLeadership?.counterpartName ?? "Team"}
+                    />
                     <span className={cn("min-w-0 flex-1")}>
                       <span
                         className={cn(
@@ -1040,9 +1046,9 @@ export function MessagesView() {
                           : `${counterpartName} · ${counterpartLabel}`}
                       </span>
                     </span>
-                    <Badge variant="outline">
+                    <StatusPill variant="outline">
                       {PACKAGE_STATUS_LABELS[activePackage.lifecycleStatus]}
-                    </Badge>
+                    </StatusPill>
                     <ActionButton
                       type="button"
                       className={cn("hidden shrink-0 px-0 sm:inline-flex")}
@@ -1219,7 +1225,7 @@ export function MessagesView() {
                         </InlineNotice>
                       ) : null}
                       <div className={cn("mt-2 flex items-end gap-2")}>
-                        <Textarea
+                        <TextAreaInput
                           aria-label={
                             activeThread === "PACKAGE_TEAM"
                               ? `Message the ${activePackage.name} package team`

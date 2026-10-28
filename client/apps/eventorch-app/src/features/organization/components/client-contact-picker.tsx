@@ -2,15 +2,15 @@
 
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useState } from "react";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -78,11 +78,11 @@ export function ClientContactPicker({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <Field className="col-span-1">
-          <FieldLabel className="sr-only" htmlFor="client-contact-name">
+        <FormControl className="col-span-1">
+          <FormControlLabel className="sr-only" htmlFor="client-contact-name">
             Contact name
-          </FieldLabel>
-          <Input
+          </FormControlLabel>
+          <TextInput
             id="client-contact-name"
             onChange={(e) => {
               setName(e.target.value);
@@ -91,12 +91,12 @@ export function ClientContactPicker({
             placeholder="Contact name"
             value={name}
           />
-        </Field>
-        <Field className="col-span-1">
-          <FieldLabel className="sr-only" htmlFor="client-contact-email">
+        </FormControl>
+        <FormControl className="col-span-1">
+          <FormControlLabel className="sr-only" htmlFor="client-contact-email">
             Email address
-          </FieldLabel>
-          <Input
+          </FormControlLabel>
+          <TextInput
             id="client-contact-email"
             onChange={(e) => {
               setEmail(e.target.value);
@@ -112,30 +112,30 @@ export function ClientContactPicker({
             type="email"
             value={email}
           />
-        </Field>
+        </FormControl>
       </div>
       <div className="flex items-center gap-2">
-        <Field className="flex-1">
-          <FieldLabel className="sr-only" htmlFor="client-contact-role">
+        <FormControl className="flex-1">
+          <FormControlLabel className="sr-only" htmlFor="client-contact-role">
             Contact role
-          </FieldLabel>
-          <Select onValueChange={setRole} value={role}>
-            <SelectTrigger
+          </FormControlLabel>
+          <SelectControl onValueChange={setRole} value={role}>
+            <SelectControlTrigger
               id="client-contact-role"
               className="w-full shadow-none"
               aria-label="Contact role"
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
+              <SelectControlValue />
+            </SelectControlTrigger>
+            <SelectControlContent>
               {CLIENT_ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
+                <SelectControlItem key={r} value={r}>
                   {r}
-                </SelectItem>
+                </SelectControlItem>
               ))}
-            </SelectContent>
-          </Select>
-        </Field>
+            </SelectControlContent>
+          </SelectControl>
+        </FormControl>
         <ActionButton
           isDisabled={!name.trim() || !email.trim()}
           onClick={addContact}

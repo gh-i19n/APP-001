@@ -6,7 +6,10 @@ import {
 } from "@eventorch/event-documents/components/understanding-field-list";
 import { Icon } from "@eventorch/icons";
 import { cn, formatCurrency, formatNumber } from "@eventorch/ui/lib/utils";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
 
 interface BudgetUnderstandingViewProperties {
   readonly budget: Record<string, unknown>;
@@ -72,8 +75,8 @@ export function BudgetUnderstandingView({
   const vatIncluded = budget.isInclusiveOfVat === true;
 
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="space-y-5 px-5 py-5">
+    <ContentPanel className="gap-0 py-0">
+      <ContentPanelBody className="space-y-5 px-5 py-5">
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <div className="rounded-md bg-surface-subtle px-4 py-3">
             <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-foreground-muted">
@@ -173,7 +176,7 @@ export function BudgetUnderstandingView({
             Budget source: {source}
           </p>
         ) : null}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

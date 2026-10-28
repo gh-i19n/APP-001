@@ -3,8 +3,8 @@
 import { useCancelPackageEngagementMutation } from "@/features/service-engagements/hooks/use-planning";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface CancelProviderServiceDialogProps {
@@ -69,17 +69,17 @@ export function CancelProviderServiceDialog({
       title={`Cancel ${serviceName}?`}
       onOpenChange={onOpenChange}
     >
-      <Field>
-        <FieldLabel htmlFor="cancel-provider-service-reason">
+      <FormControl>
+        <FormControlLabel htmlFor="cancel-provider-service-reason">
           Why is this service no longer required?
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id="cancel-provider-service-reason"
           placeholder="For example: moved to another package or no longer within the approved scope."
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
-      </Field>
+      </FormControl>
     </AppDialog>
   );
 }

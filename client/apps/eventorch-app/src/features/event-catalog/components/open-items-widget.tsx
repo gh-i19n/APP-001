@@ -16,12 +16,12 @@ import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import Link from "next/link";
 
 interface OpenItemRow {
@@ -124,16 +124,18 @@ export function OpenItemsWidget() {
 
   if (myWork.isLoading && myIssues.isLoading) {
     return (
-      <Card className="h-full min-h-0 overflow-hidden">
-        <CardHeader>
-          <CardTitle className="text-base">Your open work</CardTitle>
-        </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-4/5" />
-        </CardContent>
-      </Card>
+      <ContentPanel className="h-full min-h-0 overflow-hidden">
+        <ContentPanelHeader>
+          <ContentPanelTitle className="text-base">
+            Your open work
+          </ContentPanelTitle>
+        </ContentPanelHeader>
+        <ContentPanelBody className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <LoadingSkeleton className="h-4 w-2/3" />
+          <LoadingSkeleton className="h-4 w-full" />
+          <LoadingSkeleton className="h-4 w-4/5" />
+        </ContentPanelBody>
+      </ContentPanel>
     );
   }
 
@@ -159,11 +161,11 @@ export function OpenItemsWidget() {
   }
 
   return (
-    <Card className="h-full min-h-0 overflow-hidden">
-      <CardHeader className="pb-0">
-        <CardTitle className="text-base">Your work</CardTitle>
-      </CardHeader>
-      <CardContent
+    <ContentPanel className="h-full min-h-0 overflow-hidden">
+      <ContentPanelHeader className="pb-0">
+        <ContentPanelTitle className="text-base">Your work</ContentPanelTitle>
+      </ContentPanelHeader>
+      <ContentPanelBody
         aria-label="Your open work list"
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-4"
         role="region"
@@ -224,7 +226,7 @@ export function OpenItemsWidget() {
         ) : (
           <p className="text-sm text-foreground-muted">Nothing to show yet.</p>
         )}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

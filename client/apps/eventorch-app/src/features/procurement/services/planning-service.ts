@@ -166,6 +166,24 @@ export class ProcurementPlanningService {
     return unwrap(response?.data, "Unable to recommend the proposal.");
   }
 
+  /** Returns an internal award recommendation without changing supplier quotes. */
+  async returnRfpRecommendation(
+    eventId: string,
+    rfpId: string,
+    reason: string,
+  ): Promise<{ readonly id: string }> {
+    const response = await this.http.patch<
+      ApiResponse<{ readonly id: string }>
+    >(
+      `/api/v1/events/${eventId}/coordination/procurement/rfps/${rfpId}/return-recommendation`,
+      { reason },
+    );
+    return unwrap(
+      response?.data,
+      "Unable to return the supplier recommendation.",
+    );
+  }
+
   /** Awards the approved proposal and binds its vendor to the service need. */
   async awardRfpProposal(
     eventId: string,

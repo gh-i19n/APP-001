@@ -5,20 +5,23 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import { PasswordInput } from "@eventorch/ui/components/password-input";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -133,20 +136,22 @@ export function SupplierAuthForm({
                   >
                     Business details
                   </h2>
-                  <Field>
-                    <FieldLabel htmlFor="businessName">
+                  <FormControl>
+                    <FormControlLabel htmlFor="businessName">
                       Business name
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       id="businessName"
                       name="businessName"
                       autoComplete="organization"
                       required
                     />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="category">Main service</FieldLabel>
-                    <Select
+                  </FormControl>
+                  <FormControl>
+                    <FormControlLabel htmlFor="category">
+                      Main service
+                    </FormControlLabel>
+                    <SelectControl
                       name="category"
                       value={category}
                       onValueChange={(value) => {
@@ -154,82 +159,82 @@ export function SupplierAuthForm({
                         setError(null);
                       }}
                     >
-                      <SelectTrigger
+                      <SelectControlTrigger
                         className="w-full"
                         id="category"
                         variant="surface"
                         aria-required="true"
                       >
-                        <SelectValue placeholder="Choose a service" />
-                      </SelectTrigger>
-                      <SelectContent>
+                        <SelectControlValue placeholder="Choose a service" />
+                      </SelectControlTrigger>
+                      <SelectControlContent>
                         {supplierCategories.map(([value, label]) => (
-                          <SelectItem key={value} value={value}>
+                          <SelectControlItem key={value} value={value}>
                             {label}
-                          </SelectItem>
+                          </SelectControlItem>
                         ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="location">
+                      </SelectControlContent>
+                    </SelectControl>
+                  </FormControl>
+                  <FormControl>
+                    <FormControlLabel htmlFor="location">
                       Business location
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       id="location"
                       name="location"
                       placeholder="City and area"
                       required
                     />
-                  </Field>
+                  </FormControl>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel htmlFor="contactEmail">
+                    <FormControl>
+                      <FormControlLabel htmlFor="contactEmail">
                         Public business email
-                      </FieldLabel>
-                      <Input
+                      </FormControlLabel>
+                      <TextInput
                         id="contactEmail"
                         name="contactEmail"
                         type="email"
                         autoComplete="email"
                         required
                       />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="contactPhone">
+                    </FormControl>
+                    <FormControl>
+                      <FormControlLabel htmlFor="contactPhone">
                         Public business phone
-                      </FieldLabel>
-                      <Input
+                      </FormControlLabel>
+                      <TextInput
                         id="contactPhone"
                         name="contactPhone"
                         type="tel"
                         autoComplete="tel"
                         required
                       />
-                    </Field>
+                    </FormControl>
                   </div>
-                  <Field>
-                    <FieldLabel htmlFor="website">
+                  <FormControl>
+                    <FormControlLabel htmlFor="website">
                       Website (optional)
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       id="website"
                       name="website"
                       type="url"
                       placeholder="https://"
                     />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="description">
+                  </FormControl>
+                  <FormControl>
+                    <FormControlLabel htmlFor="description">
                       What do you provide? (optional)
-                    </FieldLabel>
-                    <Textarea
+                    </FormControlLabel>
+                    <TextAreaInput
                       id="description"
                       name="description"
                       rows={3}
                       placeholder="Describe your services and coverage"
                     />
-                  </Field>
+                  </FormControl>
                   <p className="text-sm text-foreground-muted">
                     Planners on Eventorch can see these business details and use
                     them to contact you.
@@ -246,40 +251,44 @@ export function SupplierAuthForm({
                     Your account
                   </h2>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel htmlFor="firstName">First name</FieldLabel>
-                      <Input
+                    <FormControl>
+                      <FormControlLabel htmlFor="firstName">
+                        First name
+                      </FormControlLabel>
+                      <TextInput
                         id="firstName"
                         name="firstName"
                         autoComplete="given-name"
                         required
                       />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="lastName">Last name</FieldLabel>
-                      <Input
+                    </FormControl>
+                    <FormControl>
+                      <FormControlLabel htmlFor="lastName">
+                        Last name
+                      </FormControlLabel>
+                      <TextInput
                         id="lastName"
                         name="lastName"
                         autoComplete="family-name"
                         required
                       />
-                    </Field>
+                    </FormControl>
                   </div>
                 </section>
               </>
             ) : null}
-            <Field>
-              <FieldLabel htmlFor="email">Account email</FieldLabel>
-              <Input
+            <FormControl>
+              <FormControlLabel htmlFor="email">Account email</FormControlLabel>
+              <TextInput
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="username"
                 required
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="password">Password</FormControlLabel>
               <PasswordInput
                 id="password"
                 name="password"
@@ -290,7 +299,7 @@ export function SupplierAuthForm({
                 maxLength={mode === "register" ? 72 : undefined}
                 required
               />
-            </Field>
+            </FormControl>
             {mode === "login" ? (
               <Link
                 className="block text-right text-sm font-medium text-foreground underline underline-offset-4"
@@ -300,12 +309,12 @@ export function SupplierAuthForm({
               </Link>
             ) : null}
             {error ? (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>
+              <InlineNotice tone="danger" role="alert">
+                <InlineNoticeTitle>
                   Could not {mode === "register" ? "create account" : "sign in"}
-                </AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+                </InlineNoticeTitle>
+                <InlineNoticeDescription>{error}</InlineNoticeDescription>
+              </InlineNotice>
             ) : null}
             <Button className="h-11 w-full" disabled={pending} type="submit">
               <Icon

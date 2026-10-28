@@ -4,11 +4,11 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AiGeneratedMarker } from "@eventorch/ui/components/ai-generated-marker";
 import { Gantt } from "@eventorch/ui/components/gantt/index";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/primitives/toggle-group";
+  SegmentedControl,
+  SegmentedControlOption,
+} from "@eventorch/ui/components/workflow-controls";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -67,7 +67,7 @@ export function GraphView() {
           </div>
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 overflow-x-auto pb-1 lg:w-auto lg:gap-3 lg:pb-0">
-          <ToggleGroup
+          <SegmentedControl
             onValueChange={(next) => {
               if (next) setViewMode(next as ViewMode);
             }}
@@ -76,23 +76,23 @@ export function GraphView() {
             value={viewMode}
             variant="outline"
           >
-            <ToggleGroupItem
+            <SegmentedControlOption
               aria-label="Graph view"
               className="px-3"
               value="graph"
             >
               <Icon name="Diagram" size={13} />
               <span className="text-xs">Graph</span>
-            </ToggleGroupItem>
-            <ToggleGroupItem
+            </SegmentedControlOption>
+            <SegmentedControlOption
               aria-label="Timeline view"
               className="px-3"
               value="gantt"
             >
               <Icon name="Calendar" size={13} />
               <span className="text-xs">Timeline</span>
-            </ToggleGroupItem>
-          </ToggleGroup>
+            </SegmentedControlOption>
+          </SegmentedControl>
           {viewMode === "graph" ? (
             <>
               <ArrangementToggle
@@ -107,10 +107,10 @@ export function GraphView() {
             </>
           ) : null}
           {snapshot ? (
-            <Badge className="shrink-0" variant="outline">
+            <StatusPill className="shrink-0" variant="outline">
               {snapshot.serviceGraph.nodes.length} services ·{" "}
               {snapshot.dependencyGraph.edges.length} dependencies
-            </Badge>
+            </StatusPill>
           ) : null}
         </div>
       </header>

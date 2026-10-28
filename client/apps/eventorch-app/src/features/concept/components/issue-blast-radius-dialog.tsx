@@ -7,7 +7,7 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import type { ImpactPreviewData } from "@eventorch/ui/components/impact-preview/index";
 import { ImpactPreviewPanel } from "@eventorch/ui/components/impact-preview/index";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 
 interface IssueBlastRadiusDialogProps {
   readonly open: boolean;
@@ -58,9 +58,9 @@ export function IssueBlastRadiusDialog({
 
       {blastQuery.isLoading ? (
         <div className="space-y-3 py-2">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
+          <LoadingSkeleton className="h-16 w-full" />
+          <LoadingSkeleton className="h-12 w-full" />
+          <LoadingSkeleton className="h-12 w-full" />
         </div>
       ) : blastQuery.error ? (
         <p className="py-4 text-center text-sm text-danger">

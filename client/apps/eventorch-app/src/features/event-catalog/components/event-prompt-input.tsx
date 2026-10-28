@@ -9,8 +9,11 @@ import type { PlanGenerationPhase } from "@eventorch/api/contracts/plan-generati
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -178,14 +181,14 @@ export function EventPromptInput({
 
   return (
     <div className="space-y-3">
-      <Field
+      <FormControl
         data-tour="event-prompt"
         className="overflow-hidden rounded-xl border border-border bg-surface transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
       >
-        <FieldLabel className="sr-only" htmlFor="brief-description">
+        <FormControlLabel className="sr-only" htmlFor="brief-description">
           Event brief
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id="brief-description"
           className="block min-h-40 w-full resize-y rounded-none border-0 bg-transparent px-4 pt-2 text-sm leading-relaxed text-foreground placeholder:text-foreground-muted focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0"
           disabled={isGenerating || Boolean(createdDraft)}
@@ -308,7 +311,7 @@ export function EventPromptInput({
             ) : null}
           </InlineNotice>
         ) : null}
-      </Field>
+      </FormControl>
       <p
         id="brief-input-hint"
         className="flex items-center gap-1.5 text-xs text-foreground-muted"

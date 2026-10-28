@@ -2,8 +2,8 @@
 
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useState } from "react";
 
 /**
@@ -101,7 +101,7 @@ export function DeliverableReasonDialog({
       title={copy?.title ?? "Deliverable decision"}
       onOpenChange={onOpenChange}
     >
-      <Field>
+      <FormControl>
         {deliverableName ? (
           <p className="text-sm text-foreground-muted">
             This applies to{" "}
@@ -111,15 +111,15 @@ export function DeliverableReasonDialog({
             .
           </p>
         ) : null}
-        <FieldLabel htmlFor="deliverable-reason">
+        <FormControlLabel htmlFor="deliverable-reason">
           {copy?.label ?? "Reason"}
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id="deliverable-reason"
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
-      </Field>
+      </FormControl>
     </AppDialog>
   );
 }

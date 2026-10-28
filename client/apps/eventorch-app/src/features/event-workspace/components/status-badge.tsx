@@ -2,7 +2,7 @@ import { serviceStatusLabels } from "@/features/event-workspace/utilities/setup/
 import { statusTone } from "@/features/event-workspace/utilities/setup/helpers";
 import type { ServiceStatus } from "@eventorch/api/contracts/orchestration";
 import { Icon } from "@eventorch/icons";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 interface StatusBadgeProperties {
   readonly status: ServiceStatus;
@@ -28,9 +28,9 @@ export function StatusBadge({
     status === "NOT_ASSIGNED" && hasProvider ? "warning" : statusTone[status];
 
   return (
-    <Badge className="gap-1.5 px-2.5 py-1" variant={tone}>
+    <StatusPill className="gap-1.5 px-2.5 py-1" variant={tone}>
       <Icon className="fill-current" name="RecordCircle" size={8} />
       {label}
-    </Badge>
+    </StatusPill>
   );
 }

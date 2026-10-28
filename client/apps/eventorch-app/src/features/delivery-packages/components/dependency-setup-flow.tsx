@@ -30,29 +30,29 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Checkbox } from "@eventorch/ui/primitives/checkbox";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
+  DisclosureGroup,
+  DisclosureContent,
+  DisclosureItem,
+  DisclosureTrigger,
+} from "@eventorch/ui/components/disclosure-group";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { CheckboxControl } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { FormControlLabel } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface DependencySetupFlowProps {
@@ -658,19 +658,19 @@ export function DependencySetupFlow({
       key={item.id}
     >
       <div className="flex items-start gap-3">
-        <Checkbox
+        <CheckboxControl
           aria-label={`Include ${item.kind === "PACKAGE" ? "package" : "service"} link from ${nameFor(item, item.predecessorId)} to ${nameFor(item, item.successorId)}`}
           checked={selectedIds.has(item.id)}
           disabled={isBusy}
           onCheckedChange={(checked) => updateSelection(item, checked)}
         />
         <div className="min-w-0 flex-1 space-y-4">
-          <Badge className="h-5 px-2" variant="secondary">
+          <StatusPill className="h-5 px-2" variant="secondary">
             {item.source?.startsWith("RULES_FALLBACK_")
               ? "Found from approved plans"
               : "AI suggestion"}
             {` · ${matchLabel(item)}`}
-          </Badge>
+          </StatusPill>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] sm:items-center">
             <div className="min-w-0">
               <p className="m-0 text-xs text-info-blue/80">
@@ -682,12 +682,12 @@ export function DependencySetupFlow({
                 {nameFor(item, item.predecessorId)}
               </p>
               {item.kind === "SERVICE" && (
-                <Badge
+                <StatusPill
                   className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs leading-tight text-info-blue"
                   variant="info"
                 >
                   Package: {packageNameFor(item, item.predecessorId)}
-                </Badge>
+                </StatusPill>
               )}
             </div>
             <span className="hidden justify-center sm:flex">
@@ -706,23 +706,23 @@ export function DependencySetupFlow({
                 {nameFor(item, item.successorId)}
               </p>
               {item.kind === "SERVICE" && (
-                <Badge
+                <StatusPill
                   className="mt-1 h-auto max-w-full whitespace-normal break-words border-transparent bg-info-blue-subtle px-2 py-1 text-xs leading-tight text-info-blue"
                   variant="info"
                 >
                   Package: {packageNameFor(item, item.successorId)}
-                </Badge>
+                </StatusPill>
               )}
             </div>
           </div>
           <p className="m-0 text-sm text-foreground-muted">{item.reason}</p>
           <div className="pt-[26px]">
-            <Accordion collapsible defaultValue="closed" type="single">
-              <AccordionItem className="border-0" value={item.id}>
-                <AccordionTrigger className="gap-2 py-1 text-xs text-foreground-muted hover:no-underline [&>svg]:size-4">
+            <DisclosureGroup collapsible defaultValue="closed" type="single">
+              <DisclosureItem className="border-0" value={item.id}>
+                <DisclosureTrigger className="gap-2 py-1 text-xs text-foreground-muted hover:no-underline [&>svg]:size-4">
                   Why this link? Edit details
-                </AccordionTrigger>
-                <AccordionContent className="pb-0 pt-2">
+                </DisclosureTrigger>
+                <DisclosureContent className="pb-0 pt-2">
                   <div className="space-y-3">
                     <div>
                       <p className="m-0 text-xs font-medium text-foreground">
@@ -733,10 +733,10 @@ export function DependencySetupFlow({
                       </p>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor={`handoff-note-${item.id}`}>
+                      <FormControlLabel htmlFor={`handoff-note-${item.id}`}>
                         Note for the teams
-                      </Label>
-                      <Textarea
+                      </FormControlLabel>
+                      <TextAreaInput
                         id={`handoff-note-${item.id}`}
                         className="min-h-16"
                         disabled={isBusy}
@@ -750,7 +750,7 @@ export function DependencySetupFlow({
                       />
                     </div>
                     <label className="flex cursor-pointer items-start gap-2 text-xs text-foreground-muted">
-                      <Checkbox
+                      <CheckboxControl
                         checked={isBlocking(item)}
                         disabled={isBusy}
                         onCheckedChange={(checked) =>
@@ -766,9 +766,9 @@ export function DependencySetupFlow({
                       </span>
                     </label>
                   </div>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
+                </DisclosureContent>
+              </DisclosureItem>
+            </DisclosureGroup>
           </div>
         </div>
       </div>
@@ -838,7 +838,7 @@ export function DependencySetupFlow({
             : "Choose the work that enables the next team, then describe the handoff."}
         </InlineNotice>
         {!serviceOnly ? (
-          <Tabs
+          <WorkspaceTabs
             className="gap-4"
             value={kind}
             onValueChange={(value) => {
@@ -846,92 +846,92 @@ export function DependencySetupFlow({
               resetManualFields();
             }}
           >
-            <TabsList aria-label="Connection type" variant="pill">
-              <TabsTrigger value="PACKAGE">
+            <WorkspaceTabList aria-label="Connection type" variant="pill">
+              <WorkspaceTab value="PACKAGE">
                 <Icon aria-hidden="true" name="Briefcase" size={16} />
                 Package to package
-              </TabsTrigger>
-              <TabsTrigger value="SERVICE">
+              </WorkspaceTab>
+              <WorkspaceTab value="SERVICE">
                 <Icon aria-hidden="true" name="TaskSquare" size={16} />
                 Service to service
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+              </WorkspaceTab>
+            </WorkspaceTabList>
+          </WorkspaceTabs>
         ) : null}
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_2rem_minmax(0,1fr)] sm:items-end">
             <div className="space-y-2">
-              <Label htmlFor="manual-dependency-predecessor">
+              <FormControlLabel htmlFor="manual-dependency-predecessor">
                 {predecessorLabel}
-              </Label>
-              <Select
+              </FormControlLabel>
+              <SelectControl
                 value={manualPredecessorId}
                 onValueChange={(value) => setManualPredecessorId(value)}
               >
-                <SelectTrigger
+                <SelectControlTrigger
                   className="w-full"
                   id="manual-dependency-predecessor"
                 >
-                  <SelectValue
+                  <SelectControlValue
                     placeholder={
                       kind === "PACKAGE"
                         ? "Choose a package"
                         : "Choose a service"
                     }
                   />
-                </SelectTrigger>
-                <SelectContent>
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {options
                     .filter((item) => item.id !== manualSuccessorId)
                     .map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
+                      <SelectControlItem key={item.id} value={item.id}>
                         {kind === "SERVICE" && "packageName" in item
                           ? `${item.name} · ${item.packageName}`
                           : item.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                </SelectContent>
-              </Select>
+                </SelectControlContent>
+              </SelectControl>
             </div>
             <span className="hidden justify-center pb-2 text-foreground-muted sm:flex">
               <Icon aria-hidden="true" name="ChevronRightCircle" size={20} />
             </span>
             <div className="space-y-2">
-              <Label htmlFor="manual-dependency-successor">
+              <FormControlLabel htmlFor="manual-dependency-successor">
                 {successorLabel}
-              </Label>
-              <Select
+              </FormControlLabel>
+              <SelectControl
                 value={manualSuccessorId}
                 onValueChange={(value) => setManualSuccessorId(value)}
               >
-                <SelectTrigger
+                <SelectControlTrigger
                   className="w-full"
                   id="manual-dependency-successor"
                 >
-                  <SelectValue
+                  <SelectControlValue
                     placeholder={
                       kind === "PACKAGE"
                         ? "Choose a package"
                         : "Choose a service"
                     }
                   />
-                </SelectTrigger>
-                <SelectContent>
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {options
                     .filter((item) => item.id !== manualPredecessorId)
                     .map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
+                      <SelectControlItem key={item.id} value={item.id}>
                         {kind === "SERVICE" && "packageName" in item
                           ? `${item.name} · ${item.packageName}`
                           : item.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                </SelectContent>
-              </Select>
+                </SelectControlContent>
+              </SelectControl>
             </div>
           </div>
           <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
-            <Checkbox
+            <CheckboxControl
               checked={manualBlocking}
               disabled={isBusy}
               onCheckedChange={(checked) => setManualBlocking(checked === true)}
@@ -942,10 +942,10 @@ export function DependencySetupFlow({
             </span>
           </label>
           <div className="space-y-2">
-            <Label htmlFor="manual-dependency-reason">
+            <FormControlLabel htmlFor="manual-dependency-reason">
               What do these teams need to hand off or coordinate?
-            </Label>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="manual-dependency-reason"
               className="min-h-20"
               disabled={isBusy}
@@ -1039,10 +1039,10 @@ export function DependencySetupFlow({
       >
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="font-normal" variant="outline">
+            <StatusPill className="font-normal" variant="outline">
               {dependency.blocking ? "Must happen first" : "Coordination"}
-            </Badge>
-            <Badge
+            </StatusPill>
+            <StatusPill
               className="font-normal"
               variant={
                 status === "ACTIVE"
@@ -1053,7 +1053,7 @@ export function DependencySetupFlow({
               }
             >
               {PACKAGE_DEPENDENCY_STATUS_LABELS[status]}
-            </Badge>
+            </StatusPill>
             <ActionButton
               type="button"
               className="ml-auto shrink-0"
@@ -1076,12 +1076,12 @@ export function DependencySetupFlow({
                 {from}
               </p>
               {!isPackageLink ? (
-                <Badge
+                <StatusPill
                   className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs leading-tight"
                   variant="info"
                 >
                   Package: {packageForService(predecessorId)}
-                </Badge>
+                </StatusPill>
               ) : null}
             </div>
             <span className="hidden justify-center sm:flex">
@@ -1097,12 +1097,12 @@ export function DependencySetupFlow({
                 {to}
               </p>
               {!isPackageLink ? (
-                <Badge
+                <StatusPill
                   className="mt-1 h-auto max-w-full whitespace-normal break-words px-2 py-1 text-xs leading-tight"
                   variant="info"
                 >
                   Package: {packageForService(successorId)}
-                </Badge>
+                </StatusPill>
               ) : null}
             </div>
           </div>
@@ -1154,28 +1154,28 @@ export function DependencySetupFlow({
           ? "Manage package and service links. You can mark a link no longer needed without deleting its history, restore it later, or add a corrected link."
           : "All recorded links are marked no longer needed. Restore one or add a new link to the plan."}
       </InlineNotice>
-      <Tabs
+      <WorkspaceTabs
         className="gap-4"
         value={managedKind}
         onValueChange={(value) => setManagedKind(value as SuggestionKind)}
       >
-        <TabsList aria-label="Dependency type" variant="pill">
-          <TabsTrigger value="PACKAGE">
+        <WorkspaceTabList aria-label="Dependency type" variant="pill">
+          <WorkspaceTab value="PACKAGE">
             <Icon aria-hidden="true" name="Briefcase" size={16} />
             Packages ({dependencies.length})
-          </TabsTrigger>
-          <TabsTrigger value="SERVICE">
+          </WorkspaceTab>
+          <WorkspaceTab value="SERVICE">
             <Icon aria-hidden="true" name="TaskSquare" size={16} />
             Services ({serviceDependencies.length})
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="PACKAGE">
+          </WorkspaceTab>
+        </WorkspaceTabList>
+        <WorkspaceTabPanel value="PACKAGE">
           {renderManagedLinks("PACKAGE")}
-        </TabsContent>
-        <TabsContent value="SERVICE">
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel value="SERVICE">
           {renderManagedLinks("SERVICE")}
-        </TabsContent>
-      </Tabs>
+        </WorkspaceTabPanel>
+      </WorkspaceTabs>
     </div>
   );
 
@@ -1205,7 +1205,9 @@ export function DependencySetupFlow({
           </p>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
             <div className="space-y-2">
-              <Label htmlFor="dependency-editor-search">Find a link</Label>
+              <FormControlLabel htmlFor="dependency-editor-search">
+                Find a link
+              </FormControlLabel>
               <div className="relative">
                 <Icon
                   aria-hidden="true"
@@ -1213,7 +1215,7 @@ export function DependencySetupFlow({
                   name="SearchNormal"
                   size={16}
                 />
-                <Input
+                <TextInput
                   id="dependency-editor-search"
                   className="pl-9"
                   placeholder="Search work or reason"
@@ -1226,52 +1228,65 @@ export function DependencySetupFlow({
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dependency-editor-package">
+              <FormControlLabel htmlFor="dependency-editor-package">
                 Package involved
-              </Label>
-              <Select
+              </FormControlLabel>
+              <SelectControl
                 value={packageScope}
                 onValueChange={(value) => {
                   setPackageScope(value);
                   setVisibleLimit(SUGGESTION_PAGE_SIZE);
                 }}
               >
-                <SelectTrigger
+                <SelectControlTrigger
                   className="w-full"
                   id="dependency-editor-package"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All packages</SelectItem>
+                  <SelectControlValue />
+                </SelectControlTrigger>
+                <SelectControlContent>
+                  <SelectControlItem value="ALL">
+                    All packages
+                  </SelectControlItem>
                   {[...packages]
                     .sort((left, right) => left.name.localeCompare(right.name))
                     .map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
+                      <SelectControlItem key={item.id} value={item.id}>
                         {item.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                </SelectContent>
-              </Select>
+                </SelectControlContent>
+              </SelectControl>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dependency-editor-filter">Show</Label>
-              <Select
+              <FormControlLabel htmlFor="dependency-editor-filter">
+                Show
+              </FormControlLabel>
+              <SelectControl
                 value={suggestionFilter}
                 onValueChange={(value) => {
                   setSuggestionFilter(value as SuggestionFilter);
                   setVisibleLimit(SUGGESTION_PAGE_SIZE);
                 }}
               >
-                <SelectTrigger className="w-full" id="dependency-editor-filter">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All suggestions</SelectItem>
-                  <SelectItem value="SELECTED">Selected</SelectItem>
-                  <SelectItem value="UNSELECTED">Not selected</SelectItem>
-                </SelectContent>
-              </Select>
+                <SelectControlTrigger
+                  className="w-full"
+                  id="dependency-editor-filter"
+                >
+                  <SelectControlValue />
+                </SelectControlTrigger>
+                <SelectControlContent>
+                  <SelectControlItem value="ALL">
+                    All suggestions
+                  </SelectControlItem>
+                  <SelectControlItem value="SELECTED">
+                    Selected
+                  </SelectControlItem>
+                  <SelectControlItem value="UNSELECTED">
+                    Not selected
+                  </SelectControlItem>
+                </SelectControlContent>
+              </SelectControl>
             </div>
           </div>
         </div>
@@ -1571,7 +1586,7 @@ export function DependencySetupFlow({
               You can add links yourself or finish without adding any.
             </InlineNotice>
           ) : (
-            <Tabs
+            <WorkspaceTabs
               className="gap-5"
               value={suggestionKind}
               onValueChange={(value) => {
@@ -1579,27 +1594,27 @@ export function DependencySetupFlow({
                 setVisibleLimit(SUGGESTION_PAGE_SIZE);
               }}
             >
-              <TabsList
+              <WorkspaceTabList
                 aria-label="Suggestion type"
                 className="w-fit max-w-full"
                 variant="pill"
               >
-                <TabsTrigger value="PACKAGE">
+                <WorkspaceTab value="PACKAGE">
                   <Icon aria-hidden="true" name="Briefcase" size={16} />
                   Packages ({packageSuggestionCount})
-                </TabsTrigger>
-                <TabsTrigger value="SERVICE">
+                </WorkspaceTab>
+                <WorkspaceTab value="SERVICE">
                   <Icon aria-hidden="true" name="TaskSquare" size={16} />
                   Services ({serviceSuggestionCount})
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="PACKAGE">
+                </WorkspaceTab>
+              </WorkspaceTabList>
+              <WorkspaceTabPanel value="PACKAGE">
                 {renderSuggestionGroup("PACKAGE")}
-              </TabsContent>
-              <TabsContent value="SERVICE">
+              </WorkspaceTabPanel>
+              <WorkspaceTabPanel value="SERVICE">
                 {renderSuggestionGroup("SERVICE")}
-              </TabsContent>
-            </Tabs>
+              </WorkspaceTabPanel>
+            </WorkspaceTabs>
           )}
         </div>
       ) : isManagingDependencies ? (

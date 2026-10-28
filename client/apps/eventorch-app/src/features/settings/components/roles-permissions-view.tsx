@@ -1,15 +1,14 @@
 "use client";
 
-import { useCan } from "@/infrastructure/session/index";
+import {
+  useCan } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import Link from "next/link";
 
 const ORG_CAPABILITIES = [
@@ -161,28 +160,35 @@ export function RolesPermissionsView() {
           </p>
         </div>
 
-        <Table aria-label="Organization permissions" className="min-w-[520px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Permission</TableHead>
-              <TableHead className="w-28 text-center">Admin</TableHead>
-              <TableHead className="w-28 text-center">Member</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <RecordTable
+          aria-label="Organization permissions"
+          className="min-w-[520px]"
+        >
+          <RecordTableHeader>
+            <tr>
+              <RecordTableHeading>Permission</RecordTableHeading>
+              <RecordTableHeading className="w-28 text-center">
+                Admin
+              </RecordTableHeading>
+              <RecordTableHeading className="w-28 text-center">
+                Member
+              </RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {ORG_CAPABILITIES.map((item) => (
-              <TableRow key={item.claim}>
-                <TableCell>{item.label}</TableCell>
-                <TableCell className="text-center">
+              <tr key={item.claim}>
+                <RecordTableCell>{item.label}</RecordTableCell>
+                <RecordTableCell className="text-center">
                   {item.admin ? "Yes" : "—"}
-                </TableCell>
-                <TableCell className="text-center">
+                </RecordTableCell>
+                <RecordTableCell className="text-center">
                   {item.member ? "Yes" : "—"}
-                </TableCell>
-              </TableRow>
+                </RecordTableCell>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
       </section>
 
       <section
@@ -204,26 +210,33 @@ export function RolesPermissionsView() {
           </p>
         </div>
 
-        <Table aria-label="Standard event roles" className="min-w-[700px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-40">Role</TableHead>
-              <TableHead className="w-48">Applies to</TableHead>
-              <TableHead>What they do</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <RecordTable
+          aria-label="Standard event roles"
+          className="min-w-[700px]"
+        >
+          <RecordTableHeader>
+            <tr>
+              <RecordTableHeading className="w-40">Role</RecordTableHeading>
+              <RecordTableHeading className="w-48">
+                Applies to
+              </RecordTableHeading>
+              <RecordTableHeading>What they do</RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {EVENT_ROLES.map((role) => (
-              <TableRow key={role.name}>
-                <TableCell className="font-medium">{role.name}</TableCell>
-                <TableCell className="text-foreground-muted">
+              <tr key={role.name}>
+                <RecordTableCell className="font-medium">
+                  {role.name}
+                </RecordTableCell>
+                <RecordTableCell className="text-foreground-muted">
                   {role.scope}
-                </TableCell>
-                <TableCell>{role.responsibility}</TableCell>
-              </TableRow>
+                </RecordTableCell>
+                <RecordTableCell>{role.responsibility}</RecordTableCell>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
 
         <div>
           <h3 className="text-sm font-semibold">Key permissions</h3>
@@ -232,22 +245,27 @@ export function RolesPermissionsView() {
             that specific work.
           </p>
         </div>
-        <Table aria-label="Key event permissions" className="min-w-[700px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-72">Action</TableHead>
-              <TableHead>Who can do it</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <RecordTable
+          aria-label="Key event permissions"
+          className="min-w-[700px]"
+        >
+          <RecordTableHeader>
+            <tr>
+              <RecordTableHeading className="w-72">Action</RecordTableHeading>
+              <RecordTableHeading>Who can do it</RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {EVENT_ACCESS.map((item) => (
-              <TableRow key={item.action}>
-                <TableCell className="font-medium">{item.action}</TableCell>
-                <TableCell>{item.access}</TableCell>
-              </TableRow>
+              <tr key={item.action}>
+                <RecordTableCell className="font-medium">
+                  {item.action}
+                </RecordTableCell>
+                <RecordTableCell>{item.access}</RecordTableCell>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
         <p className="text-xs text-foreground-muted">
           An organization Admin with “Manage all events” can also act across
           events, even without an event role.

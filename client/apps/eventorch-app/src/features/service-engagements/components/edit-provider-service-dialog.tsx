@@ -14,6 +14,7 @@ import { packageReadinessDateLimit } from "@/features/delivery-packages/utilitie
 import type { PackageMemberOption } from "@/features/delivery-packages/utilities/package-team-options";
 import { PACKAGE_SCHEDULE_WINDOW_LABELS } from "@/features/delivery-packages/utilities/planner-language";
 import { useUpdatePackageEngagementMutation } from "@/features/service-engagements/hooks/use-planning";
+import { useProcurementWorkspace } from "@/features/procurement/hooks/use-planning";
 import { feedback } from "@/infrastructure/services/feedback";
 import type {
   PackageDeliverable,
@@ -27,16 +28,16 @@ import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 
 interface EditProviderServiceDialogProps {
@@ -80,6 +81,16 @@ export function EditProviderServiceDialog({
   onOpenChange,
 }: EditProviderServiceDialogProps) {
   const update = useUpdatePackageEngagementMutation(eventId);
+  const procurement = useProcurementWorkspace(eventId);
+  const activeRequest = procurement.data?.rfps.find(
+    (item) => item.serviceEngagementId === engagement?.id,
+  );
+  const scopeUnavailable =
+    engagement?.sourcingRoute === "RFP" &&
+    (procurement.isLoading || procurement.isError);
+  const scopeLocked =
+    scopeUnavailable ||
+    Boolean(activeRequest && activeRequest.status !== "DRAFT");
   const removeDeliverable = useRemovePackageDeliverableMutation(eventId);
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
@@ -322,99 +333,115 @@ export function EditProviderServiceDialog({
       onOpenChange={onOpenChange}
     >
       <div className={cn("space-y-4")}>
-        <Field>
-          <FieldLabel htmlFor="edit-provider-service-name">Name</FieldLabel>
-          <Input
+        {scopeLocked ? (
+          <InlineNotice
+            title={
+              scopeUnavailable
+                ? "Supplier scope could not be checked"
+                : "Issued supplier scope is protected"
+            }
+            tone="info"
+          >
+            {scopeUnavailable
+              ? "Retry loading sourcing before changing the service name or brief."
+              : "Suppliers are working from the issued name and brief. These stay unchanged when the package is reopened. Ask the Lead Planner to review a required scope change."}
+          </InlineNotice>
+        ) : null}
+        <FormControl>
+          <FormControlLabel htmlFor="edit-provider-service-name">Name</FormControlLabel>
+          <TextInput
             id="edit-provider-service-name"
+            readOnly={scopeLocked}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-provider-service-estimate">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-provider-service-estimate">
             Service estimate
-          </FieldLabel>
-          <Input
+          </FormControlLabel>
+          <TextInput
             id="edit-provider-service-estimate"
             min="0"
             type="number"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-provider-service-brief">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-provider-service-brief">
             Provider service brief
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-provider-service-brief"
+            readOnly={scopeLocked}
             value={brief}
             onChange={(event) => setBrief(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-provider-service-completion-check">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-provider-service-completion-check">
             Service completion check (optional)
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-provider-service-completion-check"
             value={completionCheck}
             onChange={(event) => setCompletionCheck(event.target.value)}
           />
-          <p className="text-xs text-foreground-muted">
+          <p className={cn("text-xs text-foreground-muted")}>
             Use this when the provider completes the service without handing
             over a separate output. Otherwise, define one or more service
             deliverables.
           </p>
-        </Field>
-        <Field>
-          <FieldLabel>Service coordinator</FieldLabel>
-          <Select value={coordinatorId} onValueChange={setCoordinatorId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Choose a service coordinator" />
-            </SelectTrigger>
-            <SelectContent>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel>Service coordinator</FormControlLabel>
+          <SelectControl value={coordinatorId} onValueChange={setCoordinatorId}>
+            <SelectControlTrigger>
+              <SelectControlValue placeholder="Choose a service coordinator" />
+            </SelectControlTrigger>
+            <SelectControlContent>
               {coordinators.map((coordinator) => (
-                <SelectItem
+                <SelectControlItem
                   key={coordinator.packageMemberId}
                   value={coordinator.packageMemberId}
                 >
                   {coordinator.name}
-                </SelectItem>
+                </SelectControlItem>
               ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel>Event coverage</FieldLabel>
-          <Select
+            </SelectControlContent>
+          </SelectControl>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel>Event coverage</FormControlLabel>
+          <SelectControl
             value={serviceScheduleWindow}
             onValueChange={(value) =>
               setServiceScheduleWindow(value as PackageScheduleWindow)
             }
           >
-            <SelectTrigger>
-              <SelectValue placeholder="Choose when this service supports the event" />
-            </SelectTrigger>
-            <SelectContent>
+            <SelectControlTrigger>
+              <SelectControlValue placeholder="Choose when this service supports the event" />
+            </SelectControlTrigger>
+            <SelectControlContent>
               {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
                 ([value, label]) => (
-                  <SelectItem key={value} value={value}>
+                  <SelectControlItem key={value} value={value}>
                     {label}
-                  </SelectItem>
+                  </SelectControlItem>
                 ),
               )}
-            </SelectContent>
-          </Select>
-          <p className="m-0 text-xs text-foreground-muted">
+            </SelectControlContent>
+          </SelectControl>
+          <p className={cn("m-0 text-xs text-foreground-muted")}>
             Event coverage describes when the service is needed. Its readiness
             date must remain inside the package preparation window.
           </p>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-provider-service-ready-by">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-provider-service-ready-by">
             Service ready by
-          </FieldLabel>
+          </FormControlLabel>
           <DatePicker
             disabled={!packageWindowIsSet}
             id="edit-provider-service-ready-by"
@@ -425,12 +452,12 @@ export function EditProviderServiceDialog({
             value={serviceReadyByDate}
           />
           {!packageWindowIsSet ? (
-            <p className="m-0 text-xs text-danger">
+            <p className={cn("m-0 text-xs text-danger")}>
               Set the package readiness window and event start date before
               dating this service.
             </p>
           ) : serviceDateOutsidePackageWindow ? (
-            <p className="m-0 text-xs text-danger">
+            <p className={cn("m-0 text-xs text-danger")}>
               Choose a date from{" "}
               {formatEventWindowDate(packagePreparationStartDate!)}
               {" through "}
@@ -447,16 +474,22 @@ export function EditProviderServiceDialog({
               move its deliverables earlier.
             </InlineNotice>
           ) : (
-            <p className="m-0 text-xs text-foreground-muted">
+            <p className={cn("m-0 text-xs text-foreground-muted")}>
               This service can have its own readiness date, as long as it falls
               within the package window and no later than{" "}
               {formatEventWindowDate(latestAllowedReadyDate!)}.
             </p>
           )}
-        </Field>
-        <section aria-label="Service deliverables" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        </FormControl>
+        <section aria-label="Service deliverables" className={cn("space-y-4")}>
+          <div
+            className={cn("flex flex-wrap items-center justify-between gap-3")}
+          >
+            <h3
+              className={cn(
+                "flex items-center gap-2 text-sm font-semibold text-foreground",
+              )}
+            >
               <Icon name="DocumentText" size={16} />
               Service deliverables
             </h3>
@@ -478,13 +511,13 @@ export function EditProviderServiceDialog({
           </div>
           {deliverableDrafts.map((draft, index) => (
             <div
-              className="space-y-3 rounded-lg bg-surface-subtle p-4"
+              className={cn("space-y-3 rounded-lg bg-surface-subtle p-4")}
               key={draft.id ?? `new-${index}`}
             >
               {!draft.id ||
               deliverables.find((item) => item.id === draft.id)?.status ===
                 "DEFINED" ? (
-                <div className="flex justify-end">
+                <div className={cn("flex justify-end")}>
                   <ActionButton
                     type="button"
                     onClick={() =>
@@ -517,12 +550,15 @@ export function EditProviderServiceDialog({
             </div>
           ))}
           {otherDeliverables.map((item) => (
-            <p className="m-0 text-sm text-foreground-muted" key={item.id}>
+            <p
+              className={cn("m-0 text-sm text-foreground-muted")}
+              key={item.id}
+            >
               {item.name} · {item.status.replaceAll("_", " ").toLowerCase()}
             </p>
           ))}
           {deliverableDrafts.length === 0 && otherDeliverables.length === 0 ? (
-            <p className="m-0 text-sm text-foreground-muted">
+            <p className={cn("m-0 text-sm text-foreground-muted")}>
               Add a service deliverable to define what the provider must hand
               over.
             </p>

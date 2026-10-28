@@ -26,11 +26,11 @@ import Link from "next/link";
 import { feedback } from "@/infrastructure/services/feedback";
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 
 import { ShareForReviewFlow } from "@/features/concept/components/share-for-review-flow";
 
@@ -695,8 +695,8 @@ export function BigIdeaSection({
           {isGenerating ? "Regenerating…" : "Regenerate"}
         </ActionButton>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ActionMenuRoot>
+        <ActionMenuTrigger asChild>
           <ActionButton
             ariaLabel="Download"
             className={cn("size-8 shrink-0")}
@@ -708,18 +708,18 @@ export function BigIdeaSection({
           >
             <Icon name="MoreHorizontal" size={16} />
           </ActionButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => handleExport("pdf")}>
+        </ActionMenuTrigger>
+        <ActionMenuContent align="end">
+          <ActionMenuItem onSelect={() => handleExport("pdf")}>
             <Icon name="DocumentDownload" size={14} />
             Download as PDF
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => handleExport("docx")}>
+          </ActionMenuItem>
+          <ActionMenuItem onSelect={() => handleExport("docx")}>
             <Icon name="DocumentDownload" size={14} />
             Download as DOCX
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </ActionMenuItem>
+        </ActionMenuContent>
+      </ActionMenuRoot>
     </span>
   );
 

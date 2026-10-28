@@ -23,14 +23,14 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode } from "react";
 
@@ -139,9 +139,9 @@ export function StageGateView({
           <h1 className="m-0 font-sans text-3xl font-semibold text-foreground">
             {title}
           </h1>
-          <Badge className={statusBadgeClasses[status]} variant="outline">
+          <StatusPill className={statusBadgeClasses[status]} variant="outline">
             {statusLabels[status]}
-          </Badge>
+          </StatusPill>
         </div>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted">
           {coordinationIsComplete
@@ -224,8 +224,8 @@ export function StageGateView({
 
         <div className="mt-8">
           {coordinationIsComplete ? (
-            <Card className="border border-border bg-surface">
-              <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
+            <ContentPanel className="border border-border bg-surface">
+              <ContentPanelBody className="flex flex-wrap items-center justify-between gap-4 pt-6">
                 <div className="flex max-w-2xl items-start gap-3">
                   <Icon
                     className="mt-0.5 text-primary"
@@ -252,10 +252,10 @@ export function StageGateView({
                 >
                   Open Control Centre
                 </ActionButton>
-              </CardContent>
-            </Card>
+              </ContentPanelBody>
+            </ContentPanel>
           ) : readiness.isLoading ? (
-            <Skeleton className="h-40 w-full rounded-lg" />
+            <LoadingSkeleton className="h-40 w-full rounded-lg" />
           ) : readiness.isError ? (
             <InlineNotice title="Readiness could not be loaded" tone="danger">
               <div className="flex flex-wrap items-center gap-3 text-sm text-foreground-muted">
@@ -276,16 +276,16 @@ export function StageGateView({
           ) : evaluated ? (
             <div className="space-y-4">
               {groups.map((group) => (
-                <Card
+                <ContentPanel
                   className="border border-border bg-surface"
                   key={group.code}
                 >
-                  <CardHeader>
-                    <CardTitle className="text-sm font-semibold text-foreground">
+                  <ContentPanelHeader>
+                    <ContentPanelTitle className="text-sm font-semibold text-foreground">
                       {group.label}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                    </ContentPanelTitle>
+                  </ContentPanelHeader>
+                  <ContentPanelBody>
                     <ul className="m-0 list-none space-y-2 p-0">
                       {group.checks.map((check) => (
                         <li className="flex items-start gap-2" key={check.code}>
@@ -364,13 +364,13 @@ export function StageGateView({
                         </li>
                       ))}
                     </ul>
-                  </CardContent>
-                </Card>
+                  </ContentPanelBody>
+                </ContentPanel>
               ))}
             </div>
           ) : (
-            <Card className="border border-border bg-surface">
-              <CardContent className="flex items-start gap-3 pt-6">
+            <ContentPanel className="border border-border bg-surface">
+              <ContentPanelBody className="flex items-start gap-3 pt-6">
                 <Icon
                   className="mt-0.5 text-foreground-muted"
                   name="Info"
@@ -381,8 +381,8 @@ export function StageGateView({
                   checklist for it yet. Confirm everything looks right, then
                   mark it complete.
                 </p>
-              </CardContent>
-            </Card>
+              </ContentPanelBody>
+            </ContentPanel>
           )}
         </div>
         {showLifecycleControls &&

@@ -1,6 +1,7 @@
 "use client";
 
-import { AdHocTaskDetail } from "@/features/collaboration/components/ad-hoc-task-detail";
+import {
+  AdHocTaskDetail } from "@/features/collaboration/components/ad-hoc-task-detail";
 import { AddTaskDialog } from "@/features/collaboration/components/add-task-dialog";
 import { TaskCard } from "@/features/collaboration/components/task-card";
 import { useMyWork } from "@/features/collaboration/hooks/use-collaboration";
@@ -11,7 +12,7 @@ import {
   sortMyWork,
   workSourceLabel,
   type PackageAssigneeCount,
-} from "@/features/collaboration/utilities/my-work-model";
+  } from "@/features/collaboration/utilities/my-work-model";
 import { ClarificationQuestionsPanel } from "@/features/concept/components/clarification-questions-panel";
 import { useCoordinationCommercialWorkspace } from "@/features/delivery-packages/hooks/use-planning";
 import { PACKAGE_TEAM_ROLE_LABELS } from "@/features/delivery-packages/utilities/planner-language";
@@ -20,7 +21,7 @@ import {
   useEventAuthorization,
   useEventTeamMembers,
   useOrganizationMembers,
-} from "@/features/event-workspace/hooks/use-planner-event";
+  } from "@/features/event-workspace/hooks/use-planner-event";
 import { useSession } from "@/infrastructure/session/index";
 import { canEventAction } from "@eventorch/api/access/event-authorization";
 import type { TaskDto } from "@eventorch/api/contracts/collaboration";
@@ -30,43 +31,42 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { PlanningChecklistIllustration } from "@eventorch/ui/illustrations/planning-checklist-illustration";
+import { WorkItemSelectionIllustration } from "@eventorch/ui/illustrations/work-item-selection-illustration";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
-import { Badge } from "@eventorch/ui/primitives/badge";
+  DisclosureGroup,
+  DisclosureContent,
+  DisclosureItem,
+  DisclosureTrigger,
+  } from "@eventorch/ui/components/disclosure-group";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { ScrollArea } from "@eventorch/ui/primitives/scroll-area";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
+import { ScrollableRegion } from "@eventorch/ui/components/workflow-controls";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  SelectControl,
+  SelectControlContent,
+  SelectControlGroup,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+  } from "@eventorch/ui/components/select-control";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/primitives/toggle-group";
+  SegmentedControl,
+  SegmentedControlOption,
+} from "@eventorch/ui/components/workflow-controls";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -377,14 +377,14 @@ export function MyWorkView() {
             {responsibilityQueryLoading ? (
               <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface p-4">
                 <div className="grid grid-cols-[2fr_1fr_1.5fr_1.5fr] gap-5">
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
+                  <LoadingSkeleton className="h-5 w-full" />
+                  <LoadingSkeleton className="h-5 w-full" />
+                  <LoadingSkeleton className="h-5 w-full" />
+                  <LoadingSkeleton className="h-5 w-full" />
+                  <LoadingSkeleton className="h-12 w-full" />
+                  <LoadingSkeleton className="h-12 w-full" />
+                  <LoadingSkeleton className="h-12 w-full" />
+                  <LoadingSkeleton className="h-12 w-full" />
                 </div>
               </div>
             ) : responsibilityQueryError ? (
@@ -415,43 +415,43 @@ export function MyWorkView() {
                 <p className="m-0 mb-2 text-xs text-foreground-muted xl:hidden">
                   Scroll horizontally to see all assignment columns.
                 </p>
-                <Table
+                <RecordTable
                   className="min-w-[880px] table-fixed"
                   containerClassName="rounded-lg border-border bg-surface"
                 >
-                  <TableCaption className="sr-only">
+                  <caption className="sr-only">
                     Your package roles and the people assigned to package tasks
                     and deliverables.
-                  </TableCaption>
-                  <TableHeader className="bg-surface-subtle text-foreground-muted">
-                    <TableRow className="hover:bg-surface-subtle">
-                      <TableHead
+                  </caption>
+                  <RecordTableHeader className="bg-surface-subtle text-foreground-muted">
+                    <tr className="hover:bg-surface-subtle">
+                      <RecordTableHeading
                         className="h-11 w-[32%] px-5 text-xs font-medium normal-case tracking-normal"
                         scope="col"
                       >
                         Package
-                      </TableHead>
-                      <TableHead
+                      </RecordTableHeading>
+                      <RecordTableHeading
                         className="h-11 w-[16%] px-5 text-xs font-medium normal-case tracking-normal"
                         scope="col"
                       >
                         Your role
-                      </TableHead>
-                      <TableHead
+                      </RecordTableHeading>
+                      <RecordTableHeading
                         className="h-11 w-[26%] px-5 text-xs font-medium normal-case tracking-normal"
                         scope="col"
                       >
                         Task assignees
-                      </TableHead>
-                      <TableHead
+                      </RecordTableHeading>
+                      <RecordTableHeading
                         className="h-11 w-[26%] px-5 text-xs font-medium normal-case tracking-normal"
                         scope="col"
                       >
                         Deliverable owners
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                      </RecordTableHeading>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {packageResponsibilities.map((responsibility) => {
                       const deliveryPackage = responsibility.deliveryPackage;
                       const packageTab =
@@ -465,7 +465,7 @@ export function MyWorkView() {
                         : undefined;
 
                       return (
-                        <TableRow
+                        <tr
                           aria-disabled={!packageHref}
                           aria-label={`Open ${deliveryPackage.name} package`}
                           className="cursor-pointer border-b border-border/50 last:border-0 hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
@@ -484,7 +484,10 @@ export function MyWorkView() {
                           }}
                           tabIndex={packageHref ? 0 : -1}
                         >
-                          <TableCell className="px-5 py-4" role="rowheader">
+                          <RecordTableCell
+                            className="px-5 py-4"
+                            role="rowheader"
+                          >
                             <span className="block font-medium text-foreground">
                               {deliveryPackage.name}
                             </span>
@@ -499,31 +502,31 @@ export function MyWorkView() {
                                 Preparing package plan
                               </span>
                             ) : null}
-                          </TableCell>
-                          <TableCell className="px-5 py-4">
-                            <Badge variant="secondary">
+                          </RecordTableCell>
+                          <RecordTableCell className="px-5 py-4">
+                            <StatusPill variant="secondary">
                               {
                                 PACKAGE_TEAM_ROLE_LABELS[
                                   responsibility.member.role
                                 ]
                               }
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="px-5 py-4">
+                            </StatusPill>
+                          </RecordTableCell>
+                          <RecordTableCell className="px-5 py-4">
                             <AssigneeList
                               assignments={responsibility.taskAssignees}
                             />
-                          </TableCell>
-                          <TableCell className="px-5 py-4">
+                          </RecordTableCell>
+                          <RecordTableCell className="px-5 py-4">
                             <AssigneeList
                               assignments={responsibility.deliverableOwners}
                             />
-                          </TableCell>
-                        </TableRow>
+                          </RecordTableCell>
+                        </tr>
                       );
                     })}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </RecordTable>
               </div>
             ) : null}
           </section>
@@ -540,7 +543,7 @@ export function MyWorkView() {
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <ToggleGroup
+              <SegmentedControl
                 aria-label="Filter work by status"
                 onValueChange={(value) => {
                   if (value === "OPEN" || value === "COMPLETED") {
@@ -552,53 +555,60 @@ export function MyWorkView() {
                 variant="outline"
                 size="sm"
               >
-                <ToggleGroupItem value="OPEN">
+                <SegmentedControlOption value="OPEN">
                   Open ({openItems.length})
-                </ToggleGroupItem>
-                <ToggleGroupItem value="COMPLETED">
+                </SegmentedControlOption>
+                <SegmentedControlOption value="COMPLETED">
                   Completed ({completedItems.length})
-                </ToggleGroupItem>
-              </ToggleGroup>
+                </SegmentedControlOption>
+              </SegmentedControl>
 
               {packageOptions.length > 1 || hasEventLevelWork ? (
-                <Select onValueChange={setPackageFilter} value={packageFilter}>
-                  <SelectTrigger
+                <SelectControl
+                  onValueChange={setPackageFilter}
+                  value={packageFilter}
+                >
+                  <SelectControlTrigger
                     aria-label="Filter work by package"
                     className="w-52"
                     size="sm"
                     variant="surface"
                   >
-                    <SelectValue placeholder="All packages" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All packages</SelectItem>
+                    <SelectControlValue placeholder="All packages" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
+                    <SelectControlGroup>
+                      <SelectControlItem value="ALL">
+                        All packages
+                      </SelectControlItem>
                       {packageOptions.map(([packageId, packageName]) => (
-                        <SelectItem key={packageId} value={packageId}>
+                        <SelectControlItem key={packageId} value={packageId}>
                           {packageName}
-                        </SelectItem>
+                        </SelectControlItem>
                       ))}
                       {hasEventLevelWork ? (
-                        <SelectItem value="EVENT">Event-level work</SelectItem>
+                        <SelectControlItem value="EVENT">
+                          Event-level work
+                        </SelectControlItem>
                       ) : null}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                    </SelectControlGroup>
+                  </SelectControlContent>
+                </SelectControl>
               ) : null}
             </div>
           </div>
 
           {myWork.isLoading ? (
             <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
-              <Card className="gap-3 p-4">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </Card>
-              <Card className="gap-3 p-4">
-                <Skeleton className="h-6 w-2/3" />
-                <Skeleton className="h-20 w-full" />
-              </Card>
+              <ContentPanel className="gap-3 p-4">
+                <LoadingSkeleton className="h-4 w-24" />
+                <LoadingSkeleton className="h-12 w-full" />
+                <LoadingSkeleton className="h-12 w-full" />
+              </ContentPanel>
+              <ContentPanel className="gap-3 p-4">
+                <LoadingSkeleton className="h-6 w-2/3" />
+                <LoadingSkeleton className="h-20 w-full" />
+              </ContentPanel>
             </div>
           ) : myWork.isError ? (
             <InlineNotice
@@ -620,21 +630,21 @@ export function MyWorkView() {
             </InlineNotice>
           ) : (
             <div className="grid gap-5 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.4fr)]">
-              <Card className="gap-0 overflow-hidden p-0 py-0">
-                <CardHeader className="gap-1 px-4 py-3">
-                  <CardTitle>
+              <ContentPanel className="gap-0 overflow-hidden p-0 py-0">
+                <ContentPanelHeader className="gap-1 px-4 py-3">
+                  <ContentPanelTitle>
                     {visibleItems.length}{" "}
                     {statusFilter === "OPEN" ? "open" : "completed"}
-                  </CardTitle>
-                  <CardDescription>
+                  </ContentPanelTitle>
+                  <ContentPanelDescription>
                     {workGroups.length}{" "}
                     {workGroups.length === 1 ? "group" : "groups"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="px-0">
-                  <ScrollArea className="max-h-[min(64vh,42rem)] px-2 pb-2">
+                  </ContentPanelDescription>
+                </ContentPanelHeader>
+                <ContentPanelBody className="px-0">
+                  <ScrollableRegion className="max-h-[min(64vh,42rem)] px-2 pb-2">
                     {workGroups.length > 0 ? (
-                      <Accordion
+                      <DisclosureGroup
                         aria-label="Work grouped by package"
                         onValueChange={setOpenGroups}
                         type="multiple"
@@ -642,12 +652,12 @@ export function MyWorkView() {
                       >
                         {workGroups.map((group) => {
                           return (
-                            <AccordionItem
+                            <DisclosureItem
                               className="border-b-0"
                               key={group.id}
                               value={group.id}
                             >
-                              <AccordionTrigger
+                              <DisclosureTrigger
                                 bare
                                 className="group gap-3 rounded-md px-3 py-3 text-left hover:bg-surface-subtle focus-visible:ring-[3px] focus-visible:ring-ring/50"
                               >
@@ -683,8 +693,8 @@ export function MyWorkView() {
                                   name="ArrowDown2"
                                   size={15}
                                 />
-                              </AccordionTrigger>
-                              <AccordionContent className="pb-2">
+                              </DisclosureTrigger>
+                              <DisclosureContent className="pb-2">
                                 <div
                                   aria-label={`${group.label} work items`}
                                   className="flex flex-col gap-1"
@@ -711,16 +721,16 @@ export function MyWorkView() {
                                     </div>
                                   ))}
                                 </div>
-                              </AccordionContent>
-                            </AccordionItem>
+                              </DisclosureContent>
+                            </DisclosureItem>
                           );
                         })}
-                      </Accordion>
+                      </DisclosureGroup>
                     ) : (
                       <EmptyState
                         align="center"
                         className="border-0 bg-transparent px-3 py-5"
-                        icon={<Icon name="TickCircle" size={18} />}
+                        illustration={<PlanningChecklistIllustration />}
                         title={
                           statusFilter === "OPEN"
                             ? "No open work"
@@ -741,9 +751,9 @@ export function MyWorkView() {
                         }
                       />
                     )}
-                  </ScrollArea>
-                </CardContent>
-              </Card>
+                  </ScrollableRegion>
+                </ContentPanelBody>
+              </ContentPanel>
 
               {selectedItem && eventId ? (
                 <div className="flex min-w-0 flex-col gap-4">
@@ -806,14 +816,14 @@ export function MyWorkView() {
                   ) : null}
                 </div>
               ) : (
-                <Card className="min-h-48 justify-center">
+                <ContentPanel className="min-h-48 justify-center">
                   <EmptyState
                     className="border-0 bg-transparent"
-                    icon={<Icon name="ClipboardText" size={18} />}
+                    illustration={<WorkItemSelectionIllustration />}
                     title="Select a work item"
                     description="Choose a task to see its details and available actions."
                   />
-                </Card>
+                </ContentPanel>
               )}
             </div>
           )}

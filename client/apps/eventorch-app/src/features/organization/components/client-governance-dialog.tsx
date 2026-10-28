@@ -3,9 +3,9 @@
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useEffect, useState } from "react";
 
 interface ClientGovernanceDialogProperties {
@@ -80,50 +80,50 @@ export function ClientGovernanceDialog({
       }
     >
       <div className="space-y-3 py-1">
-        <Field>
-          <FieldLabel htmlFor="governance-title">Request title</FieldLabel>
+        <FormControl>
+          <FormControlLabel htmlFor="governance-title">Request title</FormControlLabel>
           {fixedTitle ? (
             <p className="m-0 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm text-foreground">
               {fixedTitle}
             </p>
           ) : (
-            <Input
+            <TextInput
               id="governance-title"
               placeholder="e.g. Approve event budget direction"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
           )}
-        </Field>
-        <Field>
-          <FieldLabel
+        </FormControl>
+        <FormControl>
+          <FormControlLabel
             className="text-xs font-medium text-foreground-muted"
             htmlFor="governance-description"
           >
             Context
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="governance-description"
             className="min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted"
             placeholder="Describe the decision or approval you need from this stakeholder…"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel
+        </FormControl>
+        <FormControl>
+          <FormControlLabel
             className="text-xs font-medium text-foreground-muted"
             htmlFor="governance-due-date"
           >
             Due date
-          </FieldLabel>
+          </FormControlLabel>
           <DatePicker
             id="governance-due-date"
             placeholder="Select due date"
             value={dueDate}
             onChange={setDueDate}
           />
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

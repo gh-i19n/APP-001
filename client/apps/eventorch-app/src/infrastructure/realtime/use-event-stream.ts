@@ -1,5 +1,7 @@
 "use client";
 
+import { deliveryPackagesQueryKeys } from "@/features/delivery-packages/services/query-keys";
+import { procurementQueryKeys } from "@/features/procurement/services/query-keys";
 import { invalidateBudgetData } from "@/features/budgeting/hooks/use-budget";
 import { BASE_URL } from "@/infrastructure/http/httpConfig";
 import { tokenManager } from "@/infrastructure/http/token-manager";
@@ -75,6 +77,14 @@ export function useEventStream(eventId: string | undefined) {
         // The signal intentionally carries no package data. Invalidate the
         // event's package-feed prefix and let authenticated REST refetch it.
         invalidate(["collaboration", eventId, "package"]);
+        // A supplier decision hands work between actors and changes planning/forecast projections.
+        invalidate(procurementQueryKeys.planning.procurement(eventId));
+        invalidate(
+          deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
+            eventId,
+          ),
+        );
+        invalidateBudgetData(queryClient);
         invalidate(collaborationQueryKeys.collaboration.activity(eventId));
         invalidate(collaborationQueryKeys.collaboration.notifications(eventId));
         invalidate(notificationsQueryKeys.notifications.all());

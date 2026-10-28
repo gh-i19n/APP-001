@@ -106,30 +106,32 @@ export function BigIdeaView() {
 
         <SuccessModal
           description={`The client approved Big Idea version ${bigIdea?.version ?? "current"}. Continue to the Budget Estimate to confirm the spending ceiling.`}
-          footer={
-            <div className="flex w-full flex-wrap justify-end gap-2">
+          actions={
+            <>
               <ActionButton
+                className="min-h-11 sm:min-h-9"
                 onClick={closeApprovalDialog}
-                size="sm"
+                size="default"
                 type="button"
                 variant="outline"
               >
                 Stay on Big Idea
               </ActionButton>
               <ActionButton
+                className="min-h-11 sm:min-h-9"
                 onClick={() => {
                   closeApprovalDialog();
                   if (eventId)
                     router.push(`/events/${eventId}/concept/commercial`);
                 }}
-                size="sm"
+                size="default"
                 type="button"
                 variant="primary"
               >
                 Continue to Budget Estimate
                 <Icon className="ml-2" name="ArrowRight" size={14} />
               </ActionButton>
-            </div>
+            </>
           }
           onOpenChange={(open) => {
             if (open) setApprovalDialogOpen(true);

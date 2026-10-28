@@ -9,12 +9,15 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { FormField } from "@eventorch/ui/components/inputs/index";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
-import { FieldGroup } from "@eventorch/ui/primitives/field";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
+import { FormControlGroup } from "@eventorch/ui/components/form-controls";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { isAxiosError } from "axios";
 import Link from "next/link";
@@ -98,29 +101,31 @@ export function ForgotPassword() {
       }
     >
       {sent ? (
-        <Alert role="status" variant="info">
+        <InlineNotice role="status" tone="info">
           <Icon name="MailOpen" size={18} />
-          <AlertTitle>Check your email</AlertTitle>
-          <AlertDescription>
+          <InlineNoticeTitle>Check your email</InlineNoticeTitle>
+          <InlineNoticeDescription>
             If an account exists for that address, a reset link is on its way.
             It expires in 30 minutes. Check your spam folder if it does not
             arrive.
-          </AlertDescription>
-        </Alert>
+          </InlineNoticeDescription>
+        </InlineNotice>
       ) : (
-        <Card className="gap-0 p-0">
-          <CardContent className="p-5 sm:p-6">
+        <ContentPanel className="gap-0 p-0">
+          <ContentPanelBody className="p-5 sm:p-6">
             <FormProvider {...form}>
               <form onSubmit={submit} noValidate>
-                <FieldGroup className="gap-5">
+                <FormControlGroup className="gap-5">
                   {form.formState.errors.root?.message ? (
-                    <Alert variant="destructive" role="alert">
+                    <InlineNotice tone="danger" role="alert">
                       <Icon name="AlertTriangle" size={16} />
-                      <AlertTitle>Could not send a reset link</AlertTitle>
-                      <AlertDescription>
+                      <InlineNoticeTitle>
+                        Could not send a reset link
+                      </InlineNoticeTitle>
+                      <InlineNoticeDescription>
                         {form.formState.errors.root.message}
-                      </AlertDescription>
-                    </Alert>
+                      </InlineNoticeDescription>
+                    </InlineNotice>
                   ) : null}
                   <FormField
                     name="email"
@@ -146,11 +151,11 @@ export function ForgotPassword() {
                     )}
                     {pending ? "Sending link…" : "Send reset link"}
                   </ActionButton>
-                </FieldGroup>
+                </FormControlGroup>
               </form>
             </FormProvider>
-          </CardContent>
-        </Card>
+          </ContentPanelBody>
+        </ContentPanel>
       )}
     </AuthShell>
   );
@@ -213,16 +218,16 @@ export function ResetPassword({ token }: { token?: string }) {
       }
     >
       {!token ? (
-        <Alert variant="destructive" role="alert">
+        <InlineNotice tone="danger" role="alert">
           <Icon name="AlertTriangle" size={16} />
-          <AlertTitle>Reset link missing</AlertTitle>
-          <AlertDescription>
+          <InlineNoticeTitle>Reset link missing</InlineNoticeTitle>
+          <InlineNoticeDescription>
             Request a new password reset link from the sign in page.{" "}
             <Link className="underline" href="/forgot-password">
               Request a link
             </Link>
-          </AlertDescription>
-        </Alert>
+          </InlineNoticeDescription>
+        </InlineNotice>
       ) : complete ? (
         <ActionButton
           type="button"
@@ -234,22 +239,24 @@ export function ResetPassword({ token }: { token?: string }) {
           Sign in
         </ActionButton>
       ) : (
-        <Card className="gap-0 p-0">
-          <CardContent className="p-5 sm:p-6">
+        <ContentPanel className="gap-0 p-0">
+          <ContentPanelBody className="p-5 sm:p-6">
             <FormProvider {...form}>
               <form onSubmit={submit} noValidate>
-                <FieldGroup className="gap-5">
+                <FormControlGroup className="gap-5">
                   {form.formState.errors.root?.message ? (
-                    <Alert variant="destructive" role="alert">
+                    <InlineNotice tone="danger" role="alert">
                       <Icon name="AlertTriangle" size={16} />
-                      <AlertTitle>Could not reset password</AlertTitle>
-                      <AlertDescription>
+                      <InlineNoticeTitle>
+                        Could not reset password
+                      </InlineNoticeTitle>
+                      <InlineNoticeDescription>
                         {form.formState.errors.root.message}{" "}
                         <Link className="underline" href="/forgot-password">
                           Request another link
                         </Link>
-                      </AlertDescription>
-                    </Alert>
+                      </InlineNoticeDescription>
+                    </InlineNotice>
                   ) : null}
                   <FormField
                     name="password"
@@ -283,11 +290,11 @@ export function ResetPassword({ token }: { token?: string }) {
                     )}
                     {pending ? "Updating password…" : "Update password"}
                   </ActionButton>
-                </FieldGroup>
+                </FormControlGroup>
               </form>
             </FormProvider>
-          </CardContent>
-        </Card>
+          </ContentPanelBody>
+        </ContentPanel>
       )}
     </AuthShell>
   );

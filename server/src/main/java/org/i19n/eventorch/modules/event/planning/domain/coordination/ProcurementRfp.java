@@ -65,6 +65,15 @@ public class ProcurementRfp extends BaseEntity {
     @Column(name = "award_approved_at")
     private Instant awardApprovedAt;
 
+    @Column(name = "recommendation_return_reason", columnDefinition = "TEXT")
+    private String recommendationReturnReason;
+
+    @Column(name = "recommendation_returned_by")
+    private UUID recommendationReturnedBy;
+
+    @Column(name = "recommendation_returned_at")
+    private Instant recommendationReturnedAt;
+
     @Column(nullable = false)
     private boolean active = true;
 }

@@ -15,18 +15,20 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Switch } from "@eventorch/ui/primitives/switch";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { SwitchControl } from "@eventorch/ui/components/switch-control";
 import { useEffect, useRef, useState } from "react";
 
 interface EditPackageDeliverableDialogProps {
@@ -206,77 +208,79 @@ export function EditPackageDeliverableDialog({
       onOpenChange={onOpenChange}
     >
       <div className={cn("space-y-4")}>
-        <Field>
-          <FieldLabel htmlFor="edit-deliverable-name">Name</FieldLabel>
-          <Input
+        <FormControl>
+          <FormControlLabel htmlFor="edit-deliverable-name">
+            Name
+          </FormControlLabel>
+          <TextInput
             id="edit-deliverable-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-deliverable-description">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-deliverable-description">
             Description
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-deliverable-description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="edit-deliverable-criteria">
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="edit-deliverable-criteria">
             Acceptance criteria
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="edit-deliverable-criteria"
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel>Output owner</FieldLabel>
-          <Select value={ownerId} onValueChange={setOwnerId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Choose who prepares this output" />
-            </SelectTrigger>
-            <SelectContent>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel>Output owner</FormControlLabel>
+          <SelectControl value={ownerId} onValueChange={setOwnerId}>
+            <SelectControlTrigger>
+              <SelectControlValue placeholder="Choose who prepares this output" />
+            </SelectControlTrigger>
+            <SelectControlContent>
               {ownerOptions.map((owner) => (
-                <SelectItem
+                <SelectControlItem
                   key={owner.packageMemberId}
                   value={owner.packageMemberId}
                 >
                   {owner.name}
-                </SelectItem>
+                </SelectControlItem>
               ))}
-            </SelectContent>
-          </Select>
-        </Field>
+            </SelectControlContent>
+          </SelectControl>
+        </FormControl>
         <div className={cn("grid gap-4 sm:grid-cols-2")}>
-          <Field>
-            <FieldLabel>When is this due?</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>When is this due?</FormControlLabel>
+            <SelectControl
               value={timingProfile}
               onValueChange={(value) =>
                 setTimingProfile(value as PackageScheduleWindow)
               }
             >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {Object.entries(DELIVERABLE_TIMING_LABELS).map(
                   ([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ),
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>Due date</FieldLabel>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel>Due date</FormControlLabel>
             <DatePicker
               disabled={
                 !packageWindowIsSet || serviceReadyByOutsidePackageWindow
@@ -319,37 +323,28 @@ export function EditPackageDeliverableDialog({
                 {formatEventWindowDate(effectiveServiceReadyByDate!)}.
               </InlineNotice>
             ) : null}
-          </Field>
+          </FormControl>
         </div>
-        <div className={cn("flex items-start justify-between gap-3")}>
-          <div className={cn("space-y-0.5")}>
-            <Label htmlFor="edit-deliverable-deemed">
-              Allow auto-accept if left unreviewed
-            </Label>
-            <p className={cn("text-xs text-foreground-muted")}>
-              When enabled, a submitted output can be accepted automatically
-              after the selected number of days.
-            </p>
-          </div>
-          <Switch
-            id="edit-deliverable-deemed"
-            checked={deemedEnabled}
-            onCheckedChange={setDeemedEnabled}
-          />
-        </div>
+        <SwitchControl
+          checked={deemedEnabled}
+          description="When enabled, a submitted output can be accepted automatically after the selected number of days."
+          id="edit-deliverable-deemed"
+          label="Allow auto-accept if left unreviewed"
+          onCheckedChange={setDeemedEnabled}
+        />
         {deemedEnabled ? (
-          <Field>
-            <FieldLabel htmlFor="edit-deliverable-deemed-days">
+          <FormControl>
+            <FormControlLabel htmlFor="edit-deliverable-deemed-days">
               Days before auto-accept
-            </FieldLabel>
-            <Input
+            </FormControlLabel>
+            <TextInput
               id="edit-deliverable-deemed-days"
               min="1"
               type="number"
               value={deemedDays}
               onChange={(event) => setDeemedDays(event.target.value)}
             />
-          </Field>
+          </FormControl>
         ) : null}
       </div>
     </AppDialog>

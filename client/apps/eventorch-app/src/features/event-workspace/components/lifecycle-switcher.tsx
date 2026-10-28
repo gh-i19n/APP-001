@@ -5,12 +5,12 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import type { StageStepperItem } from "@eventorch/ui/components/stage-stepper";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuLabel,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 import Link from "next/link";
 
 interface LifecycleSwitcherProperties {
@@ -39,8 +39,8 @@ export function LifecycleSwitcher({
   if (!current) return null;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ActionMenuRoot>
+      <ActionMenuTrigger asChild>
         <ActionButton
           type="button"
           ariaLabel="Open event lifecycle"
@@ -70,16 +70,16 @@ export function LifecycleSwitcher({
             size={12}
           />
         </ActionButton>
-      </DropdownMenuTrigger>
+      </ActionMenuTrigger>
 
-      <DropdownMenuContent align="end" className={cn("w-64 p-2")}>
-        <DropdownMenuLabel
+      <ActionMenuContent align="end" className={cn("w-64 p-2")}>
+        <ActionMenuLabel
           className={cn(
             "px-2 pb-2 pt-1 text-xs font-semibold text-foreground-muted",
           )}
         >
           Event lifecycle
-        </DropdownMenuLabel>
+        </ActionMenuLabel>
         {items.map((item) => {
           const active = item.id === currentStageId;
           const content = (
@@ -126,7 +126,7 @@ export function LifecycleSwitcher({
           );
 
           return item.href ? (
-            <DropdownMenuItem
+            <ActionMenuItem
               asChild
               className={cn(
                 "min-h-12 cursor-pointer rounded-lg px-2 py-2",
@@ -135,18 +135,18 @@ export function LifecycleSwitcher({
               key={item.id}
             >
               <Link href={item.href}>{content}</Link>
-            </DropdownMenuItem>
+            </ActionMenuItem>
           ) : (
-            <DropdownMenuItem
+            <ActionMenuItem
               className={cn("min-h-12 rounded-lg px-2 py-2")}
               disabled
               key={item.id}
             >
               {content}
-            </DropdownMenuItem>
+            </ActionMenuItem>
           );
         })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </ActionMenuContent>
+    </ActionMenuRoot>
   );
 }

@@ -13,8 +13,11 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -365,14 +368,14 @@ export default function BigIdeaReviewPage() {
         }
       >
         {decision === "CHANGES_REQUESTED" ? (
-          <Field>
-            <FieldLabel
+          <FormControl>
+            <FormControlLabel
               className="mb-2 block text-sm font-medium text-foreground"
               htmlFor="big-idea-change-comment"
             >
               What needs to change?
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="big-idea-change-comment"
               className="min-h-28"
               value={comment}
@@ -383,7 +386,7 @@ export default function BigIdeaReviewPage() {
               placeholder="Describe the change the planning team should make."
               aria-invalid={Boolean(decisionError)}
             />
-          </Field>
+          </FormControl>
         ) : (
           <p className="m-0 text-sm text-foreground-muted">
             Confirm that this direction reflects what you want for the event.

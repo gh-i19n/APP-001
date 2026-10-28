@@ -2,7 +2,7 @@
 
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Progress } from "@eventorch/ui/primitives/progress";
+import { ProgressMeter } from "@eventorch/ui/components/progress-meter";
 
 import {
   planGenerationCompletedSteps,
@@ -59,7 +59,7 @@ export function PlanGenerationLoader({
             <p
               aria-atomic="true"
               aria-live="polite"
-              className="text-primary text-xs font-semibold"
+              className="sr-only"
               role="status"
             >
               {isComplete ? "Brief understanding ready" : activeMeta?.label}
@@ -79,16 +79,12 @@ export function PlanGenerationLoader({
             </p>
           </div>
           <div className="w-full max-w-sm space-y-2">
-            <Progress
-              aria-label="Event creation steps complete"
-              className="h-1.5 bg-border"
+            <ProgressMeter
+              label="Event creation steps complete"
               value={progress}
+              valueLabel={`${completedSteps} of ${planGenerationPhases.length} steps complete`}
+              valuePosition="below"
             />
-            <div className="flex items-center justify-between text-xs text-foreground-muted">
-              <span className="font-mono tabular-nums">
-                {completedSteps} of {planGenerationPhases.length} steps complete
-              </span>
-            </div>
           </div>
         </div>
 

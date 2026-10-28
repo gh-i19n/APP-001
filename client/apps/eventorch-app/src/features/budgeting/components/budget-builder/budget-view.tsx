@@ -3,12 +3,12 @@
 import {
   AddFinancialRecordDialog,
   type FinancialRecordKind,
-} from "@/features/budgeting/components/budget-builder/add-financial-record-dialog";
+  } from "@/features/budgeting/components/budget-builder/add-financial-record-dialog";
 import { useCoordinationCommercialWorkspace } from "@/features/delivery-packages/hooks/use-planning";
 import {
   BUDGET_TREATMENT_LABELS,
   plannerLabel,
-} from "@/features/delivery-packages/utilities/planner-language";
+  } from "@/features/delivery-packages/utilities/planner-language";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import { ReadOnlyNotice } from "@/features/event-workspace/components/event-permission-guard";
 import { useEventAuthorization } from "@/features/event-workspace/hooks/use-planner-event";
@@ -18,23 +18,21 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
@@ -79,15 +77,17 @@ function BudgetTableCard({
   readonly title: string;
 }) {
   return (
-    <Card className="mt-6">
-      <CardHeader>
-        <CardTitle className="text-base font-medium text-foreground">
+    <ContentPanel className="mt-6">
+      <ContentPanelHeader>
+        <ContentPanelTitle className="text-base font-medium text-foreground">
           {title}
-        </CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+        </ContentPanelTitle>
+        {description ? (
+          <ContentPanelDescription>{description}</ContentPanelDescription>
+        ) : null}
+      </ContentPanelHeader>
+      <ContentPanelBody>{children}</ContentPanelBody>
+    </ContentPanel>
   );
 }
 
@@ -241,8 +241,8 @@ export function BudgetView() {
 
         {workspace.isLoading ? (
           <div className="mt-6 space-y-4">
-            <Skeleton className="h-28 w-full rounded-xl" />
-            <Skeleton className="h-72 w-full rounded-xl" />
+            <LoadingSkeleton className="h-28 w-full rounded-xl" />
+            <LoadingSkeleton className="h-72 w-full rounded-xl" />
           </div>
         ) : null}
 
@@ -260,12 +260,12 @@ export function BudgetView() {
           <>
             <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {metrics.map((metric) => (
-                <Card className="min-h-30 px-0" key={metric.label}>
-                  <CardContent className="flex flex-1 flex-col justify-between">
+                <ContentPanel className="min-h-30 px-0" key={metric.label}>
+                  <ContentPanelBody className="flex flex-1 flex-col justify-between">
                     <div className="flex items-center justify-between gap-4">
-                      <CardTitle className="text-sm font-normal text-foreground-muted">
+                      <ContentPanelTitle className="text-sm font-normal text-foreground-muted">
                         {metric.label}
-                      </CardTitle>
+                      </ContentPanelTitle>
                       <div className="rounded-lg bg-muted p-2">
                         <Icon
                           aria-hidden="true"
@@ -279,43 +279,45 @@ export function BudgetView() {
                         ? "Not available"
                         : formatMoney(metric.value, currency)}
                     </p>
-                  </CardContent>
-                </Card>
+                  </ContentPanelBody>
+                </ContentPanel>
               ))}
             </div>
 
             <BudgetTableCard title="Planned budget by package">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Package</TableHead>
-                    <TableHead>Paid by</TableHead>
-                    <TableHead className="text-right">Planned budget</TableHead>
-                    <TableHead className="text-right">
+              <RecordTable>
+                <RecordTableHeader>
+                  <tr>
+                    <RecordTableHeading>Package</RecordTableHeading>
+                    <RecordTableHeading>Paid by</RecordTableHeading>
+                    <RecordTableHeading className="text-right">
+                      Planned budget
+                    </RecordTableHeading>
+                    <RecordTableHeading className="text-right">
                       Current forecast
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+                    </RecordTableHeading>
+                  </tr>
+                </RecordTableHeader>
+                <tbody>
                   {activePackages.length ? (
                     activePackages.map((deliveryPackage) => (
-                      <TableRow key={deliveryPackage.id}>
-                        <TableCell>
+                      <tr key={deliveryPackage.id}>
+                        <RecordTableCell>
                           <p className="font-medium text-foreground">
                             {deliveryPackage.name}
                           </p>
                           <p className="text-xs text-foreground-muted">
                             {deliveryPackage.packageCode}
                           </p>
-                        </TableCell>
-                        <TableCell>
+                        </RecordTableCell>
+                        <RecordTableCell>
                           {
                             BUDGET_TREATMENT_LABELS[
                               deliveryPackage.budgetTreatment
                             ]
                           }
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
+                        </RecordTableCell>
+                        <RecordTableCell className="text-right font-medium">
                           {formatMoney(
                             deliveryPackage.allocations.reduce(
                               (sum, item) => sum + item.amount,
@@ -323,29 +325,29 @@ export function BudgetView() {
                             ),
                             currency,
                           )}
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
+                        </RecordTableCell>
+                        <RecordTableCell className="text-right font-medium">
                           {deliveryPackage.commercialPosition
                             ? formatMoney(
                                 deliveryPackage.commercialPosition.forecast,
                                 currency,
                               )
                             : "Not available"}
-                        </TableCell>
-                      </TableRow>
+                        </RecordTableCell>
+                      </tr>
                     ))
                   ) : (
-                    <TableRow>
-                      <TableCell
+                    <tr>
+                      <RecordTableCell
                         className="py-8 text-center text-foreground-muted"
                         colSpan={4}
                       >
                         No active packages to show yet.
-                      </TableCell>
-                    </TableRow>
+                      </RecordTableCell>
+                    </tr>
                   )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </RecordTable>
             </BudgetTableCard>
 
             {cancelledPackages.length ? (
@@ -353,61 +355,65 @@ export function BudgetView() {
                 description="Planned allocations have been released. Commitments, invoices, payments, and credits remain available for settlement and audit."
                 title="Cancelled package records"
               >
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Package</TableHead>
-                      <TableHead>Budget status</TableHead>
-                      <TableHead className="text-right">
+                <RecordTable>
+                  <RecordTableHeader>
+                    <tr>
+                      <RecordTableHeading>Package</RecordTableHeading>
+                      <RecordTableHeading>Budget status</RecordTableHeading>
+                      <RecordTableHeading className="text-right">
                         Records retained
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                      </RecordTableHeading>
+                    </tr>
+                  </RecordTableHeader>
+                  <tbody>
                     {cancelledPackages.map((deliveryPackage) => (
-                      <TableRow key={deliveryPackage.id}>
-                        <TableCell>
+                      <tr key={deliveryPackage.id}>
+                        <RecordTableCell>
                           <p className="font-medium text-foreground">
                             {deliveryPackage.name}
                           </p>
                           <p className="text-xs text-foreground-muted">
                             {deliveryPackage.packageCode}
                           </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">Allocation released</Badge>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
+                        </RecordTableCell>
+                        <RecordTableCell>
+                          <StatusPill variant="outline">
+                            Allocation released
+                          </StatusPill>
+                        </RecordTableCell>
+                        <RecordTableCell className="text-right font-medium">
                           {
                             (data?.ledgerEntries ?? []).filter(
                               (entry) =>
                                 entry.deliveryPackageId === deliveryPackage.id,
                             ).length
                           }
-                        </TableCell>
-                      </TableRow>
+                        </RecordTableCell>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </RecordTable>
               </BudgetTableCard>
             ) : null}
 
             <BudgetTableCard title="Estimates and payments">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Package</TableHead>
-                    <TableHead>Record type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <RecordTable>
+                <RecordTableHeader>
+                  <tr>
+                    <RecordTableHeading>Package</RecordTableHeading>
+                    <RecordTableHeading>Record type</RecordTableHeading>
+                    <RecordTableHeading>Status</RecordTableHeading>
+                    <RecordTableHeading>Reference</RecordTableHeading>
+                    <RecordTableHeading className="text-right">
+                      Amount
+                    </RecordTableHeading>
+                  </tr>
+                </RecordTableHeader>
+                <tbody>
                   {data.ledgerEntries.length ? (
                     data.ledgerEntries.map((entry) => (
-                      <TableRow key={entry.id}>
-                        <TableCell>
+                      <tr key={entry.id}>
+                        <RecordTableCell>
                           <div className="flex items-center gap-2">
                             <span>
                               {packageNames.get(entry.deliveryPackageId) ??
@@ -416,36 +422,40 @@ export function BudgetView() {
                             {cancelledPackageIds.has(
                               entry.deliveryPackageId,
                             ) ? (
-                              <Badge variant="outline">Cancelled package</Badge>
+                              <StatusPill variant="outline">
+                                Cancelled package
+                              </StatusPill>
                             ) : null}
                           </div>
-                        </TableCell>
-                        <TableCell>
+                        </RecordTableCell>
+                        <RecordTableCell>
                           {plannerLabel(COST_RECORD_LABELS, entry.entryType)}
-                        </TableCell>
-                        <TableCell>
+                        </RecordTableCell>
+                        <RecordTableCell>
                           {supersededEntryIds.has(entry.id)
                             ? "Replaced by a newer record"
                             : plannerLabel(COST_STATUS_LABELS, entry.status)}
-                        </TableCell>
-                        <TableCell>{entry.reference ?? "—"}</TableCell>
-                        <TableCell className="text-right font-medium">
+                        </RecordTableCell>
+                        <RecordTableCell>
+                          {entry.reference ?? "—"}
+                        </RecordTableCell>
+                        <RecordTableCell className="text-right font-medium">
                           {formatMoney(entry.amount, entry.currency)}
-                        </TableCell>
-                      </TableRow>
+                        </RecordTableCell>
+                      </tr>
                     ))
                   ) : (
-                    <TableRow>
-                      <TableCell
+                    <tr>
+                      <RecordTableCell
                         className="py-8 text-center text-foreground-muted"
                         colSpan={5}
                       >
                         No estimates or transactions recorded yet.
-                      </TableCell>
-                    </TableRow>
+                      </RecordTableCell>
+                    </tr>
                   )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </RecordTable>
             </BudgetTableCard>
             {eventId && canManageCommercials ? (
               <AddFinancialRecordDialog

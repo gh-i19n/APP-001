@@ -47,6 +47,9 @@ public record ProcurementWorkspaceResponse(
         Instant awardedAt,
         UUID awardApprovedBy,
         Instant awardApprovedAt,
+        String recommendationReturnReason,
+        UUID recommendationReturnedBy,
+        Instant recommendationReturnedAt,
         List<CandidateDto> candidates,
         List<ProposalDto> proposals
     ) {
@@ -78,6 +81,9 @@ public record ProcurementWorkspaceResponse(
                 item.getAwardedAt(),
                 item.getAwardApprovedBy(),
                 item.getAwardApprovedAt(),
+                item.getRecommendationReturnReason(),
+                item.getRecommendationReturnedBy(),
+                item.getRecommendationReturnedAt(),
                 view.candidates().stream().map(CandidateDto::from).toList(),
                 view.proposals().stream().map(ProposalDto::from).toList());
         }

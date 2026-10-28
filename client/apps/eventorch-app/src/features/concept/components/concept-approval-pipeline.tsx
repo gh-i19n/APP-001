@@ -24,7 +24,7 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 
 interface ConceptApprovalPipelineProps {
   readonly eventId: string;
@@ -321,10 +321,10 @@ export function ConceptApprovalPipeline({
   if (isLoading) {
     return (
       <div className={cn("space-y-8")}>
-        <Skeleton className={cn("h-56 w-full rounded-xl")} />
+        <LoadingSkeleton className={cn("h-56 w-full rounded-xl")} />
         <div className={cn("grid gap-8 lg:grid-cols-3")}>
-          <Skeleton className={cn("h-96 rounded-xl lg:col-span-2")} />
-          <Skeleton className={cn("h-80 rounded-xl")} />
+          <LoadingSkeleton className={cn("h-96 rounded-xl lg:col-span-2")} />
+          <LoadingSkeleton className={cn("h-80 rounded-xl")} />
         </div>
       </div>
     );

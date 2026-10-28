@@ -9,10 +9,9 @@ import type { StageStepperItem } from "@eventorch/ui/components/stage-stepper";
 import { UserMenu } from "@eventorch/ui/components/user-menu/index";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@eventorch/ui/primitives/sidebar";
+  WorkspaceSidebarLayout,
+  WorkspaceSidebarToggle,
+} from "@eventorch/ui/components/workspace-sidebar";
 
 import { useApprovals } from "@/features/approvals/hooks/use-approvals";
 import { useLogout } from "@/features/authentication/index";
@@ -152,8 +151,20 @@ export function DesignShell({
   }, [designData?.event.slug, eventId, pathname, router]);
 
   return (
-    <SidebarProvider
+    <WorkspaceSidebarLayout
+      sidebar={
+        <EventSidebar
+          active={active}
+          eventId={eventId}
+          openQuestionCount={
+            planningIssues.isSuccess ? openQuestionCount : undefined
+          }
+          canViewControlCentre={canViewControlCentre}
+          stageStates={stageStates}
+        />
+      }
       className={cn("h-svh overflow-hidden bg-background text-foreground")}
+      contentClassName="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background"
     >
       <a
         className={cn(
@@ -164,32 +175,13 @@ export function DesignShell({
       >
         Skip to event workspace
       </a>
-      <EventSidebar
-        active={active}
-        eventId={eventId}
-        openQuestionCount={
-          planningIssues.isSuccess ? openQuestionCount : undefined
-        }
-        canViewControlCentre={canViewControlCentre}
-        stageStates={stageStates}
-      />
-      <SidebarInset
-        className={cn(
-          "flex min-h-0 min-w-0 flex-col bg-background overflow-hidden",
-        )}
-      >
         <header
           className={cn(
             "sticky top-0 z-50 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm",
           )}
         >
           <div className={cn("flex h-14 items-center gap-2 px-3 sm:px-5")}>
-            <SidebarTrigger
-              aria-label="Toggle navigation"
-              className={cn(
-                "shrink-0 bg-surface-subtle text-foreground-muted hover:bg-surface-subtle hover:text-foreground",
-              )}
-            />
+            <WorkspaceSidebarToggle />
 
             <div className={cn("ml-2 min-w-0 flex-1 overflow-hidden")}>
               <EventGlobalSearch className="max-w-xl" />
@@ -352,8 +344,6 @@ export function DesignShell({
             </section>
           )}
         </div>
-      </SidebarInset>
-
       <AppDialog
         className={cn("sm:max-w-5xl")}
         description="Read the frozen Concept package that established this event baseline."
@@ -365,6 +355,6 @@ export function DesignShell({
           <ConceptSummaryPreviewFromJson json={frozenConcept.snapshotJson} />
         ) : null}
       </AppDialog>
-    </SidebarProvider>
+    </WorkspaceSidebarLayout>
   );
 }

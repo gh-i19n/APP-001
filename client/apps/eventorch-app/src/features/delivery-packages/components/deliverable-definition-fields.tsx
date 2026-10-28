@@ -10,18 +10,21 @@ import type {
 } from "@eventorch/api/contracts/coordination-commercial";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Switch } from "@eventorch/ui/primitives/switch";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlGroup,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { SwitchControl } from "@eventorch/ui/components/switch-control";
 
 export interface DeliverableDraft {
   readonly id?: string;
@@ -145,56 +148,64 @@ export function DeliverableDefinitionFields({
   ) => onChange({ ...value, [key]: next });
 
   return (
-    <FieldGroup className="gap-4">
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-name`}>Deliverable name</FieldLabel>
-        <Input
+    <FormControlGroup className="gap-4">
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-name`}>
+          Deliverable name
+        </FormControlLabel>
+        <TextInput
           id={`${idPrefix}-name`}
           value={value.name}
           onChange={(event) => update("name", event.target.value)}
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-description`}>Description</FieldLabel>
-        <Textarea
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-description`}>
+          Description
+        </FormControlLabel>
+        <TextAreaInput
           id={`${idPrefix}-description`}
           value={value.description}
           onChange={(event) => update("description", event.target.value)}
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-criteria`}>
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-criteria`}>
           Acceptance criteria
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id={`${idPrefix}-criteria`}
           value={value.acceptanceCriteria}
           onChange={(event) => update("acceptanceCriteria", event.target.value)}
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-owner`}>Output owner</FieldLabel>
-        <Select
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-owner`}>
+          Output owner
+        </FormControlLabel>
+        <SelectControl
           value={value.ownerPackageMemberId || undefined}
           onValueChange={(owner) => update("ownerPackageMemberId", owner)}
         >
-          <SelectTrigger id={`${idPrefix}-owner`}>
-            <SelectValue placeholder="Choose who prepares this output" />
-          </SelectTrigger>
-          <SelectContent>
+          <SelectControlTrigger id={`${idPrefix}-owner`}>
+            <SelectControlValue placeholder="Choose who prepares this output" />
+          </SelectControlTrigger>
+          <SelectControlContent>
             {ownerOptions.map((owner) => (
-              <SelectItem
+              <SelectControlItem
                 key={owner.packageMemberId}
                 value={owner.packageMemberId}
               >
                 {owner.name}
-              </SelectItem>
+              </SelectControlItem>
             ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-date`}>Due date</FieldLabel>
+          </SelectControlContent>
+        </SelectControl>
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-date`}>
+          Due date
+        </FormControlLabel>
         <DatePicker
           disabled={
             !preparationStartDate ||
@@ -242,31 +253,22 @@ export function DeliverableDefinitionFields({
             {formatEventWindowDate(serviceReadyByDate!)}.
           </InlineNotice>
         ) : null}
-      </Field>
-      <Field orientation="horizontal">
-        <div className="min-w-0 flex-1">
-          <Label htmlFor={`${idPrefix}-deemed`}>
-            Allow auto-accept if left unreviewed
-          </Label>
-          <p className="mt-1 text-xs text-foreground-muted">
-            A submitted output can be accepted automatically after the selected
-            number of days.
-          </p>
-        </div>
-        <Switch
-          id={`${idPrefix}-deemed`}
-          checked={value.deemedAcceptanceEnabled}
-          onCheckedChange={(enabled) =>
-            update("deemedAcceptanceEnabled", enabled)
-          }
-        />
-      </Field>
+      </FormControl>
+      <SwitchControl
+        checked={value.deemedAcceptanceEnabled}
+        description="A submitted output can be accepted automatically after the selected number of days."
+        id={`${idPrefix}-deemed`}
+        label="Allow auto-accept if left unreviewed"
+        onCheckedChange={(enabled) =>
+          update("deemedAcceptanceEnabled", enabled)
+        }
+      />
       {value.deemedAcceptanceEnabled ? (
-        <Field>
-          <FieldLabel htmlFor={`${idPrefix}-days`}>
+        <FormControl>
+          <FormControlLabel htmlFor={`${idPrefix}-days`}>
             Days before auto-accept
-          </FieldLabel>
-          <Input
+          </FormControlLabel>
+          <TextInput
             id={`${idPrefix}-days`}
             min="1"
             type="number"
@@ -275,8 +277,8 @@ export function DeliverableDefinitionFields({
               update("deemedAcceptanceDays", event.target.value)
             }
           />
-        </Field>
+        </FormControl>
       ) : null}
-    </FieldGroup>
+    </FormControlGroup>
   );
 }

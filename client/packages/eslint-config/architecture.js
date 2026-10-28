@@ -6,6 +6,9 @@ const workspaceBoundaries = {
     const filename = context.filename.replaceAll("\\", "/");
     const currentApplication = filename.match(/\/apps\/([^/]+)\/src\//)?.[1];
     const currentPackage = filename.match(/\/packages\/([^/]+)\/src\//)?.[1];
+    const isUiComposition = /\/packages\/ui\/src\/components\//.test(filename);
+    const isUiPrimitiveImplementation =
+      /\/packages\/ui\/src\/primitives\//.test(filename);
     function inspect(node) {
       if (typeof node.source?.value !== "string") return;
       const source = node.source.value;
@@ -13,6 +16,17 @@ const workspaceBoundaries = {
         ? path.resolve(path.dirname(filename), source).replaceAll("\\", "/")
         : source;
       const targetApplication = resolved.match(/\/apps\/([^/]+)\/src\//)?.[1];
+      const importsUiPrimitive =
+        source.startsWith("@eventorch/ui/primitives/") ||
+        resolved.includes("/packages/ui/src/primitives/");
+      const importsRadixPrimitive =
+        source.startsWith("@radix-ui/") || source === "radix-ui";
+      const importsInternalPrimitive =
+        importsUiPrimitive && isUiPrimitiveImplementation;
+      const reexportsPrimitive =
+        (node.type === "ExportNamedDeclaration" ||
+          node.type === "ExportAllDeclaration") &&
+        (importsUiPrimitive || importsRadixPrimitive);
       let message;
       if (
         targetApplication &&
@@ -23,6 +37,13 @@ const workspaceBoundaries = {
       } else if (currentPackage && source.startsWith("@/")) {
         message =
           "Shared packages cannot depend on an application's private alias.";
+      } else if (
+        reexportsPrimitive ||
+        (importsUiPrimitive && !isUiComposition && !importsInternalPrimitive) ||
+        (importsRadixPrimitive && !isUiPrimitiveImplementation)
+      ) {
+        message =
+          "Import shadcn primitives only from @eventorch/ui/components; raw Radix imports belong only in @eventorch/ui/src/primitives implementations. Consumers must use or add a meaningful UI composition, and primitive exports are forbidden.";
       } else if (
         source === "@tabler/icons-react" &&
         currentPackage !== "icons"

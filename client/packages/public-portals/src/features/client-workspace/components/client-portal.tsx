@@ -2,10 +2,13 @@
 
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
+import {
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+} from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -190,11 +193,11 @@ export function ClientPortal({
           aria-busy="true"
           className="max-w-4xl space-y-4"
         >
-          <Skeleton className="h-8 w-2/3" />
-          <Skeleton className="h-4 w-1/3" />
-          <Skeleton className="mt-8 h-24 w-full rounded-lg" />
-          <Skeleton className="h-16 w-full rounded-md" />
-          <Skeleton className="h-16 w-full rounded-md" />
+          <LoadingSkeleton className="h-8 w-2/3" />
+          <LoadingSkeleton className="h-4 w-1/3" />
+          <LoadingSkeleton className="mt-8 h-24 w-full rounded-lg" />
+          <LoadingSkeleton className="h-16 w-full rounded-md" />
+          <LoadingSkeleton className="h-16 w-full rounded-md" />
         </div>
       ) : null}
 
@@ -655,16 +658,16 @@ export function ClientPortal({
                                 },
                               )}
                               {isEditing && selectedDecision ? (
-                                <Field className="pt-3">
-                                  <FieldLabel
+                                <FormControl className="pt-3">
+                                  <FormControlLabel
                                     className="mb-2 block text-sm font-medium text-foreground"
                                     htmlFor={`approval-comment-${approval.id}`}
                                   >
                                     {selectedDecision === "APPROVED"
                                       ? "Approval note (optional)"
                                       : "Explain your response"}
-                                  </FieldLabel>
-                                  <Textarea
+                                  </FormControlLabel>
+                                  <TextAreaInput
                                     aria-invalid={Boolean(formError)}
                                     className="min-h-28 resize-y bg-surface"
                                     id={`approval-comment-${approval.id}`}
@@ -725,7 +728,7 @@ export function ClientPortal({
                                       Cancel
                                     </ActionButton>
                                   </div>
-                                </Field>
+                                </FormControl>
                               ) : null}
                             </div>
                           ) : null}

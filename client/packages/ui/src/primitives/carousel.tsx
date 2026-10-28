@@ -9,7 +9,7 @@ import * as React from "react";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import { cn } from "../lib/utils";
 
-type CarouselApi = UseEmblaCarouselType[1];
+export type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
@@ -237,5 +237,4 @@ export {
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-  type CarouselApi,
 };

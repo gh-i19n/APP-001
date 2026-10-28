@@ -9,16 +9,19 @@ import { supplierApi } from "@/infrastructure/http/supplier-client";
 import { type SupplierProfile } from "@/shared/supplier/types";
 import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
@@ -72,97 +75,105 @@ export default function SupplierProfilePage() {
       </div>
       {profile.data ? (
         <form className="max-w-2xl space-y-5" onSubmit={submit}>
-          <Field>
-            <FieldLabel htmlFor="businessName">Business name</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="businessName">
+              Business name
+            </FormControlLabel>
+            <TextInput
               id="businessName"
               name="businessName"
               defaultValue={profile.data.businessName}
               required
               maxLength={255}
             />
-          </Field>
+          </FormControl>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="category">Main service</FieldLabel>
-              <Select
+            <FormControl>
+              <FormControlLabel htmlFor="category">
+                Main service
+              </FormControlLabel>
+              <SelectControl
                 defaultValue={profile.data.category}
                 name="category"
                 required
               >
-                <SelectTrigger
+                <SelectControlTrigger
                   className="w-full"
                   id="category"
                   variant="surface"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
+                  <SelectControlValue />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {supplierCategories.map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="location">Business location</FieldLabel>
-              <Input
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="location">
+                Business location
+              </FormControlLabel>
+              <TextInput
                 id="location"
                 name="location"
                 defaultValue={profile.data.location}
                 required
                 maxLength={200}
               />
-            </Field>
+            </FormControl>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor="contactEmail">
+            <FormControl>
+              <FormControlLabel htmlFor="contactEmail">
                 Public business email
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="contactEmail"
                 name="contactEmail"
                 type="email"
                 defaultValue={profile.data.contactEmail}
                 required
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="contactPhone">
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="contactPhone">
                 Public business phone
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="contactPhone"
                 name="contactPhone"
                 type="tel"
                 defaultValue={profile.data.contactPhone}
                 required
               />
-            </Field>
+            </FormControl>
           </div>
-          <Field>
-            <FieldLabel htmlFor="website">Website (optional)</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="website">
+              Website (optional)
+            </FormControlLabel>
+            <TextInput
               id="website"
               name="website"
               type="url"
               defaultValue={profile.data.website ?? ""}
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="description">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="description">
               Services and coverage (optional)
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="description"
               name="description"
               rows={4}
               defaultValue={profile.data.description ?? ""}
             />
-          </Field>
+          </FormControl>
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}

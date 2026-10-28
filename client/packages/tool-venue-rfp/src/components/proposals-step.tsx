@@ -3,11 +3,12 @@
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
-import { Separator } from "@eventorch/ui/primitives/separator";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import { Tag } from "@eventorch/ui/components/tag";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS, type VenueCandidate } from "../types";
 
@@ -38,21 +39,21 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
             <span className="text-sm font-medium text-foreground">
               {c.name}
             </span>
-            <Badge variant="secondary" className="text-xs font-normal">
+            <Tag variant="secondary" className="text-xs font-normal">
               {VENUE_TYPE_LABELS[c.type]}
-            </Badge>
+            </Tag>
             {c.rfpSentAt && (
-              <Badge
+              <Tag
                 variant="outline"
                 className="text-xs text-success border-success/30"
               >
                 RFP sent
-              </Badge>
+              </Tag>
             )}
             {c.shortlisted && (
-              <Badge className="text-xs bg-accent text-surface border-accent/20">
+              <Tag className="text-xs bg-accent text-surface border-accent/20">
                 Shortlisted
-              </Badge>
+              </Tag>
             )}
           </div>
           <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -95,10 +96,10 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`pval-${c.id}`} className="text-xs">
+            <FormControlLabel htmlFor={`pval-${c.id}`} className="text-xs">
               Proposal value (£)
-            </Label>
-            <Input
+            </FormControlLabel>
+            <TextInput
               id={`pval-${c.id}`}
               type="number"
               min={0}
@@ -112,10 +113,10 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
             />
           </div>
           <div className="col-span-2 flex flex-col gap-1.5">
-            <Label htmlFor={`pnotes-${c.id}`} className="text-xs">
+            <FormControlLabel htmlFor={`pnotes-${c.id}`} className="text-xs">
               Notes / key differentiators
-            </Label>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id={`pnotes-${c.id}`}
               rows={2}
               placeholder="Includes DDR, AV, breakout rooms…"
@@ -190,9 +191,7 @@ export function ProposalsStep() {
         </div>
       )}
 
-      <Separator />
-
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pt-2">
         <ActionButton
           type="button"
           variant="ghost"

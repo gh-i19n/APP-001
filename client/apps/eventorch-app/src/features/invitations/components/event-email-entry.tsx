@@ -7,11 +7,11 @@ import { useSession } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { ContentPanel, ContentPanelBody } from "@eventorch/ui/components/content-panel";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -100,14 +100,14 @@ export function EventEmailEntry() {
       title="Opening your event"
       description="Checking your account and organization access."
     >
-      <Card className="border border-border bg-surface">
-        <CardContent className="space-y-4 p-6">
+      <ContentPanel className="border border-border bg-surface">
+        <ContentPanelBody className="space-y-4 p-6">
           {error ? (
             <>
-              <Alert variant="destructive">
-                <AlertTitle>Unable to open this event</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+              <InlineNotice tone="danger" role="alert">
+                <InlineNoticeTitle>Unable to open this event</InlineNoticeTitle>
+                <InlineNoticeDescription>{error}</InlineNoticeDescription>
+              </InlineNotice>
               <ActionButton
                 className="w-full"
                 onClick={() =>
@@ -126,8 +126,8 @@ export function EventEmailEntry() {
               Opening your event workspace...
             </div>
           )}
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
     </AuthShell>
   );
 }

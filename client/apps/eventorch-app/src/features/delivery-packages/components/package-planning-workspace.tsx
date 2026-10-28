@@ -88,13 +88,13 @@ import {
   calendarDateToLocalDate,
   formatViewerCalendarDate,
 } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { ScrollArea } from "@eventorch/ui/primitives/scroll-area";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { ScrollableRegion } from "@eventorch/ui/components/workflow-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/primitives/toggle-group";
+  SegmentedControl,
+  SegmentedControlOption,
+} from "@eventorch/ui/components/workflow-controls";
 import {
   applyNodeChanges,
   Background,
@@ -1292,8 +1292,8 @@ function PackagePlanningCanvas({
   if (isLoading) {
     return (
       <div className="flex min-h-96 flex-1 flex-col gap-3 p-4">
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="min-h-64 w-full flex-1" />
+        <LoadingSkeleton className="h-14 w-full" />
+        <LoadingSkeleton className="min-h-64 w-full flex-1" />
       </div>
     );
   }
@@ -1359,7 +1359,7 @@ function PackagePlanningCanvas({
           the toolbar can no longer push its last control off a 1440px screen.
         */}
         <div className="flex shrink-0 items-center gap-2">
-          <ToggleGroup
+          <SegmentedControl
             className="**:data-[slot=toggle-group-item]:h-7 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2 **:data-[slot=toggle-group-item]:text-xs"
             size="sm"
             type="single"
@@ -1367,15 +1367,15 @@ function PackagePlanningCanvas({
             variant="outline"
             onValueChange={(value) => value && setMode(value as WorkspaceMode)}
           >
-            <ToggleGroupItem value="graph">
+            <SegmentedControlOption value="graph">
               <Icon name="Diagram" size={14} />
               Graph
-            </ToggleGroupItem>
-            <ToggleGroupItem value="timeline">
+            </SegmentedControlOption>
+            <SegmentedControlOption value="timeline">
               <Icon name="Calendar" size={14} />
               Timeline
-            </ToggleGroupItem>
-          </ToggleGroup>
+            </SegmentedControlOption>
+          </SegmentedControl>
           {!fullscreen && eventId ? (
             <ActionButton
               type="button"
@@ -1544,7 +1544,7 @@ function PackagePlanningCanvas({
                 <span className="text-xs font-medium text-foreground-muted">
                   Show
                 </span>
-                <ToggleGroup
+                <SegmentedControl
                   aria-label="Show graph layers"
                   className="**:data-[slot=toggle-group-item]:h-8 **:data-[slot=toggle-group-item]:gap-1 **:data-[slot=toggle-group-item]:px-2.5"
                   onValueChange={(next) => {
@@ -1562,29 +1562,29 @@ function PackagePlanningCanvas({
                   value={connectionLayers}
                   variant="outline"
                 >
-                  <ToggleGroupItem
+                  <SegmentedControlOption
                     aria-label="Show package cards and package dependencies"
                     value="packages"
                   >
                     <Icon name="Hierarchy" size={13} />
                     <span className="text-xs">Packages</span>
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
+                  </SegmentedControlOption>
+                  <SegmentedControlOption
                     aria-label="Show service cards and service dependencies"
                     value="services"
                   >
                     <Icon name="Briefcase" size={13} />
                     <span className="text-xs">Services</span>
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
+                  </SegmentedControlOption>
+                  <SegmentedControlOption
                     aria-label="Show services attached to their packages"
                     disabled={!showPackageLayer}
                     value="package-services"
                   >
                     <Icon name="Element3" size={13} />
                     <span className="text-xs">Package services</span>
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                  </SegmentedControlOption>
+                </SegmentedControl>
               </div>
             </div>
           ) : null}
@@ -2021,7 +2021,7 @@ function PackageInspector({
         className={inspectorClassName}
         inert={!hasSelection}
       >
-        <ScrollArea className={inspectorScrollAreaClassName}>
+        <ScrollableRegion className={inspectorScrollAreaClassName}>
           <div className="w-full min-w-0 max-w-full p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -2064,7 +2064,7 @@ function PackageInspector({
                           "No handoff description recorded."}
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        <Badge
+                        <StatusPill
                           className="font-normal"
                           variant={
                             dependency.status === "ACTIVE"
@@ -2075,7 +2075,7 @@ function PackageInspector({
                           }
                         >
                           {PACKAGE_DEPENDENCY_STATUS_LABELS[dependency.status]}
-                        </Badge>
+                        </StatusPill>
                         {dependency.status === "ACTIVE" &&
                         canUpdateServiceDependency ? (
                           <ActionButton
@@ -2114,9 +2114,9 @@ function PackageInspector({
                     <p className="mt-1 break-words text-xs text-foreground-muted">
                       {suggestion.reason}
                     </p>
-                    <Badge className="mt-2" variant="warning">
+                    <StatusPill className="mt-2" variant="warning">
                       {suggestion.confidence.toLowerCase()} confidence
-                    </Badge>
+                    </StatusPill>
                   </div>
                 ))
               ) : (
@@ -2126,7 +2126,7 @@ function PackageInspector({
               )}
             </InspectorSection>
           </div>
-        </ScrollArea>
+        </ScrollableRegion>
       </aside>
     );
   }
@@ -2138,7 +2138,7 @@ function PackageInspector({
         className={inspectorClassName}
         inert={!hasSelection}
       >
-        <ScrollArea className={inspectorScrollAreaClassName}>
+        <ScrollableRegion className={inspectorScrollAreaClassName}>
           <div className="w-full min-w-0 max-w-full p-4">
             {selectedDependency ? (
               <InspectorDetail
@@ -2177,7 +2177,7 @@ function PackageInspector({
               />
             ) : null}
           </div>
-        </ScrollArea>
+        </ScrollableRegion>
       </aside>
     );
   }
@@ -2198,7 +2198,7 @@ function PackageInspector({
       className={inspectorClassName}
       inert={!hasSelection}
     >
-      <ScrollArea className={inspectorScrollAreaClassName}>
+      <ScrollableRegion className={inspectorScrollAreaClassName}>
         <div className="w-full min-w-0 max-w-full p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -2210,9 +2210,9 @@ function PackageInspector({
               </h2>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <Badge className="h-5 px-1.5 py-0 text-xs" variant="outline">
+              <StatusPill className="h-5 px-1.5 py-0 text-xs" variant="outline">
                 {packageProgress(selectedPackage)}%
-              </Badge>
+              </StatusPill>
               <InspectorCloseButton onClick={onClose} />
             </div>
           </div>
@@ -2234,7 +2234,7 @@ function PackageInspector({
             <div className="flex items-baseline justify-between gap-3">
               <dt className="shrink-0 text-foreground-muted">Planning</dt>
               <dd className="truncate text-right font-medium">
-                <Badge
+                <StatusPill
                   className="h-5 px-1.5 py-0 text-xs"
                   variant={planningIncomplete ? "warning" : "success"}
                 >
@@ -2243,13 +2243,13 @@ function PackageInspector({
                       ? "Review required"
                       : "Planning incomplete"
                     : PACKAGE_STATUS_LABELS[selectedPackage.lifecycleStatus]}
-                </Badge>
+                </StatusPill>
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <dt className="shrink-0 text-foreground-muted">Health</dt>
               <dd className="truncate text-right font-medium">
-                <Badge
+                <StatusPill
                   className="h-5 px-1.5 py-0 text-xs"
                   variant={
                     selectedPackage.health === "BLOCKED"
@@ -2260,7 +2260,7 @@ function PackageInspector({
                   }
                 >
                   {PACKAGE_HEALTH_LABELS[selectedPackage.health]}
-                </Badge>
+                </StatusPill>
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
@@ -2412,12 +2412,12 @@ function PackageInspector({
                           {suggestion.reason}
                         </p>
                       </div>
-                      <Badge
+                      <StatusPill
                         className="h-5 shrink-0 px-1.5 py-0 text-xs"
                         variant="warning"
                       >
                         {suggestion.confidence.toLowerCase()}
-                      </Badge>
+                      </StatusPill>
                     </div>
                   </div>
                 );
@@ -2429,7 +2429,7 @@ function PackageInspector({
             )}
           </InspectorSection>
         </div>
-      </ScrollArea>
+      </ScrollableRegion>
     </aside>
   );
 }

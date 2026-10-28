@@ -1,6 +1,9 @@
 "use client";
 
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
 
 import {
   useAssignPackageDecisionOwnerMutation,
@@ -23,16 +26,16 @@ import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Input } from "@eventorch/ui/primitives/input";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 type DecisionDialogState =
@@ -254,7 +257,7 @@ export function PackageDecisionsDependenciesPanel({
 
                   <div className={cn("mt-3")}>
                     {isOpen && canManagePackage ? (
-                      <Select
+                      <SelectControl
                         disabled={mutationPending}
                         value={decision.ownerPackageMemberId}
                         onValueChange={(nextOwnerId) =>
@@ -274,20 +277,20 @@ export function PackageDecisionsDependenciesPanel({
                           )
                         }
                       >
-                        <SelectTrigger className={cn("w-full text-xs")}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
+                        <SelectControlTrigger className={cn("w-full text-xs")}>
+                          <SelectControlValue />
+                        </SelectControlTrigger>
+                        <SelectControlContent>
                           {coordinators.map((coordinator) => (
-                            <SelectItem
+                            <SelectControlItem
                               key={coordinator.packageMemberId}
                               value={coordinator.packageMemberId}
                             >
                               {coordinator.name} — {coordinator.responsibility}
-                            </SelectItem>
+                            </SelectControlItem>
                           ))}
-                        </SelectContent>
-                      </Select>
+                        </SelectControlContent>
+                      </SelectControl>
                     ) : (
                       <p className={cn("m-0 text-xs text-foreground-muted")}>
                         Owner:{" "}
@@ -409,7 +412,7 @@ export function PackageDecisionsDependenciesPanel({
                             "No handoff requirement was recorded."}
                         </p>
                       </div>
-                      <Badge
+                      <StatusPill
                         className={cn(
                           "h-5 shrink-0 px-1.5 py-0 text-xs font-normal",
                         )}
@@ -422,7 +425,7 @@ export function PackageDecisionsDependenciesPanel({
                         }
                       >
                         {PACKAGE_DEPENDENCY_STATUS_LABELS[dependency.status]}
-                      </Badge>
+                      </StatusPill>
                     </div>
 
                     <p className={cn("m-0 mt-3 text-xs text-foreground-muted")}>
@@ -501,46 +504,46 @@ export function PackageDecisionsDependenciesPanel({
       >
         {dialog?.kind === "create" ? (
           <div className={cn("space-y-4")}>
-            <Field className={cn("")}>
-              <FieldLabel htmlFor="package-decision-title">
+            <FormControl className={cn("")}>
+              <FormControlLabel htmlFor="package-decision-title">
                 Decision needed
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="package-decision-title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
               />
-            </Field>
-            <Field className={cn("")}>
-              <FieldLabel htmlFor="package-decision-context">
+            </FormControl>
+            <FormControl className={cn("")}>
+              <FormControlLabel htmlFor="package-decision-context">
                 Why it matters
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-decision-context"
                 value={context}
                 onChange={(event) => setContext(event.target.value)}
               />
-            </Field>
-            <Field className={cn("")}>
-              <FieldLabel>Decision owner</FieldLabel>
-              <Select value={ownerId} onValueChange={setOwnerId}>
-                <SelectTrigger className={cn("w-full")}>
-                  <SelectValue placeholder="Choose service coordinator" />
-                </SelectTrigger>
-                <SelectContent>
+            </FormControl>
+            <FormControl className={cn("")}>
+              <FormControlLabel>Decision owner</FormControlLabel>
+              <SelectControl value={ownerId} onValueChange={setOwnerId}>
+                <SelectControlTrigger className={cn("w-full")}>
+                  <SelectControlValue placeholder="Choose service coordinator" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {coordinators.map((coordinator) => (
-                    <SelectItem
+                    <SelectControlItem
                       key={coordinator.packageMemberId}
                       value={coordinator.packageMemberId}
                     >
                       {coordinator.name} — {coordinator.responsibility}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field className={cn("")}>
-              <FieldLabel>Needed by</FieldLabel>
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
+            <FormControl className={cn("")}>
+              <FormControlLabel>Needed by</FormControlLabel>
               <DatePicker
                 disabled={!packageWindowIsSet || !eventStartDate}
                 maxDate={latestDecisionDate}
@@ -565,7 +568,7 @@ export function PackageDecisionsDependenciesPanel({
                   {`Choose a date from ${formatEventWindowDate(deliveryPackage.targetStartDate!)} through ${formatEventWindowDate(latestDecisionDate ?? deliveryPackage.targetEndDate!)}.`}
                 </InlineNotice>
               ) : null}
-            </Field>
+            </FormControl>
           </div>
         ) : dialog ? (
           <div className={cn("space-y-3")}>
@@ -574,18 +577,18 @@ export function PackageDecisionsDependenciesPanel({
                 ? "Record the choice the package team will now follow."
                 : "Explain why this choice is no longer required."}
             </InlineNotice>
-            <Field className={cn("")}>
-              <FieldLabel htmlFor="package-decision-resolution">
+            <FormControl className={cn("")}>
+              <FormControlLabel htmlFor="package-decision-resolution">
                 {dialog.kind === "decide"
                   ? "Decision outcome"
                   : "Waiver reason"}
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-decision-resolution"
                 value={resolution}
                 onChange={(event) => setResolution(event.target.value)}
               />
-            </Field>
+            </FormControl>
           </div>
         ) : null}
       </AppDialog>

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { CarouselApi } from "@eventorch/ui/primitives/carousel";
+import type { EmblaCarouselType } from "embla-carousel";
 import type { EmblaOptionsType, EmblaPluginType } from "embla-carousel";
 import {
   ChangeEventHandler,
@@ -91,7 +91,7 @@ declare global {
     thumbsSwiper?: null;
     breakpoints?: Record<string | number, unknown>;
     freeMode?: boolean;
-    onSwiperInit?: (api: CarouselApi) => void;
+    onSwiperInit?: (api: EmblaCarouselType) => void;
   }
 
   interface AuthCarouselProperties {

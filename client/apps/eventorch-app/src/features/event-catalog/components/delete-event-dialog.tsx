@@ -12,28 +12,15 @@ import type {
 } from "@eventorch/api/contracts/orchestration";
 import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
+import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import {
-  ActionButton,
-  ActionButton as Button,
-} from "@eventorch/ui/components/action-button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@eventorch/ui/primitives/alert-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import type { MouseEvent } from "react";
 import { useState } from "react";
 
 type EventAction = "close" | "cancel" | "delete";
@@ -119,9 +106,8 @@ export function DeleteEventDialog({
       ? permissions.includes("MANAGE_TEAM")
       : permissions.includes("APPROVE_PLAN");
 
-  const handleConfirm = async (event: MouseEvent<HTMLButtonElement>) => {
+  const handleConfirm = async () => {
     // Keep the confirmation open until the server confirms the transition.
-    event.preventDefault();
     if (isLoading) return;
     try {
       if (config.action === "delete") {
@@ -151,8 +137,8 @@ export function DeleteEventDialog({
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ActionMenuRoot>
+        <ActionMenuTrigger asChild>
           <Button
             aria-label={`More actions for ${eventName}`}
             className="size-9 text-foreground-muted transition-colors hover:bg-surface-hover hover:text-foreground"
@@ -162,9 +148,9 @@ export function DeleteEventDialog({
           >
             <Icon name="MoreHorizontal" size={16} />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={4}>
-          <DropdownMenuItem
+        </ActionMenuTrigger>
+        <ActionMenuContent align="end" sideOffset={4}>
+          <ActionMenuItem
             onSelect={(event) => {
               event.preventDefault();
               setDialogOpen(true);
@@ -173,38 +159,24 @@ export function DeleteEventDialog({
           >
             <Icon name={config.icon} size={14} />
             {config.triggerLabel}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </ActionMenuItem>
+        </ActionMenuContent>
+      </ActionMenuRoot>
 
-      <AlertDialog
+      <ConfirmDialog
         onOpenChange={(open) => {
           if (!isLoading) setDialogOpen(open);
         }}
         open={dialogOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{config.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {config.description(eventName)}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLoading}>Cancel</AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <ActionButton
-                type="button"
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                disabled={isLoading}
-                onClick={(event) => void handleConfirm(event)}
-              >
-                {isLoading ? "Processing…" : config.confirmText}
-              </ActionButton>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={config.title}
+        description={config.description(eventName)}
+        confirmLabel={config.confirmText}
+        cancelLabel="Cancel"
+        destructive={config.action !== "close"}
+        isPending={isLoading}
+        pendingLabel="Processing…"
+        onConfirm={() => void handleConfirm()}
+      />
     </>
   );
 }

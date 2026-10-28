@@ -13,17 +13,21 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Avatar, AvatarFallback } from "@eventorch/ui/primitives/avatar";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  FormControl,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useState } from "react";
 
 interface PackageTeamPanelProps {
@@ -135,9 +139,9 @@ export function PackageTeamPanel({
             ) : (
               <>
                 View delivery team
-                <Badge className={cn("ml-1")} variant="info">
+                <StatusPill className={cn("ml-1")} variant="info">
                   {packageTeam.length}
-                </Badge>
+                </StatusPill>
               </>
             )}
           </ActionButton>
@@ -201,34 +205,36 @@ export function PackageTeamPanel({
         }}
       >
         {editing ? (
-          <FieldGroup>
-            <Field>
-              <FieldLabel>Person</FieldLabel>
-              <Select value={teamMemberId} onValueChange={selectPerson}>
-                <SelectTrigger className={cn("w-full")}>
-                  <SelectValue placeholder="Choose from the event team" />
-                </SelectTrigger>
-                <SelectContent>
+          <FormControlGroup>
+            <FormControl>
+              <FormControlLabel>Person</FormControlLabel>
+              <SelectControl value={teamMemberId} onValueChange={selectPerson}>
+                <SelectControlTrigger className={cn("w-full")}>
+                  <SelectControlValue placeholder="Choose from the event team" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {eventTeam.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
+                    <SelectControlItem key={member.id} value={member.id}>
                       {member.name}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>Package authority</FieldLabel>
-              <Select
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
+            <FormControl>
+              <FormControlLabel>Package authority</FormControlLabel>
+              <SelectControl
                 value={role}
                 onValueChange={(value) => setRole(value as PackageTeamRole)}
               >
-                <SelectTrigger className={cn("w-full")}>
-                  <SelectValue>{PACKAGE_TEAM_ROLE_LABELS[role]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
+                <SelectControlTrigger className={cn("w-full")}>
+                  <SelectControlValue>
+                    {PACKAGE_TEAM_ROLE_LABELS[role]}
+                  </SelectControlValue>
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {PACKAGE_ROLES.map((option) => (
-                    <SelectItem key={option} value={option}>
+                    <SelectControlItem key={option} value={option}>
                       <div className={cn("flex flex-col items-start gap-0.5")}>
                         <span className={cn("text-sm text-foreground")}>
                           {PACKAGE_TEAM_ROLE_LABELS[option]}
@@ -237,23 +243,23 @@ export function PackageTeamPanel({
                           {PACKAGE_TEAM_ROLE_DESCRIPTIONS[option]}
                         </span>
                       </div>
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="package-team-responsibility">
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="package-team-responsibility">
                 Responsibility in this package
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="package-team-responsibility"
                 onChange={(event) => setResponsibility(event.target.value)}
                 placeholder="For example: coordinates venue access and site readiness"
                 value={responsibility}
               />
-            </Field>
-          </FieldGroup>
+            </FormControl>
+          </FormControlGroup>
         ) : rows.length ? (
           <ul
             aria-label="Package delivery team members"
@@ -269,15 +275,13 @@ export function PackageTeamPanel({
                 key={packageMember.id}
               >
                 <div className={cn("flex min-w-0 items-start gap-3")}>
-                  <Avatar className={cn("size-10 border border-border")}>
-                    <AvatarFallback
-                      className={cn(
-                        "bg-primary-subtle text-xs font-semibold text-primary",
-                      )}
-                    >
-                      {person?.initials ?? "—"}
-                    </AvatarFallback>
-                  </Avatar>
+                  <MemberAvatar
+                    className={cn("size-10 border border-border")}
+                    decorative
+                    fallbackClassName="bg-primary-subtle text-xs font-semibold text-primary"
+                    initials={person?.initials ?? "—"}
+                    name={person?.name ?? "Unknown team member"}
+                  />
                   <div className={cn("min-w-0")}>
                     <p className={cn("font-medium text-foreground")}>
                       {person?.name ?? "Unknown team member"}

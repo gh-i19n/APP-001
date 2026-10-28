@@ -20,9 +20,11 @@ import { FactPanel } from "@eventorch/ui/components/fact-panel";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { ActionBanner } from "@eventorch/ui/components/action-banner";
+import { PlanningChecklistIllustration } from "@eventorch/ui/illustrations/planning-checklist-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 function formatPlanningDeadline(value: string | null): string | null {
   if (!value) return null;
@@ -245,7 +247,7 @@ export function EventOverviewPageBody({
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span>{event.name}</span>
             {event.isDatePast ? (
-              <Badge variant="danger">Past event</Badge>
+              <StatusPill variant="danger">Past event</StatusPill>
             ) : null}
           </span>
         }
@@ -295,29 +297,14 @@ export function EventOverviewPageBody({
           variant="tiles"
         />
         <section aria-labelledby="overview-next-action" className={cn("my-8")}>
-          <div
-            className={cn(
-              "p-6 sm:p-8 rounded-xl bg-primary-subtle border border-border",
-            )}
-          >
-            <p className={cn("text-xs font-medium text-primary")}>Next step</p>
-            <h2
-              className={cn(
-                "mt-3 max-w-3xl text-2xl font-medium tracking-tight text-foreground",
-              )}
-              id="overview-next-action"
-            >
-              {primaryAction.title}
-            </h2>
-            <p
-              className={cn(
-                "mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted font-light",
-              )}
-            >
-              {primaryAction.description}
-            </p>
-            <div className={cn("mt-6")}>
-              {primaryAction.onClick ? (
+          <ActionBanner
+            eyebrow="Next step"
+            title={primaryAction.title}
+            titleId="overview-next-action"
+            description={primaryAction.description}
+            illustration={<PlanningChecklistIllustration />}
+            actions={
+              primaryAction.onClick ? (
                 <EventActionGuard
                   action="EDIT_CONCEPT"
                   eventId={eventId}
@@ -371,9 +358,9 @@ export function EventOverviewPageBody({
                 >
                   {primaryAction.label}
                 </ActionButton>
-              )}
-            </div>
-
+              )
+            }
+          >
             {showInviteQueueItem && teamCount === 0 ? (
               <EventActionGuard
                 action="MANAGE_TEAM"
@@ -422,7 +409,7 @@ export function EventOverviewPageBody({
                 </ActionButton>
               </div>
             ) : null}
-          </div>
+          </ActionBanner>
         </section>
         <StakeholderOverview
           client={event.corporateClient}

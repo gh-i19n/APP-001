@@ -17,16 +17,15 @@ import {
 } from "@eventorch/ui/components/typography";
 import { formatViewerDateTime } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { ScrollArea } from "@eventorch/ui/primitives/scroll-area";
-import { Separator } from "@eventorch/ui/primitives/separator";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { ScrollableRegion } from "@eventorch/ui/components/workflow-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -229,7 +228,7 @@ function DocumentBlockView({
         <h3 className="m-0 text-lg font-semibold tracking-tight text-foreground">
           {block.text}
         </h3>
-        <Separator className="mt-3" />
+        <div aria-hidden="true" className="mt-3 border-b border-border" />
       </section>
     );
   }
@@ -315,10 +314,10 @@ export function DocumentViewerView() {
         ) : documentQuery.isLoading || !doc ? (
           <div className="space-y-6">
             <div className="space-y-3">
-              <Skeleton className="h-8 w-2/5" />
-              <Skeleton className="h-4 w-1/3" />
+              <LoadingSkeleton className="h-8 w-2/5" />
+              <LoadingSkeleton className="h-4 w-1/3" />
             </div>
-            <Skeleton className="h-[70vh] w-full rounded-xl" />
+            <LoadingSkeleton className="h-[70vh] w-full rounded-xl" />
           </div>
         ) : (
           <>
@@ -337,9 +336,9 @@ export function DocumentViewerView() {
               className=""
               description={
                 <span className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary">
+                  <StatusPill variant="secondary">
                     {DOCUMENT_TYPE_LABEL[doc.documentType] ?? doc.documentType}
-                  </Badge>
+                  </StatusPill>
                   <span>{formatSize(doc.sizeBytes)}</span>
                   <span aria-hidden="true">·</span>
                   <span>Added {formatDate(doc.uploadedAt, viewerTime)}</span>
@@ -356,20 +355,22 @@ export function DocumentViewerView() {
             />
 
             <div className="mt-12">
-              <Card className="min-w-0 overflow-hidden p-0">
-                <CardHeader className="flex flex-wrap items-center justify-between px-5 py-4">
+              <ContentPanel className="min-w-0 overflow-hidden p-0">
+                <ContentPanelHeader className="flex flex-wrap items-center justify-between px-5 py-4">
                   <div>
-                    <CardTitle className="text-base">Preview</CardTitle>
-                    <CardDescription className="mt-1 text-xs">
+                    <ContentPanelTitle className="text-base">
+                      Preview
+                    </ContentPanelTitle>
+                    <ContentPanelDescription className="mt-1 text-xs">
                       {isPdf
                         ? "Original PDF layout"
                         : hasTextPreview
                           ? "Extracted text view"
                           : "Original file download"}
-                    </CardDescription>
+                    </ContentPanelDescription>
                   </div>
-                  <Badge variant="outline">Read only</Badge>
-                </CardHeader>
+                  <StatusPill variant="outline">Read only</StatusPill>
+                </ContentPanelHeader>
 
                 {contentQuery.isError ? (
                   <InlineNotice
@@ -381,10 +382,10 @@ export function DocumentViewerView() {
                   </InlineNotice>
                 ) : contentQuery.isLoading ? (
                   <div className="space-y-4 p-5">
-                    <Skeleton className="h-5 w-1/3" />
-                    <Skeleton className="h-5 w-4/5" />
-                    <Skeleton className="h-5 w-2/3" />
-                    <Skeleton className="h-96 w-full" />
+                    <LoadingSkeleton className="h-5 w-1/3" />
+                    <LoadingSkeleton className="h-5 w-4/5" />
+                    <LoadingSkeleton className="h-5 w-2/3" />
+                    <LoadingSkeleton className="h-96 w-full" />
                   </div>
                 ) : isPdf && objectUrl ? (
                   <iframe
@@ -393,7 +394,7 @@ export function DocumentViewerView() {
                     title={`Preview of ${doc.filename}`}
                   />
                 ) : hasTextPreview ? (
-                  <ScrollArea className="h-[min(72vh,780px)] bg-surface-subtle">
+                  <ScrollableRegion className="h-[min(72vh,780px)] bg-surface-subtle">
                     <article className="mx-auto my-4 min-h-224 max-w-208 bg-surface px-6 py-10 shadow-xl sm:my-8 sm:px-14 sm:py-14">
                       {blocks.map((block, index) => (
                         <DocumentBlockView
@@ -403,7 +404,7 @@ export function DocumentViewerView() {
                         />
                       ))}
                     </article>
-                  </ScrollArea>
+                  </ScrollableRegion>
                 ) : (
                   <EmptyState
                     className="min-h-80 rounded-none border-0"
@@ -423,7 +424,7 @@ export function DocumentViewerView() {
                     }
                   />
                 )}
-              </Card>
+              </ContentPanel>
             </div>
           </>
         )}

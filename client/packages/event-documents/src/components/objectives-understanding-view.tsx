@@ -7,7 +7,11 @@ import {
 import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Card, CardContent, CardHeader } from "@eventorch/ui/primitives/card";
+import {
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+} from "@eventorch/ui/components/content-panel";
 
 interface ObjectivesUnderstandingViewProperties {
   /**
@@ -109,8 +113,8 @@ export function ObjectivesUnderstandingView({
   const hasExtra = Object.values(extra).some(hasValue);
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="flex! flex-col gap-1 px-5 pb-1 pt-5">
+    <ContentPanel className="gap-0 overflow-hidden py-0">
+      <ContentPanelHeader className="flex! flex-col gap-1 px-5 pb-1 pt-5">
         <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <Icon
             aria-hidden
@@ -123,9 +127,9 @@ export function ObjectivesUnderstandingView({
         <p className="m-0 text-[13px] leading-relaxed text-foreground-muted">
           {primary ?? "Not captured in the brief."}
         </p>
-      </CardHeader>
+      </ContentPanelHeader>
 
-      <CardContent className="space-y-6 px-5 pb-5 pt-5">
+      <ContentPanelBody className="space-y-6 px-5 pb-5 pt-5">
         {secondary.length > 0 ? (
           <ObjectiveBlock icon="Diagram" label="Supporting objectives">
             <ul className="m-0 list-none space-y-2 p-0">
@@ -169,7 +173,7 @@ export function ObjectivesUnderstandingView({
         ) : null}
 
         {hasExtra ? <UnderstandingFieldList value={extra} /> : null}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

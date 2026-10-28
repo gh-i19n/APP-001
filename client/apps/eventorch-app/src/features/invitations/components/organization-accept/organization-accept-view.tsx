@@ -9,17 +9,17 @@ import { useSession } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlDescription,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -114,13 +114,13 @@ export function AcceptOrganizationInvitationView({
         </header>
 
         <form onSubmit={submit}>
-          <FieldGroup className="gap-5">
+          <FormControlGroup className="gap-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="org-invite-first-name">
+              <FormControl>
+                <FormControlLabel htmlFor="org-invite-first-name">
                   First name
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="org-invite-first-name"
                   autoComplete="given-name"
                   placeholder="First name"
@@ -128,12 +128,12 @@ export function AcceptOrganizationInvitationView({
                   value={firstName}
                   onChange={(event) => setFirstName(event.target.value)}
                 />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="org-invite-last-name">
+              </FormControl>
+              <FormControl>
+                <FormControlLabel htmlFor="org-invite-last-name">
                   Last name
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="org-invite-last-name"
                   autoComplete="family-name"
                   placeholder="Last name"
@@ -141,15 +141,15 @@ export function AcceptOrganizationInvitationView({
                   value={lastName}
                   onChange={(event) => setLastName(event.target.value)}
                 />
-              </Field>
+              </FormControl>
             </div>
-            <Field>
-              <FieldLabel htmlFor="org-invite-email">Email</FieldLabel>
-              <Input id="org-invite-email" value={invitation.email} disabled />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="org-invite-password">Password</FieldLabel>
-              <Input
+            <FormControl>
+              <FormControlLabel htmlFor="org-invite-email">Email</FormControlLabel>
+              <TextInput id="org-invite-email" value={invitation.email} disabled />
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="org-invite-password">Password</FormControlLabel>
+              <TextInput
                 id="org-invite-password"
                 type="password"
                 autoComplete="new-password"
@@ -159,17 +159,17 @@ export function AcceptOrganizationInvitationView({
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
-              <FieldDescription>
+              <FormControlDescription>
                 Create a password with at least 8 characters, or enter your
                 existing Eventorch account password.
-              </FieldDescription>
-            </Field>
+              </FormControlDescription>
+            </FormControl>
             {error ? (
-              <Alert variant="destructive" role="alert">
+              <InlineNotice tone="danger" role="alert">
                 <Icon name="AlertCircle" size={16} />
-                <AlertTitle>Could not accept invitation</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
+                <InlineNoticeTitle>Could not accept invitation</InlineNoticeTitle>
+                <InlineNoticeDescription>{error}</InlineNoticeDescription>
+              </InlineNotice>
             ) : null}
             <ActionButton
               type="submit"
@@ -184,7 +184,7 @@ export function AcceptOrganizationInvitationView({
             >
               {accept.isPending ? "Joining…" : "Accept invitation"}
             </ActionButton>
-          </FieldGroup>
+          </FormControlGroup>
         </form>
       </section>
     </main>

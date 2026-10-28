@@ -6,7 +6,7 @@ import {
 } from "@eventorch/event-documents/components/understanding-field-list";
 import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { Tag } from "@eventorch/ui/components/tag";
 
 interface StakeholdersUnderstandingViewProperties {
   /**
@@ -162,10 +162,10 @@ export function StakeholdersUnderstandingView({
                 </p>
               </div>
               {decides ? (
-                <Badge className="gap-1.5 px-3" variant="primary">
+                <Tag className="gap-1.5 px-3" variant="primary">
                   <Icon name="TickCircle" size={12} />
                   Decision maker
-                </Badge>
+                </Tag>
               ) : null}
             </div>
             {involvement ? (

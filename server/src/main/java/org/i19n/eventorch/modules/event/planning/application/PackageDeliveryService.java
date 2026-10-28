@@ -647,13 +647,21 @@ public class PackageDeliveryService {
             .lockEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
             || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
             throw new IllegalStateException(
-                "A closed or cancelled provider service can no longer be edited.");
+                "An accepted, closed or cancelled provider service can no longer be edited.");
         }
         if (command.name() == null || command.name().isBlank()
             || command.brief() == null || command.brief().isBlank()) {
             throw new IllegalArgumentException("Engagement name and provider brief are required.");
+        }
+        boolean scopeChanged = !command.name().trim().equals(engagement.getName())
+            || !command.brief().trim().equals(engagement.getBrief());
+        if (scopeChanged && procurementPort.findActiveRfpByEngagementId(engagementId)
+            .filter(rfp -> rfp.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.ProcurementRfpStatus.DRAFT)
+            .isPresent()) {
+            throw new IllegalStateException("This service has an issued supplier request. Its name and brief cannot change while suppliers are working from that scope. Ask the Lead Planner to review the required change.");
         }
         UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
         ServiceSourcingRoute requestedRoute = command.sourcingRoute() == null
@@ -853,9 +861,10 @@ public class PackageDeliveryService {
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
             || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
             throw new IllegalStateException(
-                "A closed or cancelled provider service keeps its recorded coordinator.");
+                "An accepted, closed or cancelled provider service keeps its recorded coordinator.");
         }
         UUID previousCoordinatorId = engagement.getCoordinatorPackageMemberId();
         PackageTaskOwner coordinator = requireServiceCoordinator(
@@ -896,6 +905,7 @@ public class PackageDeliveryService {
             .findEngagementByIdAndPackageId(engagementId, packageId)
             .orElseThrow(() -> new NoSuchElementException("Service engagement not found."));
         if (engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
+            || engagement.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
             || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED) {
             throw new IllegalStateException("A completed provider service cannot be cancelled.");
         }

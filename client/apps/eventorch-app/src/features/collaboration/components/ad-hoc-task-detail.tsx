@@ -9,17 +9,20 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuGroup,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 /**
@@ -123,7 +126,7 @@ export function AdHocTaskDetail({
           </h2>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Badge
+          <StatusPill
             variant={
               done
                 ? "successOutline"
@@ -133,9 +136,9 @@ export function AdHocTaskDetail({
             }
           >
             {statusLabel}
-          </Badge>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          </StatusPill>
+          <ActionMenuRoot>
+            <ActionMenuTrigger asChild>
               <ActionButton
                 ariaLabel="More task actions"
                 isIconOnly
@@ -144,10 +147,10 @@ export function AdHocTaskDetail({
                 type="button"
                 variant="outline"
               />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                <DropdownMenuItem
+            </ActionMenuTrigger>
+            <ActionMenuContent align="end">
+              <ActionMenuGroup>
+                <ActionMenuItem
                   onClick={() => {
                     setEditTitle(item.title);
                     setEditDescription(item.description ?? "");
@@ -156,15 +159,15 @@ export function AdHocTaskDetail({
                   }}
                 >
                   Edit task
-                </DropdownMenuItem>
+                </ActionMenuItem>
                 {done ? null : (
-                  <DropdownMenuItem onClick={() => setBlockDialogOpen(true)}>
+                  <ActionMenuItem onClick={() => setBlockDialogOpen(true)}>
                     Mark blocked
-                  </DropdownMenuItem>
+                  </ActionMenuItem>
                 )}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </ActionMenuGroup>
+            </ActionMenuContent>
+          </ActionMenuRoot>
         </div>
       </header>
       {item.description ? (
@@ -252,11 +255,11 @@ export function AdHocTaskDetail({
               setStatus("BLOCKED", blockedReason.trim());
           }}
         >
-          <Field>
-            <FieldLabel htmlFor="task-blocked-reason">
+          <FormControl>
+            <FormControlLabel htmlFor="task-blocked-reason">
               What is stopping this work?
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="task-blocked-reason"
               autoFocus
               className="min-h-24"
@@ -264,7 +267,7 @@ export function AdHocTaskDetail({
               placeholder="Describe the blocker"
               value={blockedReason}
             />
-          </Field>
+          </FormControl>
           <div className="flex justify-end gap-2">
             <ActionButton
               onClick={() => setBlockDialogOpen(false)}
@@ -289,32 +292,34 @@ export function AdHocTaskDetail({
         title="Edit task"
       >
         <form className="flex flex-col gap-4" onSubmit={saveDetails}>
-          <Field>
-            <FieldLabel htmlFor="task-title">Task title</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="task-title">Task title</FormControlLabel>
+            <TextInput
               id="task-title"
               onChange={(event) => setEditTitle(event.target.value)}
               value={editTitle}
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="task-description">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="task-description">
               What does done look like?
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="task-description"
               onChange={(event) => setEditDescription(event.target.value)}
               value={editDescription}
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="task-due-date">Due date</FieldLabel>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="task-due-date">
+              Due date
+            </FormControlLabel>
             <DatePicker
               onChange={setEditDueDate}
               placeholder="Select due date"
               value={editDueDate}
             />
-          </Field>
+          </FormControl>
           <div className="flex justify-end gap-2">
             <ActionButton
               onClick={() => setEditDialogOpen(false)}

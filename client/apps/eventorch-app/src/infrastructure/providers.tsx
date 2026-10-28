@@ -4,7 +4,7 @@ import { ReactQueryProvider } from "@/infrastructure/query/query-provider";
 import { SessionProvider } from "@/infrastructure/session/index";
 import "@/infrastructure/tools/register-tools";
 import { ViewerTimeProvider } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Toaster } from "@eventorch/ui/primitives/sonner";
+import { AppToaster } from "@eventorch/ui/components/app-toaster";
 import { ThemeProvider } from "next-themes";
 import { ReactNode } from "react";
 
@@ -25,7 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
               descriptions can contain rich React content from existing
               InlineNotice call sites, including mutation-driven controls.
             */}
-            <Toaster />
+            <AppToaster />
           </ReactQueryProvider>
         </ViewerTimeProvider>
       </SessionProvider>

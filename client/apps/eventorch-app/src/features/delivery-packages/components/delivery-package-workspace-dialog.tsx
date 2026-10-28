@@ -1,11 +1,12 @@
 "use client";
 
-import { useUpdateTask } from "@/features/collaboration/hooks/use-collaboration";
+import {
+  useUpdateTask } from "@/features/collaboration/hooks/use-collaboration";
 import { AcceptPackageFlow } from "@/features/delivery-packages/components/accept-package-flow";
 import {
   AddPackageRecordDialog,
   type PackageRecordKind,
-} from "@/features/delivery-packages/components/add-package-record-dialog";
+  } from "@/features/delivery-packages/components/add-package-record-dialog";
 import { EditPackageBudgetDialog } from "@/features/delivery-packages/components/edit-package-budget-dialog";
 import { EditPackageDeliverableDialog } from "@/features/delivery-packages/components/edit-package-deliverable-dialog";
 import { EditPackageTaskDialog } from "@/features/delivery-packages/components/edit-package-task-dialog";
@@ -27,36 +28,36 @@ import {
   useTransitionDeliveryPackageMutation,
   useUpdateDeliveryPackageSetupMutation,
   useWaivePackageDeliverableMutation,
-} from "@/features/delivery-packages/hooks/use-planning";
+  } from "@/features/delivery-packages/hooks/use-planning";
 import {
   formatEventWindowDate,
   needsCommercialAgreement,
   readinessActionCopy,
   type PackageReadinessCheck,
   type PackageReadinessCode,
-} from "@/features/delivery-packages/utilities/package-readiness-action";
+  } from "@/features/delivery-packages/utilities/package-readiness-action";
 import {
   latestPackageReadyDate,
   packageEventCoverageLabel,
-} from "@/features/delivery-packages/utilities/package-schedule-phase";
+  } from "@/features/delivery-packages/utilities/package-schedule-phase";
 import {
   packageExecutionOwners,
   packageServiceCoordinators,
-} from "@/features/delivery-packages/utilities/package-team-options";
+  } from "@/features/delivery-packages/utilities/package-team-options";
 import {
   BUDGET_TREATMENT_LABELS,
   DELIVERY_STRATEGY_LABELS,
   PACKAGE_HEALTH_LABELS,
   serviceStatusLabel,
-} from "@/features/delivery-packages/utilities/planner-language";
+  } from "@/features/delivery-packages/utilities/planner-language";
 import {
   useEventAuthorization,
   useStageReadiness,
-} from "@/features/event-workspace/hooks/use-planner-event";
+  } from "@/features/event-workspace/hooks/use-planner-event";
 import {
   DeliverableReasonDialog,
   type DeliverableReasonKind,
-} from "@/features/procurement/components/rfp-builder/deliverable-reason-dialog";
+  } from "@/features/procurement/components/rfp-builder/deliverable-reason-dialog";
 import { ServiceDeliverablesPanel } from "@/features/procurement/components/rfp-builder/service-deliverables-panel";
 import { CancelProviderServiceDialog } from "@/features/service-engagements/components/cancel-provider-service-dialog";
 import { EditProviderServiceDialog } from "@/features/service-engagements/components/edit-provider-service-dialog";
@@ -66,7 +67,7 @@ import { useSession } from "@/infrastructure/session/index";
 import {
   canEventAction,
   canPackage,
-} from "@eventorch/api/access/event-authorization";
+  } from "@eventorch/api/access/event-authorization";
 import type {
   DeliveryPackage,
   DeliveryStrategy,
@@ -75,78 +76,72 @@ import type {
   PackageDeliverable,
   PackageHealth,
   PackageTask,
-} from "@eventorch/api/contracts/coordination-commercial";
+  } from "@eventorch/api/contracts/coordination-commercial";
 import type { EventTeamMemberResponse } from "@eventorch/api/contracts/corporate-planning";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import { AttentionNeededIllustration } from "@eventorch/ui/illustrations/attention-needed-illustration";
 import { EmptyReviewQueueIllustration } from "@eventorch/ui/illustrations/empty-review-queue-illustration";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
-import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
+import { cn,
+  formatCurrency } from "@eventorch/ui/lib/utils";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
+  DisclosureGroup,
+  DisclosureContent,
+  DisclosureItem,
+  DisclosureTrigger,
+  } from "@eventorch/ui/components/disclosure-group";
+
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
+  ContentPanel,
+  ContentPanelAction,
+  ContentPanelBody,
+  ContentPanelDescription,
+  ContentPanelHeader,
+  ContentPanelTitle,
+  } from "@eventorch/ui/components/content-panel";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+  } from "@eventorch/ui/components/menu-composition";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/primitives/dialog";
+  FormControl,
+  FormControlGroup,
+  FormControlLabel,
+  } from "@eventorch/ui/components/form-controls";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
-import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/primitives/field";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+  } from "@eventorch/ui/components/select-control";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -691,7 +686,7 @@ export function DeliveryPackageWorkspaceDialog({
       (!taskWorkReleased && canPrepareTask)
     ) {
       return (
-        <Select
+        <SelectControl
           disabled={updateTask.isPending}
           value={task.status}
           onValueChange={(status) => {
@@ -703,30 +698,32 @@ export function DeliveryPackageWorkspaceDialog({
             updateTaskStatus(task, status);
           }}
         >
-          <SelectTrigger
+          <SelectControlTrigger
             className={cn(
               "h-8! min-w-0 px-2 text-xs",
               inTable ? "w-full max-w-40" : "w-40",
             )}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="OPEN">Open</SelectItem>
-            <SelectItem value="IN_PROGRESS">In progress</SelectItem>
-            <SelectItem value="BLOCKED">Blocked</SelectItem>
-            <SelectItem value="DONE">Complete</SelectItem>
-          </SelectContent>
-        </Select>
+            <SelectControlValue />
+          </SelectControlTrigger>
+          <SelectControlContent>
+            <SelectControlItem value="OPEN">Open</SelectControlItem>
+            <SelectControlItem value="IN_PROGRESS">
+              In progress
+            </SelectControlItem>
+            <SelectControlItem value="BLOCKED">Blocked</SelectControlItem>
+            <SelectControlItem value="DONE">Complete</SelectControlItem>
+          </SelectControlContent>
+        </SelectControl>
       );
     }
 
     if (!taskWorkReleased) {
-      return <Badge variant="info">Planned</Badge>;
+      return <StatusPill variant="info">Planned</StatusPill>;
     }
 
     return (
-      <Badge
+      <StatusPill
         variant={
           task.status === "DONE"
             ? "successOutline"
@@ -736,7 +733,7 @@ export function DeliveryPackageWorkspaceDialog({
         }
       >
         {task.status.replaceAll("_", " ").toLowerCase()}
-      </Badge>
+      </StatusPill>
     );
   }
 
@@ -744,8 +741,8 @@ export function DeliveryPackageWorkspaceDialog({
     if (!canManagePackage) return null;
 
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ActionMenuRoot>
+        <ActionMenuTrigger asChild>
           <ActionButton
             type="button"
             aria-label={`Actions for ${task.title}`}
@@ -756,17 +753,17 @@ export function DeliveryPackageWorkspaceDialog({
           >
             <Icon name="MoreHorizontal" size={14} />
           </ActionButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="p-0" align="end">
-          <DropdownMenuItem
+        </ActionMenuTrigger>
+        <ActionMenuContent className="p-0" align="end">
+          <ActionMenuItem
             className="text-xs"
             onSelect={() => setTaskToEdit(task.id)}
           >
             <Icon name="Edit" className="size-3" />
             Edit task
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </ActionMenuItem>
+        </ActionMenuContent>
+      </ActionMenuRoot>
     );
   }
 
@@ -934,19 +931,19 @@ export function DeliveryPackageWorkspaceDialog({
         onOpenChange={onOpenChange}
       >
         <div className={cn("space-y-14")}>
-          <Card
+          <ContentPanel
             className={cn("gap-0 border-0 bg-transparent p-0 py-0 shadow-none")}
           >
-            <CardHeader className={cn("px-0 py-0")}>
-              <CardTitle className={cn("flex items-center gap-2")}>
+            <ContentPanelHeader className={cn("px-0 py-0")}>
+              <ContentPanelTitle className={cn("flex items-center gap-2")}>
                 <Icon name="Briefcase" size={16} />
                 Package summary
-              </CardTitle>
-              <CardDescription className={cn("max-w-3xl text-xs")}>
+              </ContentPanelTitle>
+              <ContentPanelDescription className={cn("max-w-3xl text-xs")}>
                 {deliveryPackage.scope}
-              </CardDescription>
-              <CardAction className={cn("flex items-center gap-2")}>
-                <Badge
+              </ContentPanelDescription>
+              <ContentPanelAction className={cn("flex items-center gap-2")}>
+                <StatusPill
                   variant={
                     deliveryPackage.health === "BLOCKED"
                       ? "danger"
@@ -956,10 +953,10 @@ export function DeliveryPackageWorkspaceDialog({
                   }
                 >
                   {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                </Badge>
+                </StatusPill>
                 {canShowPackageActions ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
+                  <ActionMenuRoot>
+                    <ActionMenuTrigger asChild>
                       <ActionButton
                         type="button"
                         aria-label="Package actions"
@@ -969,10 +966,10 @@ export function DeliveryPackageWorkspaceDialog({
                         title="Package actions"
                         variant="ghost"
                       />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    </ActionMenuTrigger>
+                    <ActionMenuContent align="end">
                       {canEditPackageSetup ? (
-                        <DropdownMenuItem
+                        <ActionMenuItem
                           onSelect={() => {
                             setSetupDeliveryStrategy(
                               deliveryPackage.deliveryStrategy,
@@ -985,41 +982,41 @@ export function DeliveryPackageWorkspaceDialog({
                         >
                           <Icon name="Edit" size={14} />
                           Delivery setup
-                        </DropdownMenuItem>
+                        </ActionMenuItem>
                       ) : null}
                       {canManagePackage ? (
-                        <DropdownMenuItem onSelect={() => setRiskOpen(true)}>
+                        <ActionMenuItem onSelect={() => setRiskOpen(true)}>
                           <Icon name="Warning2" size={14} />
                           Update package condition
-                        </DropdownMenuItem>
+                        </ActionMenuItem>
                       ) : null}
-                      <DropdownMenuItem onSelect={() => setTeamOpen(true)}>
+                      <ActionMenuItem onSelect={() => setTeamOpen(true)}>
                         <Icon name="People" size={14} />
                         Delivery team
-                      </DropdownMenuItem>
+                      </ActionMenuItem>
                       {canManagePackage ? (
-                        <DropdownMenuItem
+                        <ActionMenuItem
                           onSelect={() => setTargetDatesOpen(true)}
                         >
                           <Icon name="Calendar" size={14} />
                           Package readiness window
-                        </DropdownMenuItem>
+                        </ActionMenuItem>
                       ) : null}
                       {confirmedPlanLocked && canGovernPackageLifecycle ? (
                         <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
+                          <ActionMenuSeparator />
+                          <ActionMenuItem
                             onSelect={() => setReopenPlanOpen(true)}
                           >
                             <Icon name="Edit" size={14} />
                             Reopen package for editing
-                          </DropdownMenuItem>
+                          </ActionMenuItem>
                         </>
                       ) : null}
                       {canRemovePackage ? (
                         <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
+                          <ActionMenuSeparator />
+                          <ActionMenuItem
                             variant="destructive"
                             onSelect={() => setRemovalOpen(true)}
                           >
@@ -1027,14 +1024,14 @@ export function DeliveryPackageWorkspaceDialog({
                             {canPermanentlyDelete
                               ? "Delete draft"
                               : "Cancel package"}
-                          </DropdownMenuItem>
+                          </ActionMenuItem>
                         </>
                       ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                    </ActionMenuContent>
+                  </ActionMenuRoot>
                 ) : null}
-              </CardAction>
-            </CardHeader>
+              </ContentPanelAction>
+            </ContentPanelHeader>
 
             <div className={cn("space-y-5 py-5")}>
               {approvedPlanNeedsReview ? (
@@ -1104,8 +1101,7 @@ export function DeliveryPackageWorkspaceDialog({
                         : "The Package Lead is preparing this package. You will be notified when it is submitted for review."}
                   </span>
                 </InlineNotice>
-              ) : !coordinationComplete &&
-                !awaitingPackageLeadSubmission ? (
+              ) : !coordinationComplete && !awaitingPackageLeadSubmission ? (
                 <InlineNotice
                   aria-label="Package status and actions"
                   illustration={
@@ -1248,7 +1244,7 @@ export function DeliveryPackageWorkspaceDialog({
                 </InlineNotice>
               ) : null}
             </div>
-            <CardContent className={cn("px-0 pt-0")}>
+            <ContentPanelBody className={cn("px-0 pt-0")}>
               <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-4")}>
                 <dl
                   className={cn(
@@ -1392,10 +1388,10 @@ export function DeliveryPackageWorkspaceDialog({
                   </dd>
                 </dl>
               </div>
-            </CardContent>
-          </Card>
+            </ContentPanelBody>
+          </ContentPanel>
 
-          <Tabs
+          <WorkspaceTabs
             value={activeTab}
             onValueChange={(value) => {
               const nextTab = value as PackageWorkspaceTab;
@@ -1411,41 +1407,43 @@ export function DeliveryPackageWorkspaceDialog({
               }
             }}
           >
-            <TabsList
+            <WorkspaceTabList
               className={cn("mb-5 max-w-full overflow-x-auto")}
               variant="pill"
             >
-              <TabsTrigger value="overview">
+              <WorkspaceTab value="overview">
                 {coordinationComplete ? "Package overview" : "Planning guide"}
-              </TabsTrigger>
-              <TabsTrigger value="budget">Costs & funding</TabsTrigger>
-              <TabsTrigger value="delivery">Services</TabsTrigger>
-              <TabsTrigger value="outputs">Work & outputs</TabsTrigger>
-              <TabsTrigger value="decisions">Decisions</TabsTrigger>
-            </TabsList>
-            <TabsContent value="overview">
+              </WorkspaceTab>
+              <WorkspaceTab value="budget">Costs & funding</WorkspaceTab>
+              <WorkspaceTab value="delivery">Services</WorkspaceTab>
+              <WorkspaceTab value="outputs">Work & outputs</WorkspaceTab>
+              <WorkspaceTab value="decisions">Decisions</WorkspaceTab>
+            </WorkspaceTabList>
+            <WorkspaceTabPanel value="overview">
               {coordinationComplete ? (
                 <section
                   aria-labelledby="control-package-heading"
                   className="space-y-5"
                 >
-                  <Alert variant="info" role="status">
+                  <InlineNotice tone="info" role="status">
                     <Icon name="Info" size={16} />
-                    <AlertTitle>This package is managed in Control</AlertTitle>
-                    <AlertDescription>
+                    <InlineNoticeTitle>
+                      This package is managed in Control
+                    </InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       The package plan is part of the approved baseline. Use the
                       package tabs to update live work, then review material
                       changes and service risks in Control.
-                    </AlertDescription>
-                  </Alert>
-                  <Card className="gap-4">
+                    </InlineNoticeDescription>
+                  </InlineNotice>
+                  <ContentPanel className="gap-4">
                     <div className="flex flex-col gap-4 p-0 lg:flex-row lg:items-center lg:justify-between">
-                      <CardHeader className="min-w-0 flex-1 gap-2 p-0">
+                      <ContentPanelHeader className="min-w-0 flex-1 gap-2 p-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <CardTitle id="control-package-heading">
+                          <ContentPanelTitle id="control-package-heading">
                             Package condition
-                          </CardTitle>
-                          <Badge
+                          </ContentPanelTitle>
+                          <StatusPill
                             variant={
                               deliveryPackage.health === "BLOCKED"
                                 ? "danger"
@@ -1455,15 +1453,15 @@ export function DeliveryPackageWorkspaceDialog({
                             }
                           >
                             {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                          </Badge>
+                          </StatusPill>
                         </div>
-                        <CardDescription>
+                        <ContentPanelDescription>
                           {deliveryPackage.health === "ON_TRACK"
                             ? "No package issue is currently recorded."
                             : deliveryPackage.health === "AT_RISK"
                               ? "One or more package items need attention."
                               : "A package item is blocked. Review the item and its recovery step."}
-                        </CardDescription>
+                        </ContentPanelDescription>
                         {deliveryPackage.healthReason ? (
                           <p className="m-0 text-sm text-foreground">
                             {deliveryPackage.healthReason}
@@ -1473,8 +1471,8 @@ export function DeliveryPackageWorkspaceDialog({
                           onReview={reviewConditionSignal}
                           signals={deliveryPackage.conditionSignals ?? []}
                         />
-                      </CardHeader>
-                      <CardContent className="flex shrink-0 flex-wrap gap-2 p-0">
+                      </ContentPanelHeader>
+                      <ContentPanelBody className="flex shrink-0 flex-wrap gap-2 p-0">
                         {deliveryPackage.health === "BLOCKED" ? (
                           <ActionButton
                             type="button"
@@ -1536,20 +1534,22 @@ export function DeliveryPackageWorkspaceDialog({
                             Review services
                           </ActionButton>
                         ) : null}
-                      </CardContent>
+                      </ContentPanelBody>
                     </div>
-                  </Card>
+                  </ContentPanel>
                 </section>
               ) : (
                 <>
                   {deliveryPackage.health !== "ON_TRACK" ? (
-                    <Alert
-                      variant={
+                    <InlineNotice
+                      tone={
                         deliveryPackage.health === "BLOCKED"
-                          ? "destructive"
+                          ? "danger"
                           : "warning"
                       }
-                    >
+                     role={deliveryPackage.health === "status"
+                          ? "alert"
+                          : "status"}>
                       <Icon
                         name={
                           deliveryPackage.health === "BLOCKED"
@@ -1558,21 +1558,21 @@ export function DeliveryPackageWorkspaceDialog({
                         }
                         size={16}
                       />
-                      <AlertTitle>
+                      <InlineNoticeTitle>
                         Package condition:{" "}
                         {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                      </AlertTitle>
-                      <AlertDescription>
+                      </InlineNoticeTitle>
+                      <InlineNoticeDescription>
                         {deliveryPackage.healthReason ??
                           "Review the related package records to resolve this condition."}
-                      </AlertDescription>
+                      </InlineNoticeDescription>
                       <PackageConditionIssueList
                         onReview={reviewConditionSignal}
                         signals={deliveryPackage.conditionSignals ?? []}
                       />
-                    </Alert>
+                    </InlineNotice>
                   ) : null}
-                  <Accordion
+                  <DisclosureGroup
                     collapsible
                     type="single"
                     defaultValue={currentPlanningStep?.title}
@@ -1584,8 +1584,8 @@ export function DeliveryPackageWorkspaceDialog({
                       );
                       const pending = checks.filter((check) => !check.complete);
                       return (
-                        <AccordionItem key={step.title} value={step.title}>
-                          <AccordionTrigger>
+                        <DisclosureItem key={step.title} value={step.title}>
+                          <DisclosureTrigger>
                             <span className="flex items-center gap-3">
                               <Icon
                                 name={
@@ -1603,8 +1603,8 @@ export function DeliveryPackageWorkspaceDialog({
                                 ? `${pending.length} to resolve`
                                 : "Complete"}
                             </span>
-                          </AccordionTrigger>
-                          <AccordionContent>
+                          </DisclosureTrigger>
+                          <DisclosureContent>
                             <ul className="divide-y divide-border">
                               {checks.map((check) => {
                                 const actionCopy = readinessActionCopy(
@@ -1650,16 +1650,16 @@ export function DeliveryPackageWorkspaceDialog({
                                 );
                               })}
                             </ul>
-                          </AccordionContent>
-                        </AccordionItem>
+                          </DisclosureContent>
+                        </DisclosureItem>
                       );
                     })}
-                  </Accordion>
+                  </DisclosureGroup>
                 </>
               )}
-            </TabsContent>
+            </WorkspaceTabPanel>
 
-            <TabsContent value="budget">
+            <WorkspaceTabPanel value="budget">
               <section className="bg-surface p-5 rounded-xl border">
                 <div className={cn("flex items-center justify-between gap-3")}>
                   <div>
@@ -1704,10 +1704,10 @@ export function DeliveryPackageWorkspaceDialog({
                   </p>
                 ) : null}
                 {hasBudgetShortfall ? (
-                  <Alert className="mt-4" variant="destructive">
+                  <InlineNotice className="mt-4" tone="danger" role="alert">
                     <Icon className="text-danger" name="Danger" size={16} />
-                    <AlertTitle>Package budget is short</AlertTitle>
-                    <AlertDescription>
+                    <InlineNoticeTitle>Package budget is short</InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       <span className="block">
                         Service estimates exceed this package’s allocation by{" "}
                         <NumericText>
@@ -1735,8 +1735,8 @@ export function DeliveryPackageWorkspaceDialog({
                           Increase allocation
                         </ActionButton>
                       ) : null}
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 ) : null}
                 <dl className="mt-5 grid gap-5 rounded-lg bg-surface-subtle p-4 lg:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
                   <div>
@@ -1836,9 +1836,9 @@ export function DeliveryPackageWorkspaceDialog({
                   </div>
                 </dl>
               </section>
-            </TabsContent>
+            </WorkspaceTabPanel>
 
-            <TabsContent value="delivery">
+            <WorkspaceTabPanel value="delivery">
               <div className={cn("space-y-5 bg-surface p-5 rounded-xl border")}>
                 <section className="mt-10">
                   <div
@@ -1869,30 +1869,30 @@ export function DeliveryPackageWorkspaceDialog({
                       </ActionButton>
                     ) : null}
                   </div>
-                  <Table
+                  <RecordTable
                     className="min-w-[800px] table-fixed"
                     containerClassName="mt-4 rounded-lg border-0"
                   >
-                    <TableCaption className="sr-only">
+                    <caption className="sr-only">
                       Provider services for {deliveryPackage.name}
-                    </TableCaption>
-                    <TableHeader className="bg-surface-subtle">
-                      <TableRow className="hover:bg-surface-subtle">
-                        <TableHead
+                    </caption>
+                    <RecordTableHeader className="bg-surface-subtle">
+                      <tr className="hover:bg-surface-subtle">
+                        <RecordTableHeading
                           className={
                             confirmedPlanLocked ? "w-[43%]" : "w-[54%]"
                           }
                           scope="col"
                         >
                           Service
-                        </TableHead>
-                        <TableHead className="w-[17%]" scope="col">
+                        </RecordTableHeading>
+                        <RecordTableHeading className="w-[17%]" scope="col">
                           Estimated cost
-                        </TableHead>
-                        <TableHead className="w-[17%]" scope="col">
+                        </RecordTableHeading>
+                        <RecordTableHeading className="w-[17%]" scope="col">
                           Coordinator
-                        </TableHead>
-                        <TableHead
+                        </RecordTableHeading>
+                        <RecordTableHeading
                           className={
                             confirmedPlanLocked
                               ? "w-[23%]"
@@ -1901,23 +1901,23 @@ export function DeliveryPackageWorkspaceDialog({
                           scope="col"
                         >
                           {confirmedPlanLocked ? "Status" : "Actions"}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
+                        </RecordTableHeading>
+                      </tr>
+                    </RecordTableHeader>
+                    <tbody>
                       {deliveryPackage.serviceEngagements.length === 0 ? (
-                        <TableRow>
-                          <TableCell
+                        <tr>
+                          <RecordTableCell
                             className="py-8 text-center text-foreground-muted"
                             colSpan={4}
                           >
                             No provider services have been added to this
                             package.
-                          </TableCell>
-                        </TableRow>
+                          </RecordTableCell>
+                        </tr>
                       ) : (
                         deliveryPackage.serviceEngagements.map((item) => (
-                          <TableRow
+                          <tr
                             aria-label={`Open ${item.name} service plan`}
                             className="cursor-pointer focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             key={item.id}
@@ -1945,7 +1945,7 @@ export function DeliveryPackageWorkspaceDialog({
                             }}
                             tabIndex={0}
                           >
-                            <TableCell className="py-4">
+                            <RecordTableCell className="py-4">
                               <div className="flex min-w-0 items-start gap-3">
                                 <Icon
                                   className="mt-0.5 shrink-0 text-foreground-muted"
@@ -1958,8 +1958,8 @@ export function DeliveryPackageWorkspaceDialog({
                                   </p>
                                 </div>
                               </div>
-                            </TableCell>
-                            <TableCell className="py-4">
+                            </RecordTableCell>
+                            <RecordTableCell className="py-4">
                               <NumericText>
                                 {item.estimatedAmount === null
                                   ? "Not estimated"
@@ -1968,17 +1968,17 @@ export function DeliveryPackageWorkspaceDialog({
                                       currency,
                                     )}
                               </NumericText>
-                            </TableCell>
-                            <TableCell className="py-4">
+                            </RecordTableCell>
+                            <RecordTableCell className="py-4">
                               {item.coordinatorPackageMemberId
                                 ? (packageMemberNameById.get(
                                     item.coordinatorPackageMemberId,
                                   ) ?? "Former package member")
                                 : "Not assigned"}
-                            </TableCell>
-                            <TableCell className="py-4">
+                            </RecordTableCell>
+                            <RecordTableCell className="py-4">
                               {confirmedPlanLocked ? (
-                                <Badge
+                                <StatusPill
                                   className="h-auto max-w-full whitespace-normal py-1 text-left leading-4"
                                   variant={
                                     item.lifecycleStatus === "CANCELLED"
@@ -1991,15 +1991,15 @@ export function DeliveryPackageWorkspaceDialog({
                                   }
                                 >
                                   {serviceStatusLabel(item)}
-                                </Badge>
+                                </StatusPill>
                               ) : (
                                 <div className="flex items-center justify-end gap-2">
                                   {item.lifecycleStatus !== "CLOSED" &&
                                   item.lifecycleStatus !== "CANCELLED" &&
                                   (canManageDelivery ||
                                     canCancelProviderService) ? (
-                                    <DropdownMenu>
-                                      <DropdownMenuTrigger asChild>
+                                    <ActionMenuRoot>
+                                      <ActionMenuTrigger asChild>
                                         <ActionButton
                                           type="button"
                                           aria-label={`Actions for ${item.name}`}
@@ -2014,29 +2014,29 @@ export function DeliveryPackageWorkspaceDialog({
                                           title={`Actions for ${item.name}`}
                                           variant="ghost"
                                         />
-                                      </DropdownMenuTrigger>
-                                      <DropdownMenuContent
+                                      </ActionMenuTrigger>
+                                      <ActionMenuContent
                                         align="end"
                                         onClick={(event) =>
                                           event.stopPropagation()
                                         }
                                       >
                                         {canManageDelivery ? (
-                                          <DropdownMenuItem
+                                          <ActionMenuItem
                                             onSelect={() =>
                                               setServiceToEdit(item.id)
                                             }
                                           >
                                             <Icon name="Edit" size={14} />
                                             Edit service
-                                          </DropdownMenuItem>
+                                          </ActionMenuItem>
                                         ) : null}
                                         {canManageDelivery &&
                                         canCancelProviderService ? (
-                                          <DropdownMenuSeparator />
+                                          <ActionMenuSeparator />
                                         ) : null}
                                         {canCancelProviderService ? (
-                                          <DropdownMenuItem
+                                          <ActionMenuItem
                                             variant="destructive"
                                             onSelect={() =>
                                               setServiceToCancel(item.id)
@@ -2044,24 +2044,24 @@ export function DeliveryPackageWorkspaceDialog({
                                           >
                                             <Icon name="Trash" size={14} />
                                             Cancel service
-                                          </DropdownMenuItem>
+                                          </ActionMenuItem>
                                         ) : null}
-                                      </DropdownMenuContent>
-                                    </DropdownMenu>
+                                      </ActionMenuContent>
+                                    </ActionMenuRoot>
                                   ) : null}
                                 </div>
                               )}
-                            </TableCell>
-                          </TableRow>
+                            </RecordTableCell>
+                          </tr>
                         ))
                       )}
-                    </TableBody>
-                  </Table>
+                    </tbody>
+                  </RecordTable>
                 </section>
               </div>
-            </TabsContent>
+            </WorkspaceTabPanel>
 
-            <TabsContent value="outputs">
+            <WorkspaceTabPanel value="outputs">
               <div className={cn("flex flex-col gap-8")}>
                 <section>
                   <div
@@ -2074,8 +2074,8 @@ export function DeliveryPackageWorkspaceDialog({
                     </h3>
                     <div className={cn("flex flex-wrap items-center gap-2")}>
                       {deliveryPackage.tasks.length > 0 ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
+                        <ActionMenuRoot>
+                          <ActionMenuTrigger asChild>
                             <ActionButton
                               type="button"
                               aria-label="Task view"
@@ -2086,20 +2086,20 @@ export function DeliveryPackageWorkspaceDialog({
                             >
                               View
                             </ActionButton>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
+                          </ActionMenuTrigger>
+                          <ActionMenuContent align="end">
+                            <ActionMenuItem
                               onSelect={() => setTasksLayout("cards")}
                             >
                               Cards
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
+                            </ActionMenuItem>
+                            <ActionMenuItem
                               onSelect={() => setTasksLayout("table")}
                             >
                               Table
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            </ActionMenuItem>
+                          </ActionMenuContent>
+                        </ActionMenuRoot>
                       ) : null}
                       {canManageDelivery ? (
                         <ActionButton
@@ -2135,7 +2135,7 @@ export function DeliveryPackageWorkspaceDialog({
                       )}
                     >
                       {deliveryPackage.tasks.map((task) => (
-                        <Card
+                        <ContentPanel
                           className={cn("flex h-full flex-col gap-0 px-4 py-3")}
                           key={task.id}
                         >
@@ -2191,65 +2191,65 @@ export function DeliveryPackageWorkspaceDialog({
                               Blocked: {task.blockedReason}
                             </p>
                           ) : null}
-                        </Card>
+                        </ContentPanel>
                       ))}
                     </div>
                   ) : (
-                    <Table
+                    <RecordTable
                       className="min-w-[800px] table-fixed"
                       containerClassName="mt-3 rounded-lg border-border bg-surface"
                     >
-                      <TableCaption className="sr-only">
+                      <caption className="sr-only">
                         Tasks in this package
-                      </TableCaption>
-                      <TableHeader className="bg-surface-subtle">
-                        <TableRow>
-                          <TableHead
+                      </caption>
+                      <RecordTableHeader className="bg-surface-subtle">
+                        <tr>
+                          <RecordTableHeading
                             className={
                               canManagePackage ? "w-[36%] px-5" : "w-[39%] px-5"
                             }
                             scope="col"
                           >
                             Task
-                          </TableHead>
-                          <TableHead
+                          </RecordTableHeading>
+                          <RecordTableHeading
                             className={
                               canManagePackage ? "w-[17%] px-5" : "w-[20%] px-5"
                             }
                             scope="col"
                           >
                             Assignee
-                          </TableHead>
-                          <TableHead
+                          </RecordTableHeading>
+                          <RecordTableHeading
                             className={
                               canManagePackage ? "w-[16%] px-5" : "w-[18%] px-5"
                             }
                             scope="col"
                           >
                             Due date
-                          </TableHead>
-                          <TableHead
+                          </RecordTableHeading>
+                          <RecordTableHeading
                             className={
                               canManagePackage ? "w-[21%] px-5" : "w-[23%] px-5"
                             }
                             scope="col"
                           >
                             Status
-                          </TableHead>
+                          </RecordTableHeading>
                           {canManagePackage ? (
-                            <TableHead
+                            <RecordTableHeading
                               className="w-[10%] px-5 text-right"
                               scope="col"
                             >
                               Actions
-                            </TableHead>
+                            </RecordTableHeading>
                           ) : null}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                        </tr>
+                      </RecordTableHeader>
+                      <tbody>
                         {deliveryPackage.tasks.map((task) => (
-                          <TableRow key={task.id}>
-                            <TableCell className="whitespace-normal px-5 py-4 align-middle">
+                          <tr key={task.id}>
+                            <RecordTableCell className="whitespace-normal px-5 py-4 align-middle">
                               <span className="font-medium text-foreground">
                                 {task.title}
                               </span>
@@ -2259,25 +2259,25 @@ export function DeliveryPackageWorkspaceDialog({
                                   Blocked: {task.blockedReason}
                                 </p>
                               ) : null}
-                            </TableCell>
-                            <TableCell className="px-5 py-4 align-middle text-foreground-muted">
+                            </RecordTableCell>
+                            <RecordTableCell className="px-5 py-4 align-middle text-foreground-muted">
                               {memberName(teamMembers, task.assignedTo)}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap px-5 py-4 align-middle text-foreground-muted">
+                            </RecordTableCell>
+                            <RecordTableCell className="whitespace-nowrap px-5 py-4 align-middle text-foreground-muted">
                               {formatTaskDueDate(task.dueDate) ?? "No due date"}
-                            </TableCell>
-                            <TableCell className="px-5 py-4 align-middle">
+                            </RecordTableCell>
+                            <RecordTableCell className="px-5 py-4 align-middle">
                               {renderTaskStatus(task, true)}
-                            </TableCell>
+                            </RecordTableCell>
                             {canManagePackage ? (
-                              <TableCell className="px-5 py-4 text-right align-middle">
+                              <RecordTableCell className="px-5 py-4 text-right align-middle">
                                 {renderTaskActions(task)}
-                              </TableCell>
+                              </RecordTableCell>
                             ) : null}
-                          </TableRow>
+                          </tr>
                         ))}
-                      </TableBody>
-                    </Table>
+                      </tbody>
+                    </RecordTable>
                   )}
                 </section>
 
@@ -2408,8 +2408,8 @@ export function DeliveryPackageWorkspaceDialog({
                   </div>
                 ) : null}
               </div>
-            </TabsContent>
-            <TabsContent value="decisions">
+            </WorkspaceTabPanel>
+            <WorkspaceTabPanel value="decisions">
               <div className={cn("space-y-5")}>
                 {workspace.data?.eventTimezoneConfigured === false ? (
                   <InlineNotice
@@ -2442,8 +2442,8 @@ export function DeliveryPackageWorkspaceDialog({
                   </p>
                 )}
               </div>
-            </TabsContent>
-          </Tabs>
+            </WorkspaceTabPanel>
+          </WorkspaceTabs>
         </div>
       </AppDialog>
 
@@ -2500,33 +2500,33 @@ export function DeliveryPackageWorkspaceDialog({
           }
         }}
       >
-        <FieldGroup>
-          <Field>
-            <FieldLabel>Delivery approach</FieldLabel>
-            <Select
+        <FormControlGroup>
+          <FormControl>
+            <FormControlLabel>Delivery approach</FormControlLabel>
+            <SelectControl
               disabled={!canManagePackage || updateSetup.isPending}
               value={setupDeliveryStrategy}
               onValueChange={(deliveryStrategy) =>
                 setSetupDeliveryStrategy(deliveryStrategy as DeliveryStrategy)
               }
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {Object.entries(DELIVERY_STRATEGY_LABELS).map(
                   ([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ),
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel>Funding source</FieldLabel>
-            <Select
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel>Funding source</FormControlLabel>
+            <SelectControl
               disabled={!canManageCommercials || updateSetup.isPending}
               value={setupBudgetTreatment}
               onValueChange={(budgetTreatment) =>
@@ -2535,21 +2535,21 @@ export function DeliveryPackageWorkspaceDialog({
                 )
               }
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {Object.entries(BUDGET_TREATMENT_LABELS).map(
                   ([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ),
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
-        </FieldGroup>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+        </FormControlGroup>
       </AppDialog>
 
       <AppDialog
@@ -2600,54 +2600,58 @@ export function DeliveryPackageWorkspaceDialog({
         title="Update package condition"
         onOpenChange={setRiskOpen}
       >
-        <FieldGroup>
+        <FormControlGroup>
           {hasBlockedTask ? (
-            <Alert variant="destructive">
+            <InlineNotice tone="danger" role="alert">
               <Icon name="Danger" size={16} />
-              <AlertTitle>Blocked work still needs resolution</AlertTitle>
-              <AlertDescription>
+              <InlineNoticeTitle>
+                Blocked work still needs resolution
+              </InlineNoticeTitle>
+              <InlineNoticeDescription>
                 This package remains blocked while a task is blocked. Update the
                 task status in Work &amp; outputs after the issue is resolved.
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
           {!hasBlockedTask && hasChildConditionSignals ? (
-            <Alert variant="warning">
+            <InlineNotice tone="warning" role="status">
               <Icon name="Warning2" size={16} />
-              <AlertTitle>
+              <InlineNoticeTitle>
                 Related package work still needs attention
-              </AlertTitle>
-              <AlertDescription>
+              </InlineNoticeTitle>
+              <InlineNoticeDescription>
                 Package condition is calculated from its services, tasks,
                 outputs, and decisions. Clearing the reported package condition
                 will not clear an issue in those records.
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
-          <Field>
-            <FieldLabel>Package condition</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Package condition</FormControlLabel>
+            <SelectControl
               value={riskDraft}
               onValueChange={(health) => setRiskDraft(health as PackageHealth)}
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ON_TRACK">On track</SelectItem>
-                <SelectItem value="AT_RISK">Needs attention</SelectItem>
-                <SelectItem value="BLOCKED">Blocked</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
+                <SelectControlItem value="ON_TRACK">On track</SelectControlItem>
+                <SelectControlItem value="AT_RISK">
+                  Needs attention
+                </SelectControlItem>
+                <SelectControlItem value="BLOCKED">Blocked</SelectControlItem>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
           {riskDraft !== "ON_TRACK" ? (
-            <Field>
-              <FieldLabel htmlFor="package-risk-reason">
+            <FormControl>
+              <FormControlLabel htmlFor="package-risk-reason">
                 {riskDraft === "BLOCKED"
                   ? "Why is this package blocked?"
                   : "Why does this package need attention?"}
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id="package-risk-reason"
                 maxLength={1000}
                 placeholder="Describe the issue, its impact, and the next recovery step."
@@ -2657,9 +2661,9 @@ export function DeliveryPackageWorkspaceDialog({
               <p className="text-xs text-foreground-muted">
                 This explanation is visible to the delivery team and in Control.
               </p>
-            </Field>
+            </FormControl>
           ) : null}
-        </FieldGroup>
+        </FormControlGroup>
       </AppDialog>
 
       <AppDialog
@@ -2761,73 +2765,73 @@ export function DeliveryPackageWorkspaceDialog({
         }}
       >
         {readinessAction === "OWNER" ? (
-          <Field>
-            <FieldLabel>Package Lead</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Package Lead</FormControlLabel>
+            <SelectControl
               disabled={!canManagePackageTeam || addTeamMember.isPending}
               value={readinessOwnerId}
               onValueChange={setReadinessOwnerId}
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue placeholder="Choose from the event team" />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue placeholder="Choose from the event team" />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {teamMembers.map((member) => (
-                  <SelectItem key={member.id} value={member.id}>
+                  <SelectControlItem key={member.id} value={member.id}>
                     {member.name}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
         ) : readinessAction === "DELIVERY_APPROACH" ? (
-          <Field>
-            <FieldLabel>Delivery approach</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Delivery approach</FormControlLabel>
+            <SelectControl
               disabled={!canManagePackage || updateSetup.isPending}
               value={readinessDeliveryStrategy}
               onValueChange={(value) =>
                 setReadinessDeliveryStrategy(value as DeliveryStrategy)
               }
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {Object.entries(DELIVERY_STRATEGY_LABELS).map(
                   ([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ),
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
         ) : (
-          <Field>
-            <FieldLabel>Budget treatment</FieldLabel>
-            <Select
+          <FormControl>
+            <FormControlLabel>Budget treatment</FormControlLabel>
+            <SelectControl
               disabled={!canManagePackage || updateSetup.isPending}
               value={readinessBudgetTreatment}
               onValueChange={(value) =>
                 setReadinessBudgetTreatment(value as PackageBudgetTreatment)
               }
             >
-              <SelectTrigger className={cn("w-full")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+              <SelectControlTrigger className={cn("w-full")}>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {Object.entries(BUDGET_TREATMENT_LABELS).map(
                   ([value, label]) => (
-                    <SelectItem key={value} value={value}>
+                    <SelectControlItem key={value} value={value}>
                       {label}
-                    </SelectItem>
+                    </SelectControlItem>
                   ),
                 )}
-              </SelectContent>
-            </Select>
-          </Field>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
         )}
       </AppDialog>
 
@@ -2851,15 +2855,15 @@ export function DeliveryPackageWorkspaceDialog({
         }}
       >
         {deliveryPackage.deliverables.length ? (
-          <FieldGroup>
+          <FormControlGroup>
             {deliveryPackage.deliverables.map((deliverable) => {
               const terminal =
                 deliverable.status === "ACCEPTED" ||
                 deliverable.status === "WAIVED";
               return (
-                <Field key={deliverable.id}>
-                  <FieldLabel>{deliverable.name}</FieldLabel>
-                  <Select
+                <FormControl key={deliverable.id}>
+                  <FormControlLabel>{deliverable.name}</FormControlLabel>
+                  <SelectControl
                     disabled={
                       !canManageDelivery ||
                       terminal ||
@@ -2885,24 +2889,24 @@ export function DeliveryPackageWorkspaceDialog({
                       )
                     }
                   >
-                    <SelectTrigger className={cn("w-full")}>
-                      <SelectValue placeholder="Select a package member" />
-                    </SelectTrigger>
-                    <SelectContent>
+                    <SelectControlTrigger className={cn("w-full")}>
+                      <SelectControlValue placeholder="Select a package member" />
+                    </SelectControlTrigger>
+                    <SelectControlContent>
                       {taskAssigneeOptions.map((option) => (
-                        <SelectItem
+                        <SelectControlItem
                           key={option.packageMemberId}
                           value={option.packageMemberId}
                         >
                           {option.name}
-                        </SelectItem>
+                        </SelectControlItem>
                       ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
+                    </SelectControlContent>
+                  </SelectControl>
+                </FormControl>
               );
             })}
-          </FieldGroup>
+          </FormControlGroup>
         ) : (
           <div className={cn("space-y-4")}>
             <p className={cn("text-sm text-foreground-muted")}>
@@ -2944,11 +2948,11 @@ export function DeliveryPackageWorkspaceDialog({
         }}
       >
         {deliveryPackage.serviceEngagements.length ? (
-          <FieldGroup>
+          <FormControlGroup>
             {deliveryPackage.serviceEngagements.map((engagement) => (
-              <Field key={engagement.id}>
-                <FieldLabel>{engagement.name}</FieldLabel>
-                <Select
+              <FormControl key={engagement.id}>
+                <FormControlLabel>{engagement.name}</FormControlLabel>
+                <SelectControl
                   disabled={
                     !canManageDelivery ||
                     engagement.lifecycleStatus === "CLOSED" ||
@@ -2975,23 +2979,23 @@ export function DeliveryPackageWorkspaceDialog({
                     )
                   }
                 >
-                  <SelectTrigger className={cn("w-full")}>
-                    <SelectValue placeholder="Select a coordinator" />
-                  </SelectTrigger>
-                  <SelectContent>
+                  <SelectControlTrigger className={cn("w-full")}>
+                    <SelectControlValue placeholder="Select a coordinator" />
+                  </SelectControlTrigger>
+                  <SelectControlContent>
                     {serviceCoordinatorOptions.map((option) => (
-                      <SelectItem
+                      <SelectControlItem
                         key={option.packageMemberId}
                         value={option.packageMemberId}
                       >
                         {option.name}
-                      </SelectItem>
+                      </SelectControlItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+                  </SelectControlContent>
+                </SelectControl>
+              </FormControl>
             ))}
-          </FieldGroup>
+          </FormControlGroup>
         ) : (
           <div className={cn("space-y-4")}>
             <p className={cn("text-sm text-foreground-muted")}>
@@ -3078,9 +3082,9 @@ export function DeliveryPackageWorkspaceDialog({
           }
         }}
       >
-        <FieldGroup className={cn("gap-4")}>
-          <Field>
-            <FieldLabel>Preparation starts</FieldLabel>
+        <FormControlGroup className={cn("gap-4")}>
+          <FormControl>
+            <FormControlLabel>Preparation starts</FormControlLabel>
             <DatePicker
               className={cn("w-full border-border bg-surface")}
               disabled={!canManagePackage}
@@ -3089,9 +3093,9 @@ export function DeliveryPackageWorkspaceDialog({
               placeholder="Select start date"
               value={targetStartDate}
             />
-          </Field>
-          <Field>
-            <FieldLabel>Ready by</FieldLabel>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel>Ready by</FormControlLabel>
             <DatePicker
               className={cn("w-full border-border bg-surface")}
               disabled={!canManagePackage}
@@ -3100,7 +3104,7 @@ export function DeliveryPackageWorkspaceDialog({
               placeholder="Select end date"
               value={targetEndDate}
             />
-          </Field>
+          </FormControl>
           {!eventStart ? (
             <InlineNotice title="Add the event start date first" tone="warning">
               Package and service arrangements need a readiness deadline before
@@ -3116,7 +3120,7 @@ export function DeliveryPackageWorkspaceDialog({
               the package window and be ready before the event begins.
             </InlineNotice>
           ) : null}
-        </FieldGroup>
+        </FormControlGroup>
       </AppDialog>
 
       <AddPackageRecordDialog
@@ -3204,20 +3208,20 @@ export function DeliveryPackageWorkspaceDialog({
           }
         }}
       >
-        <Field>
+        <FormControl>
           <p className="text-sm text-foreground-muted">
             Explain what is stopping delivery and what decision is needed.
           </p>
-          <FieldLabel htmlFor="package-task-blocked-reason">
+          <FormControlLabel htmlFor="package-task-blocked-reason">
             Blocking reason
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             id="package-task-blocked-reason"
             placeholder="Describe the blocker and the next action needed."
             value={blockedReason}
             onChange={(event) => setBlockedReason(event.target.value)}
           />
-        </Field>
+        </FormControl>
       </AppDialog>
       <EditPackageDeliverableDialog
         deliverable={
@@ -3292,33 +3296,13 @@ export function DeliveryPackageWorkspaceDialog({
           }
         }}
       />
-      <Dialog open={reviewChangesOpen} onOpenChange={setReviewChangesOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Return package for changes</DialogTitle>
-            <DialogDescription>
-              Tell the Package Lead exactly what must change before they submit
-              the package again.
-            </DialogDescription>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="package-review-note">
-              Required changes
-            </FieldLabel>
-            <Textarea
-              id="package-review-note"
-              autoFocus
-              maxLength={2000}
-              placeholder="Example: Confirm the venue access date and update the service estimate."
-              value={reviewNote}
-              onChange={(event) => setReviewNote(event.target.value)}
-            />
-            <p className="m-0 text-xs text-foreground-muted">
-              The Package Lead will receive this message with a direct link to
-              the package.
-            </p>
-          </Field>
-          <DialogFooter>
+      <AppDialog
+        open={reviewChangesOpen}
+        onOpenChange={setReviewChangesOpen}
+        title="Return package for changes"
+        description="Tell the Package Lead exactly what must change before they submit the package again."
+        footer={
+          <div className="flex justify-end gap-2">
             <ActionButton
               type="button"
               onClick={() => setReviewChangesOpen(false)}
@@ -3351,20 +3335,34 @@ export function DeliveryPackageWorkspaceDialog({
             >
               Send required changes
             </ActionButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={reopenPlanOpen} onOpenChange={setReopenPlanOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reopen package for editing?</DialogTitle>
-            <DialogDescription>
-              The approved plan will return to draft and unlock package
-              planning. After making changes, submit it to the Lead Planner for
-              approval again.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
+          </div>
+        }
+      >
+        <FormControl>
+          <FormControlLabel htmlFor="package-review-note">
+            Required changes
+          </FormControlLabel>
+          <TextAreaInput
+            id="package-review-note"
+            autoFocus
+            maxLength={2000}
+            placeholder="Example: Confirm the venue access date and update the service estimate."
+            value={reviewNote}
+            onChange={(event) => setReviewNote(event.target.value)}
+          />
+          <p className="m-0 text-xs text-foreground-muted">
+            The Package Lead will receive this message with a direct link to the
+            package.
+          </p>
+        </FormControl>
+      </AppDialog>
+      <AppDialog
+        open={reopenPlanOpen}
+        onOpenChange={setReopenPlanOpen}
+        title="Reopen package for editing?"
+        description="The approved plan will return to draft and unlock package planning. After making changes, submit it to the Lead Planner for approval again."
+        footer={
+          <div className="flex justify-end gap-2">
             <ActionButton
               type="button"
               variant="ghost"
@@ -3395,9 +3393,9 @@ export function DeliveryPackageWorkspaceDialog({
             >
               Reopen package
             </ActionButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      />
       {canManageCommercials && !confirmedPlanLocked ? (
         <EditPackageBudgetDialog
           allocation={

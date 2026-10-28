@@ -26,7 +26,7 @@ pnpm check
 
 All applications use `src/app` for routes and `src/features` for owned workflows. Runtime providers, session adapters, HTTP transport and realtime setup live under `src/infrastructure`. Applications import shared code through declared workspace package exports, never through another application's source.
 
-The UI package separates shadcn primitives and reusable compositions. Icons come from `@eventorch/icons`; selected illustrations come from `@eventorch/ui/illustrations/*`. Eventorch's semantic tokens, Geist typography and light/dark behaviour remain authoritative in the repository's `DESIGN.md`.
+The UI package separates shadcn/Radix primitives from reusable compositions. No application or other workspace package may import or render primitives directly; they are private implementation details of meaningful compositions in `@eventorch/ui/components/*`. Do not evade this boundary with aliases, re-exports, or pass-through wrappers. Add a product-neutral shared composition when none fits, then migrate every consumer. ESLint enforces the boundary. Icons come from `@eventorch/icons`; selected illustrations come from `@eventorch/ui/illustrations/*`. Eventorch's semantic tokens, Geist typography and light/dark behaviour remain authoritative in the repository's `DESIGN.md`.
 
 ## Local illustration catalogue
 

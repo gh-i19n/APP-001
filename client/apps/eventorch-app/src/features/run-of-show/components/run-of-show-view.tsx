@@ -11,7 +11,7 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import { ContentPanel, ContentPanelBody } from "@eventorch/ui/components/content-panel";
 import { useParams } from "next/navigation";
 
 export function RunOfShowView() {
@@ -48,8 +48,8 @@ export function RunOfShowView() {
               <ol className="space-y-3">
                 {scheduledItems.map((item, index) => (
                   <li key={item.id}>
-                    <Card className="border border-border bg-surface py-4">
-                      <CardContent className="flex flex-col items-stretch gap-3 px-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+                    <ContentPanel className="border border-border bg-surface py-4">
+                      <ContentPanelBody className="flex flex-col items-stretch gap-3 px-4 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
                         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-subtle font-mono text-xs font-semibold text-primary">
                           {index + 1}
                         </span>
@@ -78,8 +78,8 @@ export function RunOfShowView() {
                             <Icon name="ArrowRight2" size={13} />
                           </ActionButton>
                         ) : null}
-                      </CardContent>
-                    </Card>
+                      </ContentPanelBody>
+                    </ContentPanel>
                   </li>
                 ))}
               </ol>

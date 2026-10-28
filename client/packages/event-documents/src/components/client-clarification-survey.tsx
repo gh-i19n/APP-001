@@ -7,21 +7,20 @@ import {
   type ResolutionFieldSchema,
 } from "@eventorch/event-documents/utilities/resolution-schema";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Label } from "@eventorch/ui/primitives/label";
+import { ChoiceGroup } from "@eventorch/ui/components/choice-group";
 import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@eventorch/ui/primitives/radio-group";
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 
 interface ClientClarificationSurveyProps {
   readonly answers: Readonly<Record<string, string>>;
@@ -60,54 +59,43 @@ function ClientQuestionInput({
     field.options.length > 0
   ) {
     return (
-      <Select onValueChange={onChange} value={value}>
-        <SelectTrigger
+      <SelectControl onValueChange={onChange} value={value}>
+        <SelectControlTrigger
           id={controlId}
           className="w-full border-border bg-surface"
         >
-          <SelectValue placeholder="Select an option" />
-        </SelectTrigger>
-        <SelectContent>
+          <SelectControlValue placeholder="Select an option" />
+        </SelectControlTrigger>
+        <SelectControlContent>
           {field.options.map((option) => (
-            <SelectItem key={String(option.value)} value={String(option.value)}>
+            <SelectControlItem
+              key={String(option.value)}
+              value={String(option.value)}
+            >
               {option.label}
-            </SelectItem>
+            </SelectControlItem>
           ))}
-        </SelectContent>
-      </Select>
+        </SelectControlContent>
+      </SelectControl>
     );
   }
   if (field.control === "RADIO_GROUP" && field.options.length > 0) {
     return (
-      <RadioGroup
+      <ChoiceGroup
         id={controlId}
-        aria-labelledby={`${controlId}-label`}
+        labelledBy={`${controlId}-label`}
         onValueChange={onChange}
+        options={field.options.map((option) => ({
+          value: String(option.value),
+          label: option.label,
+        }))}
         value={value}
-      >
-        {field.options.map((option) => {
-          const optionValue = String(option.value);
-          return (
-            <div className="flex items-center gap-2" key={optionValue}>
-              <RadioGroupItem
-                id={`${field.key}-${optionValue}`}
-                value={optionValue}
-              />
-              <Label
-                className="text-sm font-normal text-foreground-muted"
-                htmlFor={`${field.key}-${optionValue}`}
-              >
-                {option.label}
-              </Label>
-            </div>
-          );
-        })}
-      </RadioGroup>
+      />
     );
   }
   if (field.control === "TEXTAREA") {
     return (
-      <Textarea
+      <TextAreaInput
         id={controlId}
         className="h-28 resize-none border-border bg-surface"
         onChange={(event) => onChange(event.target.value)}
@@ -117,7 +105,7 @@ function ClientQuestionInput({
     );
   }
   return (
-    <Input
+    <TextInput
       id={controlId}
       className="border-border bg-surface"
       onChange={(event) => onChange(event.target.value)}
@@ -199,20 +187,20 @@ export function ClientClarificationSurvey({
                     </p>
                   </div>
                 ) : (
-                  <Field className="mt-4">
-                    <FieldLabel
+                  <FormControl className="mt-4">
+                    <FormControlLabel
                       id={`clarification-${question.id}-label`}
                       htmlFor={`clarification-${question.id}`}
                     >
                       {field.label}
-                    </FieldLabel>
+                    </FormControlLabel>
                     <ClientQuestionInput
                       field={field}
                       controlId={`clarification-${question.id}`}
                       onChange={(value) => onAnswerChange(question.id, value)}
                       value={answers[question.id] ?? ""}
                     />
-                  </Field>
+                  </FormControl>
                 )}
               </article>
             );

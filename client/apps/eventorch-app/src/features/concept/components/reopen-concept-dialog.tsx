@@ -5,8 +5,11 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface ReopenConceptDialogProperties {
@@ -103,14 +106,14 @@ export function ReopenConceptDialog({
           </div>
         ) : null}
 
-        <Field className="pt-3">
-          <FieldLabel
+        <FormControl className="pt-3">
+          <FormControlLabel
             className={cn("text-xs font-medium text-foreground-muted")}
             htmlFor="reopen-reason"
           >
             Reason for reopening
-          </FieldLabel>
-          <Textarea
+          </FormControlLabel>
+          <TextAreaInput
             className={cn(
               "min-h-24 resize-none border-border bg-surface text-foreground placeholder:text-foreground-muted",
             )}
@@ -119,7 +122,7 @@ export function ReopenConceptDialog({
             placeholder="What changed, and why does the concept need to be amended?"
             value={reason}
           />
-        </Field>
+        </FormControl>
       </div>
     </AppDialog>
   );

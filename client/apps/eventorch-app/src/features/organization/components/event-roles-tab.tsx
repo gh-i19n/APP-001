@@ -1,46 +1,45 @@
 "use client";
 
-import { useCoordinationCommercialWorkspace } from "@/features/delivery-packages/hooks/use-planning";
+import {
+  useCoordinationCommercialWorkspace } from "@/features/delivery-packages/hooks/use-planning";
 import {
   useEventAuthorization,
   useEventRoleActions,
   useEventRoles,
   useEventTeamMembers,
-} from "@/features/event-workspace/hooks/use-planner-event";
+  } from "@/features/event-workspace/hooks/use-planner-event";
 import type { EventAuthorizationAction } from "@eventorch/api/access/event-authorization";
 import type {
   EventCustomRole,
   EventRoleDraft,
   EventRoleScope,
-} from "@eventorch/api/contracts/event-roles";
+  } from "@eventorch/api/contracts/event-roles";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageContainer } from "@eventorch/ui/components/page-container";
-import { Checkbox } from "@eventorch/ui/primitives/checkbox";
+import { CheckboxControl } from "@eventorch/ui/components/form-controls";
 import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlDescription,
+  FormControlLabel,
+  } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+  } from "@eventorch/ui/components/select-control";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -249,8 +248,8 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
   ) {
     return (
       <PageContainer className="space-y-4 py-6">
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-48 w-full" />
+        <LoadingSkeleton className="h-16 w-full" />
+        <LoadingSkeleton className="h-48 w-full" />
       </PageContainer>
     );
   }
@@ -324,41 +323,41 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
       </section>
 
       {catalogue?.customRoles.length ? (
-        <Table aria-label="Custom event roles" className="min-w-[720px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[30%]">Role</TableHead>
-              <TableHead>Applies to</TableHead>
-              <TableHead>Permissions</TableHead>
-              <TableHead>Members</TableHead>
-              <TableHead className="text-right">
+        <RecordTable aria-label="Custom event roles" className="min-w-[720px]">
+          <RecordTableHeader>
+            <tr>
+              <RecordTableHeading className="w-[30%]">Role</RecordTableHeading>
+              <RecordTableHeading>Applies to</RecordTableHeading>
+              <RecordTableHeading>Permissions</RecordTableHeading>
+              <RecordTableHeading>Members</RecordTableHeading>
+              <RecordTableHeading className="text-right">
                 <span className="sr-only">Manage role</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+              </RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {catalogue.customRoles.map((role) => {
               const count = catalogue.assignments.filter(
                 (item) => item.roleId === role.id,
               ).length;
               return (
-                <TableRow key={role.id}>
-                  <TableCell>
+                <tr key={role.id}>
+                  <RecordTableCell>
                     <span className="font-medium">{role.name}</span>
                     {role.description && (
                       <p className="mt-1 text-xs text-foreground-muted">
                         {role.description}
                       </p>
                     )}
-                  </TableCell>
-                  <TableCell>{scopeLabels[role.scope]}</TableCell>
-                  <TableCell className="max-w-64 text-foreground-muted">
+                  </RecordTableCell>
+                  <RecordTableCell>{scopeLabels[role.scope]}</RecordTableCell>
+                  <RecordTableCell className="max-w-64 text-foreground-muted">
                     {role.permissions
                       .map((item) => permissionLabels[item] ?? item)
                       .join(", ")}
-                  </TableCell>
-                  <TableCell>{count}</TableCell>
-                  <TableCell className="text-right">
+                  </RecordTableCell>
+                  <RecordTableCell>{count}</RecordTableCell>
+                  <RecordTableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <ActionButton
                         type="button"
@@ -390,12 +389,12 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                         </ActionButton>
                       )}
                     </div>
-                  </TableCell>
-                </TableRow>
+                  </RecordTableCell>
+                </tr>
               );
             })}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
       ) : (
         <EmptyState
           icon={<Icon name="Shield" size={20} />}
@@ -473,9 +472,9 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
           onSubmit={(event) => void saveRole(event)}
           className="space-y-5"
         >
-          <Field>
-            <FieldLabel htmlFor="event-role-name">Role name</FieldLabel>
-            <Input
+          <FormControl>
+            <FormControlLabel htmlFor="event-role-name">Role name</FormControlLabel>
+            <TextInput
               id="event-role-name"
               value={draft.name}
               maxLength={80}
@@ -485,12 +484,12 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                 setDraft({ ...draft, name: event.target.value })
               }
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="event-role-description">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="event-role-description">
               What this person does
-            </FieldLabel>
-            <Input
+            </FormControlLabel>
+            <TextInput
               id="event-role-description"
               value={draft.description}
               maxLength={500}
@@ -498,12 +497,12 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                 setDraft({ ...draft, description: event.target.value })
               }
             />
-          </Field>
-          <Field>
-            <FieldLabel id="event-role-scope-label">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel id="event-role-scope-label">
               Where this role applies
-            </FieldLabel>
-            <Select
+            </FormControlLabel>
+            <SelectControl
               value={draft.scope}
               disabled={Boolean(editing)}
               onValueChange={(value) =>
@@ -514,26 +513,26 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                 }))
               }
             >
-              <SelectTrigger
+              <SelectControlTrigger
                 aria-labelledby="event-role-scope-label"
                 className="w-full"
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {(Object.keys(scopeLabels) as EventRoleScope[]).map((scope) => (
-                  <SelectItem key={scope} value={scope}>
+                  <SelectControlItem key={scope} value={scope}>
                     {scopeLabels[scope]}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </SelectControlContent>
+            </SelectControl>
             {editing && (
-              <FieldDescription>
+              <FormControlDescription>
                 Scope stays fixed after a role is created.
-              </FieldDescription>
+              </FormControlDescription>
             )}
-          </Field>
+          </FormControl>
           <fieldset className="space-y-3">
             <legend className="text-sm font-medium">Permissions</legend>
             <div className="grid gap-3">
@@ -542,7 +541,7 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                   key={permission}
                   className="flex min-h-9 cursor-pointer items-center gap-3 text-sm"
                 >
-                  <Checkbox
+                  <CheckboxControl
                     checked={draft.permissions.includes(permission)}
                     onCheckedChange={() => togglePermission(permission)}
                   />
@@ -634,37 +633,37 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                 className="space-y-4"
               >
                 <h3 className="text-sm font-semibold">Assign this role</h3>
-                <Field>
-                  <FieldLabel id="event-role-member-label">
+                <FormControl>
+                  <FormControlLabel id="event-role-member-label">
                     Team member
-                  </FieldLabel>
-                  <Select value={teamMemberId} onValueChange={setTeamMemberId}>
-                    <SelectTrigger
+                  </FormControlLabel>
+                  <SelectControl value={teamMemberId} onValueChange={setTeamMemberId}>
+                    <SelectControlTrigger
                       aria-labelledby="event-role-member-label"
                       className="w-full"
                     >
-                      <SelectValue placeholder="Choose a member" />
-                    </SelectTrigger>
-                    <SelectContent>
+                      <SelectControlValue placeholder="Choose a member" />
+                    </SelectControlTrigger>
+                    <SelectControlContent>
                       {eligibleMembers.map((member) => (
-                        <SelectItem key={member.id} value={member.id}>
+                        <SelectControlItem key={member.id} value={member.id}>
                           {member.name}
-                        </SelectItem>
+                        </SelectControlItem>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </SelectControlContent>
+                  </SelectControl>
                   {eligibleMembers.length === 0 && (
-                    <FieldDescription>
+                    <FormControlDescription>
                       Add an event team member before assigning a role.
-                    </FieldDescription>
+                    </FormControlDescription>
                   )}
-                </Field>
+                </FormControl>
                 {selectedRole.scope !== "EVENT" && (
-                  <Field>
-                    <FieldLabel id="event-role-resource-label">
+                  <FormControl>
+                    <FormControlLabel id="event-role-resource-label">
                       {selectedRole.scope === "PACKAGE" ? "Package" : "Service"}
-                    </FieldLabel>
-                    <Select
+                    </FormControlLabel>
+                    <SelectControl
                       value={resourceId}
                       onValueChange={setResourceId}
                       disabled={
@@ -673,26 +672,26 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                         resources.length === 0
                       }
                     >
-                      <SelectTrigger
+                      <SelectControlTrigger
                         aria-labelledby="event-role-resource-label"
                         className="w-full"
                       >
-                        <SelectValue
+                        <SelectControlValue
                           placeholder={`Choose a ${selectedRole.scope.toLowerCase()}`}
                         />
-                      </SelectTrigger>
-                      <SelectContent>
+                      </SelectControlTrigger>
+                      <SelectControlContent>
                         {resources.map((resource) => (
-                          <SelectItem key={resource.id} value={resource.id}>
+                          <SelectControlItem key={resource.id} value={resource.id}>
                             {resource.label}
-                          </SelectItem>
+                          </SelectControlItem>
                         ))}
-                      </SelectContent>
-                    </Select>
+                      </SelectControlContent>
+                    </SelectControl>
                     {workspaceQuery.isLoading && (
-                      <FieldDescription>
+                      <FormControlDescription>
                         Loading available work…
-                      </FieldDescription>
+                      </FormControlDescription>
                     )}
                     {workspaceQuery.isError && (
                       <div role="alert" className="text-sm text-danger">
@@ -710,12 +709,12 @@ export function EventRolesTab({ eventId }: { readonly eventId: string }) {
                     {!workspaceQuery.isLoading &&
                       !workspaceQuery.isError &&
                       resources.length === 0 && (
-                        <FieldDescription>
+                        <FormControlDescription>
                           No active {selectedRole.scope.toLowerCase()} is
                           available yet.
-                        </FieldDescription>
+                        </FormControlDescription>
                       )}
-                  </Field>
+                  </FormControl>
                 )}
                 <ActionButton
                   type="submit"

@@ -16,14 +16,14 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
 import { calendarDaysUntilViewerDate } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import Link from "next/link";
 
 interface EventSignal {
@@ -235,16 +235,18 @@ export function NeedsAttentionWidget({
   const unassignedIssues = useUnassignedIssuesAcrossOrg();
   if (itemsLoading && unassignedIssues.isLoading) {
     return (
-      <Card className="h-full min-h-0 overflow-hidden">
-        <CardHeader>
-          <CardTitle className="text-base">Needs attention</CardTitle>
-        </CardHeader>
-        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-4/5" />
-        </CardContent>
-      </Card>
+      <ContentPanel className="h-full min-h-0 overflow-hidden">
+        <ContentPanelHeader>
+          <ContentPanelTitle className="text-base">
+            Needs attention
+          </ContentPanelTitle>
+        </ContentPanelHeader>
+        <ContentPanelBody className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <LoadingSkeleton className="h-4 w-2/3" />
+          <LoadingSkeleton className="h-4 w-full" />
+          <LoadingSkeleton className="h-4 w-4/5" />
+        </ContentPanelBody>
+      </ContentPanel>
     );
   }
   const events = buildEventAttention(items, unassignedIssues.data ?? []);
@@ -269,23 +271,25 @@ export function NeedsAttentionWidget({
   }
 
   return (
-    <Card className="h-full min-h-0 overflow-hidden border-border shadow-none">
-      <CardHeader className="pb-0 pt-0">
+    <ContentPanel className="h-full min-h-0 overflow-hidden border-border shadow-none">
+      <ContentPanelHeader className="pb-0 pt-0">
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-base">Needs attention</CardTitle>
+          <ContentPanelTitle className="text-base">
+            Needs attention
+          </ContentPanelTitle>
           {events.length > 0 ? (
-            <Badge
+            <StatusPill
               className="h-5 rounded-md px-1.5 text-[11px]"
               variant={criticalCount > 0 ? "danger" : "secondary"}
             >
               {criticalCount > 0
                 ? `${criticalCount} critical`
                 : `${events.length} to review`}
-            </Badge>
+            </StatusPill>
           ) : null}
         </div>
-      </CardHeader>
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      </ContentPanelHeader>
+      <ContentPanelBody className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         {itemsError ? (
           <InlineNotice
             title={
@@ -343,7 +347,7 @@ export function NeedsAttentionWidget({
         ) : (
           <p className="text-sm text-foreground-muted">Nothing to show yet.</p>
         )}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

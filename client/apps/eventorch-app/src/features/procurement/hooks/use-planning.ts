@@ -15,7 +15,7 @@ export function useProcurementWorkspace(eventId?: string) {
   return useServiceQuery(
     procurementQueryKeys.planning.procurement(eventId ?? ""),
     (service) => service.getProcurementWorkspace(eventId!),
-    { enabled: Boolean(eventId) },
+    { enabled: Boolean(eventId), staleTime: 0, refetchOnWindowFocus: true },
   );
 }
 
@@ -198,11 +198,29 @@ export function useRecordRfpProposalMutation(eventId?: string) {
   );
 }
 
-/** Marks one vendor proposal as the planner's recommendation. */
+/** A recommendation changes both the sourcing queue and forecast evidence. */
 export function useRecommendRfpProposalMutation(eventId?: string) {
   return useServiceMutation(
     (service, input: { readonly rfpId: string; readonly proposalId: string }) =>
       service.recommendRfpProposal(eventId!, input.rfpId, input.proposalId),
+    {
+      invalidateQueries: () =>
+        eventId
+          ? [
+              procurementQueryKeys.planning.procurement(eventId),
+              deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
+                eventId,
+              ),
+            ]
+          : [],
+    },
+  );
+}
+
+export function useReturnRfpRecommendationMutation(eventId?: string) {
+  return useServiceMutation(
+    (service, input: { readonly rfpId: string; readonly reason: string }) =>
+      service.returnRfpRecommendation(eventId!, input.rfpId, input.reason),
     {
       invalidateQueries: () =>
         eventId ? [procurementQueryKeys.planning.procurement(eventId)] : [],

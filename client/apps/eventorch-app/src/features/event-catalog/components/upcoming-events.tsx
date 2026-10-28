@@ -13,11 +13,11 @@ import {
   formatViewerCalendarDate,
 } from "@eventorch/ui/lib/utils/date-time";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
 import Link from "next/link";
 
 interface UpcomingEventsProps {
@@ -46,16 +46,16 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
   }
 
   return (
-    <Card className="h-full min-h-0 overflow-hidden">
-      <CardHeader>
+    <ContentPanel className="h-full min-h-0 overflow-hidden">
+      <ContentPanelHeader>
         <div className="flex items-center gap-3">
           <Icon strokeWidth={1.5} name="Calendar" size={16} />
-          <CardTitle className="text-base font-semibold">
+          <ContentPanelTitle className="text-base font-semibold">
             Upcoming events
-          </CardTitle>
+          </ContentPanelTitle>
         </div>
-      </CardHeader>
-      <CardContent
+      </ContentPanelHeader>
+      <ContentPanelBody
         aria-label="Upcoming event list"
         className="min-h-0 flex-1 overflow-y-auto"
         role="region"
@@ -121,7 +121,7 @@ export function UpcomingEvents({ items, asOf }: UpcomingEventsProps) {
             );
           })}
         </ul>
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

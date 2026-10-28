@@ -7,16 +7,19 @@ import type { OrganizationMember } from "@eventorch/api/contracts/orchestration"
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
@@ -82,93 +85,103 @@ export function AddTaskDialog({
   return (
     <AppDialog onOpenChange={onOpenChange} open={open} title="Add task">
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <Field>
-          <FieldLabel htmlFor="new-task-title">Title</FieldLabel>
-          <Input
+        <FormControl>
+          <FormControlLabel htmlFor="new-task-title">Title</FormControlLabel>
+          <TextInput
             id="new-task-title"
             className="border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Collect the venue sign-off"
             value={title}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="new-task-description">Description</FieldLabel>
-          <Textarea
+        </FormControl>
+        <FormControl>
+          <FormControlLabel htmlFor="new-task-description">
+            Description
+          </FormControlLabel>
+          <TextAreaInput
             id="new-task-description"
             className="min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none"
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What does done look like?"
             value={description}
           />
-        </Field>
+        </FormControl>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="new-task-stage">Lifecycle stage</FieldLabel>
-            <Select onValueChange={setStage} value={stage}>
-              <SelectTrigger
+          <FormControl>
+            <FormControlLabel htmlFor="new-task-stage">
+              Lifecycle stage
+            </FormControlLabel>
+            <SelectControl onValueChange={setStage} value={stage}>
+              <SelectControlTrigger
                 id="new-task-stage"
                 className="w-full border-border bg-surface-subtle text-sm"
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {EVENT_LIFECYCLE_NAVIGATION.map((item) => (
-                  <SelectItem key={item.stage} value={item.stage}>
+                  <SelectControlItem key={item.stage} value={item.stage}>
                     {item.label}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="new-task-priority">Priority</FieldLabel>
-            <Select onValueChange={setPriority} value={priority}>
-              <SelectTrigger
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="new-task-priority">
+              Priority
+            </FormControlLabel>
+            <SelectControl onValueChange={setPriority} value={priority}>
+              <SelectControlTrigger
                 id="new-task-priority"
                 className="w-full border-border bg-surface-subtle text-sm"
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+                <SelectControlValue />
+              </SelectControlTrigger>
+              <SelectControlContent>
                 {PRIORITIES.map((value) => (
-                  <SelectItem key={value} value={value}>
+                  <SelectControlItem key={value} value={value}>
                     {value.charAt(0) + value.slice(1).toLowerCase()}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="new-task-assignee">Assign to</FieldLabel>
-            <Select onValueChange={setAssignedTo} value={assignedTo}>
-              <SelectTrigger
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="new-task-assignee">
+              Assign to
+            </FormControlLabel>
+            <SelectControl onValueChange={setAssignedTo} value={assignedTo}>
+              <SelectControlTrigger
                 id="new-task-assignee"
                 className="w-full border-border bg-surface-subtle text-sm"
               >
-                <SelectValue placeholder="Unassigned" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">
+                <SelectControlValue placeholder="Unassigned" />
+              </SelectControlTrigger>
+              <SelectControlContent>
+                <SelectControlItem value="__none__">
                   <span className="text-foreground-muted">Unassigned</span>
-                </SelectItem>
+                </SelectControlItem>
                 {members.map((member) => (
-                  <SelectItem key={member.id} value={member.id}>
+                  <SelectControlItem key={member.id} value={member.id}>
                     {`${member.firstName} ${member.lastName}`.trim()}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="new-task-due-date">Due date</FieldLabel>
+              </SelectControlContent>
+            </SelectControl>
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="new-task-due-date">
+              Due date
+            </FormControlLabel>
             <DatePicker
               id="new-task-due-date"
               placeholder="Select due date"
               onChange={setDueDate}
               value={dueDate}
             />
-          </Field>
+          </FormControl>
         </div>
         <div className="flex justify-end gap-2">
           <ActionButton

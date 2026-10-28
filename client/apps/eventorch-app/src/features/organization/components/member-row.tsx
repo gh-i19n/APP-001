@@ -8,14 +8,14 @@ import { useCan } from "@/infrastructure/session/index";
 import type { OrganizationMember } from "@eventorch/api/contracts/orchestration";
 import { Icon } from "@eventorch/icons";
 import { cn, formatInitials } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 
 const ORG_ROLE_LABELS: Record<string, string> = {
   ORG_ADMIN: "Admin",
@@ -67,11 +67,11 @@ export function MemberRow({
         {ORG_ROLE_LABELS[member.role] ?? member.role}
       </span>
       {member.membershipStatus === "SUSPENDED" ? (
-        <Badge variant="warning">Suspended</Badge>
+        <StatusPill variant="warning">Suspended</StatusPill>
       ) : null}
       {!isSelf && canManage && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <ActionMenuRoot>
+          <ActionMenuTrigger asChild>
             <button
               type="button"
               aria-label="Member actions"
@@ -79,30 +79,30 @@ export function MemberRow({
             >
               <Icon name="MoreHorizontal" size={15} />
             </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          </ActionMenuTrigger>
+          <ActionMenuContent align="end">
             {!isAdmin && (
-              <DropdownMenuItem
+              <ActionMenuItem
                 disabled={update.isPending}
                 onClick={() =>
                   update.mutate({ memberId: member.id, role: "ORG_ADMIN" })
                 }
               >
                 Make admin
-              </DropdownMenuItem>
+              </ActionMenuItem>
             )}
             {isAdmin && (
-              <DropdownMenuItem
+              <ActionMenuItem
                 disabled={update.isPending}
                 onClick={() =>
                   update.mutate({ memberId: member.id, role: "ORG_MEMBER" })
                 }
               >
                 Change to member
-              </DropdownMenuItem>
+              </ActionMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
+            <ActionMenuSeparator />
+            <ActionMenuItem
               className="text-danger focus:text-danger"
               disabled={remove.isPending || isAdmin}
               onClick={() => {
@@ -110,9 +110,9 @@ export function MemberRow({
               }}
             >
               {remove.isPending ? "Removing…" : "Remove"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </ActionMenuItem>
+          </ActionMenuContent>
+        </ActionMenuRoot>
       )}
     </div>
   );

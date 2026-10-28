@@ -9,7 +9,7 @@ import type { TaskDto } from "@eventorch/api/contracts/collaboration";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 function LiveTaskRow({
   eventId,
@@ -37,9 +37,9 @@ function LiveTaskRow({
         </span>
         <span className="mt-0.5 flex items-center gap-2 text-xs text-foreground-muted">
           {blocked ? (
-            <Badge className="px-1.5 py-0" variant="dangerOutline">
+            <StatusPill className="px-1.5 py-0" variant="dangerOutline">
               blocked
-            </Badge>
+            </StatusPill>
           ) : null}
           {item.dueDate ? <span>due {item.dueDate}</span> : null}
         </span>

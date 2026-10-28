@@ -19,7 +19,7 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { SuccessModal } from "@eventorch/ui/components/success-modal";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Checkbox } from "@eventorch/ui/primitives/checkbox";
+import { CheckboxControl } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 type Step = "closed" | "recipients" | "contact" | "confirm" | "sent";
@@ -399,7 +399,7 @@ export function ShareForReviewFlow({
                       )}
                       key={contact.email}
                     >
-                      <Checkbox
+                      <CheckboxControl
                         checked={checked}
                         onCheckedChange={() => toggle(contact.email)}
                       />
@@ -521,16 +521,18 @@ export function ShareForReviewFlow({
       <SuccessModal
         className="sm:max-w-lg"
         description={`The ${subjectNoun} was sent to ${sentTo.join(", ")}.`}
-        footer={
-          <div className="flex flex-wrap justify-end gap-2">
+        actions={
+          <>
             {failedTo.length > 0 ? (
               <ActionButton
+                className="min-h-11 sm:min-h-9"
                 isDisabled={Boolean(onRetryFailed && !sentBatchId)}
                 onClick={() => {
                   setSelectedEmails(failedTo);
                   setRetryBatchId(onRetryFailed ? sentBatchId : null);
                   setStep("confirm");
                 }}
+                size="default"
                 type="button"
                 variant="outline"
               >
@@ -539,20 +541,28 @@ export function ShareForReviewFlow({
             ) : null}
             {onViewReviewStatus ? (
               <ActionButton
+                className="min-h-11 sm:min-h-9"
                 onClick={() => {
                   close();
                   onViewReviewStatus();
                 }}
+                size="default"
                 type="button"
                 variant="outline"
               >
                 View review status
               </ActionButton>
             ) : null}
-            <ActionButton onClick={close} type="button" variant="primary">
+            <ActionButton
+              className="min-h-11 sm:min-h-9"
+              onClick={close}
+              size="default"
+              type="button"
+              variant="primary"
+            >
               Done
             </ActionButton>
-          </div>
+          </>
         }
         onOpenChange={(open) => !open && !sending && close()}
         open={successModalOpen}

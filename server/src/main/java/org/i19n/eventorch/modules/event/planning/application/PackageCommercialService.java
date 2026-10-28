@@ -19,6 +19,7 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
 import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -74,6 +75,38 @@ public class PackageCommercialService {
     ) {
         this(commercialPort, eventPort, collaborationService, positionCalculator,
             tenantContext, ApplicationTime.systemUtc());
+    }
+
+    /** Hands a saved recommendation to the event's financial approver. */
+    @Transactional
+    public void notifySupplierAwardRequested(Event event, ServiceEngagement engagement) {
+        collaborationService.notifyUser(event, event.getLeadPlannerId(), tenantContext.getUserId(),
+            "SUPPLIER_AWARD_APPROVAL_REQUESTED", "Supplier award needs approval", engagement.getName(),
+            "SERVICE_ENGAGEMENT", engagement.getId());
+        collaborationService.trackPackageActivity(event.getOrganizationId(), event.getId(),
+            engagement.getDeliveryPackageId(), "SUPPLIER_AWARD_RECOMMENDED", "SERVICE_ENGAGEMENT",
+            engagement.getId(), tenantContext.getUserId(), engagement.getName() + " supplier award recommended", null);
+    }
+
+    /** Records a durable decision and hands the service back to its sourcing owners. */
+    @Transactional
+    public void notifySupplierAwardDecision(Event event, ServiceEngagement engagement, String revisionReason) {
+        boolean returned = revisionReason != null;
+        String title = returned ? "Supplier recommendation needs revision" : "Supplier award approved";
+        String body = engagement.getName() + (returned ? ": " + revisionReason : ". Record the agreement before delivery begins.");
+        Set<UUID> owners = new HashSet<>();
+        if (engagement.getCoordinatorPackageMemberId() != null) owners.add(engagement.getCoordinatorPackageMemberId());
+        commercialPort.findActivePackageTeam(engagement.getDeliveryPackageId()).stream()
+            .filter(member -> member.getRole() == PackageTeamRole.ACCOUNTABLE)
+            .map(member -> member.getId()).forEach(owners::add);
+        String type = returned ? "SUPPLIER_RECOMMENDATION_RETURNED" : "SUPPLIER_AWARD_APPROVED";
+        collaborationService.notifyPackageTeamMembers(event, engagement.getDeliveryPackageId(), owners,
+            tenantContext.getUserId(), type, title, body, "SERVICE_ENGAGEMENT", engagement.getId());
+        collaborationService.trackPackageActivity(event.getOrganizationId(), event.getId(),
+            engagement.getDeliveryPackageId(), type, "SERVICE_ENGAGEMENT", engagement.getId(),
+            tenantContext.getUserId(), engagement.getName() + (returned
+                ? " supplier recommendation returned for revision" : " supplier award approved"),
+            returned ? JsonNodeFactory.instance.objectNode().put("reason", revisionReason).toString() : null);
     }
 
     /** Routes a submitted supplier quote to the service and package planners who own its review. */

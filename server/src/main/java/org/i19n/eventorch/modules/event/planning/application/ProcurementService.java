@@ -138,7 +138,7 @@ public class ProcurementService {
         Event event = requireEvent(eventIdOrSlug);
         ProcurementRfp rfp = requireRfp(event, rfpId);
         if (rfp.getStatus() != ProcurementRfpStatus.DRAFT) {
-            throw new IllegalStateException("Only an RFP draft can be edited. Create an amendment after issuing it.");
+            throw new IllegalStateException("Issued supplier requests cannot be edited. The original scope remains the basis for supplier quotes; ask the Lead Planner to review any required scope change.");
         }
         if (isBlank(command.title()) || isBlank(command.scope())
             || isBlank(command.evaluationCriteria())) {
@@ -415,8 +415,12 @@ public class ProcurementService {
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
         Event event = eventPort.findEventById(rfp.getEventId())
             .orElseThrow(() -> new NoSuchElementException("Event not found."));
-        boolean active = rfp.getStatus() == ProcurementRfpStatus.ISSUED
-            || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED;
+        DeliveryPackage deliveryPackage = commercialPort.findPackageByIdAndEventId(rfp.getDeliveryPackageId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        ServiceEngagement engagement = requireEngagement(deliveryPackage.getId(), rfp.getServiceEngagementId());
+        boolean active = isActiveSourcing(deliveryPackage, engagement)
+            && (rfp.getStatus() == ProcurementRfpStatus.ISSUED
+                || rfp.getStatus() == ProcurementRfpStatus.RESPONSES_RECEIVED);
         String deadlineState = responseDeadlineState(rfp.getResponseDeadline(), event, active);
         return new PublicQuoteRequest(
             candidate.getProviderName(), event.getName(), event.getStartDate(), event.getVenueAddress(),
@@ -451,6 +455,7 @@ public class ProcurementService {
         ServiceEngagement engagement = commercialPort
             .findEngagementByIdAndPackageId(rfp.getServiceEngagementId(), deliveryPackage.getId())
             .orElseThrow(() -> new NoSuchElementException("The service for this quote request was not found."));
+        requireActiveSourcing(deliveryPackage, engagement);
         if ((candidate.getStatus() != RfpCandidateStatus.INVITED
             && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED)
             || (rfp.getStatus() != ProcurementRfpStatus.ISSUED
@@ -494,6 +499,9 @@ public class ProcurementService {
     private void declineCandidateQuote(RfpCandidate candidate, String note) {
         ProcurementRfp rfp = procurementPort.findRfpById(candidate.getRfpId())
             .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        DeliveryPackage deliveryPackage = commercialPort.findPackageByIdAndEventId(rfp.getDeliveryPackageId(), rfp.getEventId())
+            .orElseThrow(() -> new NoSuchElementException("Quote request not found."));
+        requireActiveSourcing(deliveryPackage, requireEngagement(deliveryPackage.getId(), rfp.getServiceEngagementId()));
         if ((candidate.getStatus() != RfpCandidateStatus.INVITED
             && candidate.getStatus() != RfpCandidateStatus.DELIVERY_FAILED)
             || (rfp.getStatus() != ProcurementRfpStatus.ISSUED
@@ -669,11 +677,16 @@ public class ProcurementService {
         ProcurementRfp rfp = requireRfp(event, rfpId);
         RfpProposal proposal = requireProposal(rfpId, proposalId);
         if (rfp.getStatus() != ProcurementRfpStatus.RESPONSES_RECEIVED
+            && rfp.getStatus() != ProcurementRfpStatus.EVALUATION
             && rfp.getStatus() != ProcurementRfpStatus.RECOMMENDED) {
             throw new IllegalStateException("Receive a supplier proposal before recommending an award.");
         }
         if (proposal.getStatus() == RfpProposalStatus.AWARDED) {
             throw new IllegalStateException("This proposal has already been awarded.");
+        }
+        if (rfp.getStatus() == ProcurementRfpStatus.RECOMMENDED
+            && proposal.getStatus() == RfpProposalStatus.RECOMMENDED) {
+            return proposal;
         }
         procurementPort.findProposalsByRfpId(rfpId).stream()
             .filter(item -> item.getStatus() == RfpProposalStatus.RECOMMENDED)
@@ -683,9 +696,41 @@ public class ProcurementService {
             });
         proposal.setStatus(RfpProposalStatus.RECOMMENDED);
         rfp.setStatus(ProcurementRfpStatus.RECOMMENDED);
+        rfp.setRecommendationReturnReason(null);
+        rfp.setRecommendationReturnedBy(null);
+        rfp.setRecommendationReturnedAt(null);
         procurementPort.saveRfp(rfp);
         RfpProposal saved = procurementPort.saveProposal(proposal);
         recordSupplierQuote(event, rfp, saved);
+        ServiceEngagement engagement = requireEngagement(rfp.getDeliveryPackageId(), rfp.getServiceEngagementId());
+        packageCommercialService.notifySupplierAwardRequested(event, engagement);
+        return saved;
+    }
+
+    /** Returns only the internal recommendation; received supplier quotes remain unchanged. */
+    @Transactional
+    public ProcurementRfp returnRecommendation(String eventIdOrSlug, UUID rfpId, String reason) {
+        Event event = requireEvent(eventIdOrSlug);
+        ProcurementRfp rfp = requireRfp(event, rfpId);
+        if (rfp.getStatus() != ProcurementRfpStatus.RECOMMENDED) {
+            throw new IllegalStateException("This supplier recommendation is no longer awaiting approval. Refresh the service before continuing.");
+        }
+        if (reason == null || reason.isBlank() || reason.trim().length() > 4000) {
+            throw new IllegalArgumentException("Explain the requested revision using no more than 4000 characters.");
+        }
+        procurementPort.findProposalsByRfpId(rfpId).stream()
+            .filter(proposal -> proposal.getStatus() == RfpProposalStatus.RECOMMENDED)
+            .forEach(proposal -> {
+                proposal.setStatus(RfpProposalStatus.UNDER_REVIEW);
+                procurementPort.saveProposal(proposal);
+            });
+        rfp.setStatus(ProcurementRfpStatus.EVALUATION);
+        rfp.setRecommendationReturnReason(reason.trim());
+        rfp.setRecommendationReturnedBy(tenantContext.getUserId());
+        rfp.setRecommendationReturnedAt(applicationTime.now());
+        ProcurementRfp saved = procurementPort.saveRfp(rfp);
+        packageCommercialService.notifySupplierAwardDecision(event,
+            requireEngagement(rfp.getDeliveryPackageId(), rfp.getServiceEngagementId()), reason.trim());
         return saved;
     }
 
@@ -726,6 +771,7 @@ public class ProcurementService {
         engagement.setLifecycleStatus(ServiceEngagementStatus.AWARDED);
         commercialPort.saveEngagement(engagement);
         recordCommitment(event, rfp, proposal);
+        packageCommercialService.notifySupplierAwardDecision(event, engagement, null);
         procurementPort.saveRfp(rfp);
         return procurementPort.saveProposal(proposal);
     }
@@ -842,16 +888,22 @@ public class ProcurementService {
         return rfp;
     }
 
+    private boolean isActiveSourcing(DeliveryPackage deliveryPackage, ServiceEngagement engagement) {
+        return deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CANCELLED
+            && deliveryPackage.getLifecycleStatus() != DeliveryPackageStatus.CLOSED
+            && engagement.isActive()
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.CLOSED
+            && engagement.getLifecycleStatus() != ServiceEngagementStatus.ACCEPTED
+            && engagement.getSourcingRoute() == ServiceSourcingRoute.RFP;
+    }
+
     private void requireActiveSourcing(DeliveryPackage deliveryPackage, ServiceEngagement engagement) {
-        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
-            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED
-            || !engagement.isActive()
-            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED
-            || engagement.getLifecycleStatus() == ServiceEngagementStatus.CLOSED) {
-            throw new IllegalStateException("This service is archived and its sourcing history is read-only.");
-        }
         if (engagement.getSourcingRoute() != ServiceSourcingRoute.RFP) {
             throw new IllegalStateException("Choose the RFP sourcing route for this service first.");
+        }
+        if (!isActiveSourcing(deliveryPackage, engagement)) {
+            throw new IllegalStateException("This service is archived and its sourcing history is read-only.");
         }
     }
 

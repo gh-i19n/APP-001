@@ -7,14 +7,16 @@ import {
 import type { EventRisk } from "@eventorch/api/contracts/event-risk";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
-import {
-  DataTable,
-  type DataTableProperties,
-} from "@eventorch/ui/components/data-table/index";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { EmptyRiskRegisterIllustration } from "@eventorch/ui/illustrations/empty-risk-register-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import {
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import type { ReactNode } from "react";
 
 interface RiskListProperties {
@@ -51,15 +53,63 @@ export function RiskList({
           <p className={cn("m-0 text-xs text-foreground-muted md:hidden")}>
             Scroll horizontally to see likelihood, impact, and review action.
           </p>
-          <DataTable<EventRisk>
-            columns={riskColumns(canManage, packageName, onReview)}
-            data={risks}
-            enableColumnVisibility={false}
-            enableRowSelection={false}
-            getRowId={(risk) => risk.id}
-            showPagination={false}
-            tableContainerClassName="rounded-none border-0 bg-transparent"
-          />
+          <RecordTable
+            label={`${title} risks`}
+            className="min-w-[42rem]"
+          >
+            <RecordTableHeader>
+              <tr>
+                <RecordTableHeading>Risk and package</RecordTableHeading>
+                <RecordTableHeading>Likelihood</RecordTableHeading>
+                <RecordTableHeading>Impact</RecordTableHeading>
+                <RecordTableHeading>Review</RecordTableHeading>
+              </tr>
+            </RecordTableHeader>
+            <tbody>
+              {risks.map((risk) => (
+                <tr key={risk.id}>
+                  <RecordTableCell className="whitespace-normal">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="break-words font-medium leading-5">
+                        {riskQueueHeadline(risk)}
+                      </span>
+                      <span className="text-[13px] leading-5 text-foreground-muted">
+                        {packageName(risk.affectedPackageId) ?? "Event-wide"}
+                      </span>
+                      {risk.status !== "CANDIDATE" ? (
+                        <div>
+                          <StatusPill variant="secondary">
+                            {riskStatusLabel(risk.status)}
+                          </StatusPill>
+                        </div>
+                      ) : null}
+                    </div>
+                  </RecordTableCell>
+                  <RecordTableCell className="capitalize">
+                    {risk.likelihood.toLowerCase()}
+                  </RecordTableCell>
+                  <RecordTableCell className="capitalize">
+                    {risk.impact.toLowerCase()}
+                  </RecordTableCell>
+                  <RecordTableCell>
+                    <ActionButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-11 whitespace-nowrap sm:min-h-8"
+                      aria-haspopup="dialog"
+                      aria-label={`${canManage ? "Review" : "View"} risk: ${riskQueueHeadline(risk)}`}
+                      icon={<Icon name="ArrowRight2" size={14} />}
+                      isRightIconVisible
+                      onClick={(event) => onReview(risk, event.currentTarget)}
+                    >
+                      {canManage ? "Review risk" : "View risk"}
+                    </ActionButton>
+                  </RecordTableCell>
+                </tr>
+              ))}
+            </tbody>
+          </RecordTable>
         </>
       ) : (
         <EmptyState
@@ -71,71 +121,4 @@ export function RiskList({
       )}
     </section>
   );
-}
-
-function riskColumns(
-  canManage: boolean,
-  packageName: RiskListProperties["packageName"],
-  onReview: RiskListProperties["onReview"],
-): DataTableProperties<EventRisk>["columns"] {
-  return [
-    {
-      id: "riskAndPackage",
-      header: "Risk and package",
-      cell: ({ row }) => {
-        const risk = row.original;
-
-        return (
-          <div className={cn("flex min-w-0 flex-col gap-1")}>
-            <span className={cn("break-words font-medium leading-5")}>
-              {riskQueueHeadline(risk)}
-            </span>
-            <span className={cn("text-[13px] leading-5 text-foreground-muted")}>
-              {packageName(risk.affectedPackageId) ?? "Event-wide"}
-            </span>
-            {risk.status !== "CANDIDATE" ? (
-              <div>
-                <Badge variant="secondary">
-                  {riskStatusLabel(risk.status)}
-                </Badge>
-              </div>
-            ) : null}
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "likelihood",
-      header: "Likelihood",
-      cell: ({ row }) => row.original.likelihood.toLowerCase(),
-    },
-    {
-      accessorKey: "impact",
-      header: "Impact",
-      cell: ({ row }) => row.original.impact.toLowerCase(),
-    },
-    {
-      id: "review",
-      header: "Review",
-      cell: ({ row }) => {
-        const risk = row.original;
-
-        return (
-          <ActionButton
-            type="button"
-            variant="outline"
-            size="sm"
-            className={cn("min-h-11 whitespace-nowrap sm:min-h-8")}
-            aria-haspopup="dialog"
-            aria-label={`${canManage ? "Review" : "View"} risk: ${riskQueueHeadline(risk)}`}
-            icon={<Icon name="ArrowRight2" size={14} />}
-            isRightIconVisible
-            onClick={(event) => onReview(risk, event.currentTarget)}
-          >
-            {canManage ? "Review risk" : "View risk"}
-          </ActionButton>
-        );
-      },
-    },
-  ];
 }

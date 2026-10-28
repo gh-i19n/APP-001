@@ -15,24 +15,20 @@ import type {
   RfpCandidate,
   RfpProposal,
 } from "@eventorch/api/contracts/procurement";
+import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 import { useMemo, useState } from "react";
 
 /** Formats a commercial figure with the given currency, no decimals. */
@@ -120,13 +116,13 @@ export interface RfpWorkingPanelProps {
   readonly canApproveAward: boolean;
   /**
    * Whether to render the service identity block at the top of the panel.
-   * Defaults to `true` (the Vendors worklist relies on it); the Service
+   * Defaults to `true` for standalone records; the Service
    * Workspace passes `false` because its page header already shows identity.
    */
   readonly showIdentity?: boolean;
   /**
    * Whether to repeat the RFP scope line inside the status band. Defaults to
-   * `true` (Vendors has no other place for it); the Service Workspace passes
+   * `true` for record history; the Service Workspace passes
    * `false` because its page header already shows the brief, so printing the
    * scope again here would just duplicate it.
    */
@@ -179,8 +175,7 @@ export interface RfpWorkingPanelProps {
  *
  * It is a pure, props-only component with no page context of its own: it raises
  * every intent through `on*` callbacks and reads per-action spinners from
- * `pending`, so both the Vendors procurement queue and the single-service
- * Service Workspace render the exact same panel without duplicating this markup.
+ * `pending`, so active sourcing and read-only service history render the same panel.
  */
 export function RfpWorkingPanel({
   need,
@@ -212,6 +207,12 @@ export function RfpWorkingPanel({
   const [proposalToReviewId, setProposalToReviewId] = useState<string | null>(
     null,
   );
+  const canRecommend =
+    canManage &&
+    Boolean(
+      rfp &&
+      ["RESPONSES_RECEIVED", "EVALUATION", "RECOMMENDED"].includes(rfp.status),
+    );
   const invitationsOpen =
     rfp?.status === "ISSUED" || rfp?.status === "RESPONSES_RECEIVED";
   // Index this RFP's candidates by id so each proposal can name its vendor.
@@ -360,8 +361,8 @@ export function RfpWorkingPanel({
                       )}
                     >
                       {rfp.candidates.length === 0
-                        ? "Choose vendors who can meet the scope before opening the quote request."
-                        : "Review the draft and shortlisted vendors, then open the request for invitations."}
+                        ? "Choose suppliers who can meet the scope before opening the quote request."
+                        : "Review the draft and shortlisted suppliers, then open the request for invitations."}
                     </p>
                     {!canManage ? (
                       <p
@@ -386,7 +387,7 @@ export function RfpWorkingPanel({
                           size="sm"
                           variant="primary"
                         >
-                          Shortlist vendors
+                          Shortlist suppliers
                         </ActionButton>
                       ) : (
                         <ActionButton
@@ -401,29 +402,29 @@ export function RfpWorkingPanel({
                         </ActionButton>
                       )}
                       {rfp.candidates.length > 0 ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
+                        <ActionMenuRoot>
+                          <ActionMenuTrigger asChild>
                             <ActionButton
                               type="button"
                               ariaLabel="More RFP actions"
-                              className="size-8 text-foreground-muted"
+                              className={cn("size-8 text-foreground-muted")}
                               icon={<Icon name="MoreHorizontal" size={16} />}
                               isIconOnly
                               size="icon"
                               variant="outline"
                             />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={onEditRfp}>
+                          </ActionMenuTrigger>
+                          <ActionMenuContent align="end">
+                            <ActionMenuItem onSelect={onEditRfp}>
                               <Icon name="Edit" size={16} />
                               Edit RFP
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={onShortlist}>
+                            </ActionMenuItem>
+                            <ActionMenuItem onSelect={onShortlist}>
                               <Icon name="People" size={16} />
                               Manage shortlist
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            </ActionMenuItem>
+                          </ActionMenuContent>
+                        </ActionMenuRoot>
                       ) : (
                         <ActionButton
                           type="button"
@@ -439,48 +440,43 @@ export function RfpWorkingPanel({
                 </div>
               ) : null}
               {rfp.responseDeadlineMissed ? (
-                <Alert variant="destructive">
-                  <Icon name="Danger" size={16} />
-                  <AlertTitle>No supplier responses</AlertTitle>
-                  <AlertDescription>
-                    <span className={cn("block")}>
-                      The response deadline passed without a proposal. Add more
-                      vendors or extend the response window before escalating
-                      the sourcing risk.
-                    </span>
-                    {canManage ? (
-                      <div className={cn("mt-3 flex flex-wrap gap-2")}>
-                        <ActionButton
-                          type="button"
-                          onClick={onShortlist}
-                          size="sm"
-                          variant="outline"
-                        >
-                          Add vendors
-                        </ActionButton>
-                        <ActionButton
-                          type="button"
-                          onClick={onExtendDeadline}
-                          size="sm"
-                          variant="outline"
-                        >
-                          Extend deadline
-                        </ActionButton>
-                      </div>
-                    ) : null}
-                  </AlertDescription>
-                </Alert>
+                <InlineNotice tone="danger" title={<>No supplier responses</>}>
+                  <span className={cn("block")}>
+                    The response deadline passed without a proposal. Add more
+                    suppliers or extend the response window before escalating
+                    the sourcing risk.
+                  </span>
+                  {canManage ? (
+                    <div className={cn("mt-3 flex flex-wrap gap-2")}>
+                      <ActionButton
+                        type="button"
+                        onClick={onShortlist}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Add suppliers
+                      </ActionButton>
+                      <ActionButton
+                        type="button"
+                        onClick={onExtendDeadline}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Extend deadline
+                      </ActionButton>
+                    </div>
+                  ) : null}
+                </InlineNotice>
               ) : null}
               {rfp.responseDeadlineState === "EVENT_TIMEZONE_REQUIRED" ? (
-                <Alert>
-                  <Icon name="InfoCircle" size={16} />
-                  <AlertTitle>Deadline status unavailable</AlertTitle>
-                  <AlertDescription>
-                    Set the event timezone before this response deadline can be
-                    evaluated. The deadline is not treated as overdue while the
-                    timezone is unknown.
-                  </AlertDescription>
-                </Alert>
+                <InlineNotice
+                  tone="info"
+                  title={<>Deadline status unavailable</>}
+                >
+                  Set the event timezone before this response deadline can be
+                  evaluated. The deadline is not treated as overdue while the
+                  timezone is unknown.
+                </InlineNotice>
               ) : null}
               {canManage &&
               rfp.status === "AWARDED" &&
@@ -499,20 +495,20 @@ export function RfpWorkingPanel({
             </section>
           ) : null}
 
-          {/* Vendor shortlist. */}
+          {/* Suppliers. */}
           {rfp.candidates.length > 0 || rfp.status !== "DRAFT" ? (
             <section>
               <div className={cn("flex items-center justify-between gap-3")}>
                 <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
-                  Vendor shortlist
+                  Suppliers
                 </h3>
                 <span className={cn("text-xs text-foreground-muted")}>
-                  <NumericText>{`${rfp.candidates.length} shortlisted`}</NumericText>
+                  <NumericText>{`${rfp.candidates.length} supplier${rfp.candidates.length === 1 ? "" : "s"}`}</NumericText>
                 </span>
               </div>
               {rfp.candidates.length === 0 ? (
                 <p className={cn("mt-2 text-sm text-foreground-muted")}>
-                  No vendors shortlisted yet.
+                  No suppliers shortlisted yet.
                 </p>
               ) : (
                 <div className={cn("mt-3 space-y-2")}>
@@ -561,12 +557,12 @@ export function RfpWorkingPanel({
                             >
                               {candidate.providerName}
                             </p>
-                            <Badge
+                            <StatusPill
                               className={cn("h-6 text-sm")}
                               variant={statusVariant}
                             >
                               {statusLabel}
-                            </Badge>
+                            </StatusPill>
                           </div>
                           {(candidate.status === "INVITED" ||
                             candidate.status === "DELIVERY_FAILED") &&
@@ -637,12 +633,14 @@ export function RfpWorkingPanel({
                               </ActionButton>
                             ) : null}
                             {isInvited ? (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
+                              <ActionMenuRoot>
+                                <ActionMenuTrigger asChild>
                                   <ActionButton
                                     type="button"
                                     ariaLabel={`Actions for ${candidate.providerName}`}
-                                    className="size-8 text-foreground-muted"
+                                    className={cn(
+                                      "size-8 text-foreground-muted",
+                                    )}
                                     icon={
                                       <Icon name="MoreHorizontal" size={16} />
                                     }
@@ -650,11 +648,11 @@ export function RfpWorkingPanel({
                                     size="icon"
                                     variant="ghost"
                                   />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
+                                </ActionMenuTrigger>
+                                <ActionMenuContent align="end">
                                   {invitationsOpen ? (
                                     <>
-                                      <DropdownMenuItem
+                                      <ActionMenuItem
                                         disabled={
                                           pending.invite || pending.revoke
                                         }
@@ -664,17 +662,17 @@ export function RfpWorkingPanel({
                                       >
                                         <Icon name="RefreshCw" size={16} />
                                         Resend request
-                                      </DropdownMenuItem>
+                                      </ActionMenuItem>
                                     </>
                                   ) : null}
-                                  <DropdownMenuItem
+                                  <ActionMenuItem
                                     onSelect={() => onRecordProposal(candidate)}
                                   >
                                     <Icon name="FileText" size={16} />
                                     Record proposal
-                                  </DropdownMenuItem>
+                                  </ActionMenuItem>
                                   {invitationsOpen ? (
-                                    <DropdownMenuItem
+                                    <ActionMenuItem
                                       disabled={
                                         pending.invite || pending.revoke
                                       }
@@ -685,10 +683,10 @@ export function RfpWorkingPanel({
                                     >
                                       <Icon name="XCircle" size={16} />
                                       Revoke link
-                                    </DropdownMenuItem>
+                                    </ActionMenuItem>
                                   ) : null}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                                </ActionMenuContent>
+                              </ActionMenuRoot>
                             ) : null}
                           </div>
                         ) : null}
@@ -768,7 +766,7 @@ export function RfpWorkingPanel({
                       >
                         {proposal.deliverySummary}
                       </p>
-                      {canManage ? (
+                      {canRecommend ? (
                         <div className={cn("mt-4 flex justify-end gap-2")}>
                           {proposal.status !== "RECOMMENDED" &&
                           proposal.status !== "AWARDED" ? (
@@ -780,7 +778,7 @@ export function RfpWorkingPanel({
                               size="sm"
                               variant="outline"
                             >
-                              Recommend vendor
+                              Recommend supplier
                             </ActionButton>
                           ) : null}
                           {proposal.status === "RECOMMENDED" &&
@@ -798,7 +796,11 @@ export function RfpWorkingPanel({
                           ) : null}
                           {proposal.status === "RECOMMENDED" &&
                           !canApproveAward ? (
-                            <span className="self-center text-xs text-foreground-muted">
+                            <span
+                              className={cn(
+                                "self-center text-xs text-foreground-muted",
+                              )}
+                            >
                               Awaiting Lead Planner approval
                             </span>
                           ) : null}
@@ -822,16 +824,11 @@ export function RfpWorkingPanel({
         }}
         onSubmit={async (recipientEmail) => {
           if (!candidateToInvite) return;
-          try {
-            await onInviteCandidate(candidateToInvite, recipientEmail);
-            setCandidateToInvite(null);
-          } catch {
-            // Keep the recipient and dialog available for a retry.
-          }
+          await onInviteCandidate(candidateToInvite, recipientEmail);
         }}
       />
       <AppDialog
-        className="sm:max-w-md"
+        className={cn("sm:max-w-md")}
         footer={
           <div className={cn("flex justify-end gap-2")}>
             <ActionButton
@@ -873,7 +870,7 @@ export function RfpWorkingPanel({
         </p>
       </AppDialog>
       <AppDialog
-        className="sm:max-w-2xl"
+        className={cn("sm:max-w-2xl")}
         description={
           proposalToReview
             ? `Review ${candidateById.get(proposalToReview.candidateId)?.providerName ?? "supplier"}'s proposal for ${need.engagement.name}.`
@@ -881,13 +878,17 @@ export function RfpWorkingPanel({
         }
         footer={
           proposalToReview ? (
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-sm text-foreground-muted">
+            <div
+              className={cn(
+                "flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between",
+              )}
+            >
+              <div className={cn("text-sm text-foreground-muted")}>
                 {proposalToReview.status === "RECOMMENDED" && !canApproveAward
                   ? "Awaiting Lead Planner approval"
                   : null}
               </div>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className={cn("flex flex-wrap justify-end gap-2")}>
                 <ActionButton
                   type="button"
                   onClick={() => setProposalToReviewId(null)}
@@ -902,22 +903,28 @@ export function RfpWorkingPanel({
                     type="button"
                     isDisabled={pending.award}
                     isLoading={pending.award}
-                    onClick={() => onAward(rfp!.id, proposalToReview.id)}
+                    onClick={() => {
+                      setProposalToReviewId(null);
+                      onAward(rfp!.id, proposalToReview.id);
+                    }}
                     variant="primary"
                   >
                     Approve supplier award
                   </ActionButton>
-                ) : canManage &&
+                ) : canRecommend &&
                   proposalToReview.status !== "RECOMMENDED" &&
                   proposalToReview.status !== "AWARDED" ? (
                   <ActionButton
                     type="button"
                     isDisabled={pending.recommend}
                     isLoading={pending.recommend}
-                    onClick={() => onRecommend(rfp!.id, proposalToReview.id)}
+                    onClick={() => {
+                      setProposalToReviewId(null);
+                      onRecommend(rfp!.id, proposalToReview.id);
+                    }}
                     variant="primary"
                   >
-                    Recommend vendor
+                    Recommend supplier
                   </ActionButton>
                 ) : null}
               </div>
@@ -931,18 +938,24 @@ export function RfpWorkingPanel({
         }}
       >
         {proposalToReview ? (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="m-0 break-words text-base font-semibold text-foreground">
+          <div className={cn("flex flex-col gap-6")}>
+            <div
+              className={cn("flex flex-wrap items-start justify-between gap-3")}
+            >
+              <div className={cn("min-w-0")}>
+                <p
+                  className={cn(
+                    "m-0 break-words text-base font-semibold text-foreground",
+                  )}
+                >
                   {candidateById.get(proposalToReview.candidateId)
                     ?.providerName ?? "Supplier proposal"}
                 </p>
-                <p className="m-0 mt-1 text-sm text-foreground-muted">
+                <p className={cn("m-0 mt-1 text-sm text-foreground-muted")}>
                   {rfp?.title ?? need.engagement.name}
                 </p>
               </div>
-              <Badge
+              <StatusPill
                 variant={
                   proposalToReview.status === "AWARDED"
                     ? "success"
@@ -951,13 +964,23 @@ export function RfpWorkingPanel({
               >
                 {RFP_PROPOSAL_STATUS_LABELS[proposalToReview.status] ??
                   proposalToReview.status}
-              </Badge>
+              </StatusPill>
             </div>
 
-            <dl className="m-0 grid gap-4 rounded-lg bg-surface-subtle p-4 sm:grid-cols-2">
+            <dl
+              className={cn(
+                "m-0 grid gap-4 rounded-lg bg-surface-subtle p-4 sm:grid-cols-2",
+              )}
+            >
               <div>
-                <dt className="text-sm text-foreground-muted">Quoted amount</dt>
-                <dd className="m-0 mt-1 text-xl font-semibold text-foreground">
+                <dt className={cn("text-sm text-foreground-muted")}>
+                  Quoted amount
+                </dt>
+                <dd
+                  className={cn(
+                    "m-0 mt-1 text-xl font-semibold text-foreground",
+                  )}
+                >
                   <NumericText>
                     {formatMoney(
                       proposalToReview.proposedAmount,
@@ -968,10 +991,14 @@ export function RfpWorkingPanel({
               </div>
               {proposalToReview.validUntil ? (
                 <div>
-                  <dt className="text-sm text-foreground-muted">
+                  <dt className={cn("text-sm text-foreground-muted")}>
                     Quote valid until
                   </dt>
-                  <dd className="m-0 mt-1 text-sm font-medium text-foreground">
+                  <dd
+                    className={cn(
+                      "m-0 mt-1 text-sm font-medium text-foreground",
+                    )}
+                  >
                     {formatViewerCalendarDate(proposalToReview.validUntil) ??
                       proposalToReview.validUntil}
                   </dd>
@@ -979,41 +1006,57 @@ export function RfpWorkingPanel({
               ) : null}
             </dl>
 
-            <section className="space-y-2">
-              <h3 className="m-0 text-sm font-semibold text-foreground">
+            <section className={cn("space-y-2")}>
+              <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
                 What the supplier will deliver
               </h3>
-              <p className="m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted">
+              <p
+                className={cn(
+                  "m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted",
+                )}
+              >
                 {proposalToReview.deliverySummary}
               </p>
             </section>
 
             {proposalToReview.terms ? (
-              <section className="space-y-2">
-                <h3 className="m-0 text-sm font-semibold text-foreground">
+              <section className={cn("space-y-2")}>
+                <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
                   Commercial terms
                 </h3>
-                <p className="m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted">
+                <p
+                  className={cn(
+                    "m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted",
+                  )}
+                >
                   {proposalToReview.terms}
                 </p>
               </section>
             ) : null}
 
-            <section className="space-y-2">
-              <h3 className="m-0 text-sm font-semibold text-foreground">
+            <section className={cn("space-y-2")}>
+              <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
                 Request scope
               </h3>
-              <p className="m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted">
+              <p
+                className={cn(
+                  "m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted",
+                )}
+              >
                 {rfp?.scope ?? need.engagement.brief}
               </p>
             </section>
 
             {rfp?.evaluationCriteria ? (
-              <section className="space-y-2">
-                <h3 className="m-0 text-sm font-semibold text-foreground">
+              <section className={cn("space-y-2")}>
+                <h3 className={cn("m-0 text-sm font-semibold text-foreground")}>
                   Evaluation criteria
                 </h3>
-                <p className="m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted">
+                <p
+                  className={cn(
+                    "m-0 whitespace-pre-wrap text-sm leading-6 text-foreground-muted",
+                  )}
+                >
                   {rfp.evaluationCriteria}
                 </p>
               </section>

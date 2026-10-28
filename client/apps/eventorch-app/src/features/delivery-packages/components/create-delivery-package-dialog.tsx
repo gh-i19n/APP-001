@@ -20,31 +20,35 @@ import type { EventTeamMemberResponse } from "@eventorch/api/contracts/corporate
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { viewerTodayCalendarDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
+
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlGroup,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -363,11 +367,11 @@ export function CreateDeliveryPackageDialog({
       title={initialDraft ? "Review package draft" : "Create planning package"}
       onOpenChange={onOpenChange}
     >
-      <Tabs
+      <WorkspaceTabs
         className="@container flex min-h-0 w-full flex-1 flex-col gap-2"
         defaultValue="overview"
       >
-        <TabsList
+        <WorkspaceTabList
           className={
             initialDraft
               ? "grid h-auto w-full grid-cols-3 gap-1 p-1"
@@ -375,30 +379,30 @@ export function CreateDeliveryPackageDialog({
           }
           variant="pill"
         >
-          <TabsTrigger
+          <WorkspaceTab
             className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
             value="overview"
           >
             Overview
-          </TabsTrigger>
+          </WorkspaceTab>
           {initialDraft ? (
             <>
-              <TabsTrigger
+              <WorkspaceTab
                 className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
                 value="budget-delivery"
               >
                 Provider services
-              </TabsTrigger>
-              <TabsTrigger
+              </WorkspaceTab>
+              <WorkspaceTab
                 className="min-h-9 min-w-0 whitespace-normal px-1 py-2 text-center text-xs leading-tight @sm:text-sm"
                 value="outputs"
               >
                 Work & outputs
-              </TabsTrigger>
+              </WorkspaceTab>
             </>
           ) : null}
-        </TabsList>
-        <TabsContent
+        </WorkspaceTabList>
+        <WorkspaceTabPanel
           className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
           value="overview"
         >
@@ -418,35 +422,41 @@ export function CreateDeliveryPackageDialog({
                   Define what this package will achieve and the work it covers.
                 </p>
               </div>
-              <Field className="min-w-0">
-                <FieldLabel htmlFor="package-name">Package name</FieldLabel>
-                <Input
+              <FormControl className="min-w-0">
+                <FormControlLabel htmlFor="package-name">
+                  Package name
+                </FormControlLabel>
+                <TextInput
                   id="package-name"
                   placeholder="Main stage production"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
-              </Field>
-              <Field className="min-w-0">
-                <FieldLabel htmlFor="package-outcome">Outcome</FieldLabel>
-                <Textarea
+              </FormControl>
+              <FormControl className="min-w-0">
+                <FormControlLabel htmlFor="package-outcome">
+                  Outcome
+                </FormControlLabel>
+                <TextAreaInput
                   id="package-outcome"
                   className="min-h-20"
                   placeholder="A safe, rehearsed, fully operational main stage for every plenary session."
                   value={outcome}
                   onChange={(event) => setOutcome(event.target.value)}
                 />
-              </Field>
-              <Field className="min-w-0">
-                <FieldLabel htmlFor="package-scope">Scope</FieldLabel>
-                <Textarea
+              </FormControl>
+              <FormControl className="min-w-0">
+                <FormControlLabel htmlFor="package-scope">
+                  Scope
+                </FormControlLabel>
+                <TextAreaInput
                   id="package-scope"
                   className="min-h-20"
                   placeholder="Stage, lighting, sound, screens, operator cover, rehearsals, setup, and dismantle."
                   value={scope}
                   onChange={(event) => setScope(event.target.value)}
                 />
-              </Field>
+              </FormControl>
             </section>
             <section
               className="flex flex-col gap-4 rounded-lg bg-surface-subtle p-4"
@@ -464,14 +474,14 @@ export function CreateDeliveryPackageDialog({
                 </p>
               </div>
               <div className="grid gap-4 @md:grid-cols-2">
-                <Field
+                <FormControl
                   className="min-w-0"
                   data-invalid={Boolean(estimateBudgetError)}
                 >
-                  <FieldLabel htmlFor="package-budget">
+                  <FormControlLabel htmlFor="package-budget">
                     Package budget ({currency})
-                  </FieldLabel>
-                  <Input
+                  </FormControlLabel>
+                  <TextInput
                     id="package-budget"
                     aria-describedby="package-budget-guidance"
                     aria-invalid={Boolean(estimateBudgetError)}
@@ -499,70 +509,75 @@ export function CreateDeliveryPackageDialog({
                           ? "Enter a package budget to check provider service estimates."
                           : `Provider estimates: ${formatCurrency(serviceEstimateTotal, currency)} of ${formatCurrency(packageBudgetAmount, currency)}.`)}
                   </p>
-                </Field>
-                <Field className="min-w-0">
-                  <FieldLabel htmlFor="package-budget-treatment">
+                </FormControl>
+                <FormControl className="min-w-0">
+                  <FormControlLabel htmlFor="package-budget-treatment">
                     Funding source
-                  </FieldLabel>
-                  <Select
+                  </FormControlLabel>
+                  <SelectControl
                     value={budgetTreatment}
                     onValueChange={(value) =>
                       setBudgetTreatment(value as PackageBudgetTreatment)
                     }
                   >
-                    <SelectTrigger
+                    <SelectControlTrigger
                       id="package-budget-treatment"
                       className="w-full min-w-0"
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
+                      <SelectControlValue />
+                    </SelectControlTrigger>
+                    <SelectControlContent>
                       {Object.entries(BUDGET_TREATMENT_LABELS).map(
                         ([value, label]) => (
-                          <SelectItem key={value} value={value}>
+                          <SelectControlItem key={value} value={value}>
                             {label}
-                          </SelectItem>
+                          </SelectControlItem>
                         ),
                       )}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field className="min-w-0 @md:col-span-2">
-                  <FieldLabel htmlFor="package-delivery-strategy">
+                    </SelectControlContent>
+                  </SelectControl>
+                </FormControl>
+                <FormControl className="min-w-0 @md:col-span-2">
+                  <FormControlLabel htmlFor="package-delivery-strategy">
                     Delivery approach
-                  </FieldLabel>
-                  <Select
+                  </FormControlLabel>
+                  <SelectControl
                     value={strategy}
                     onValueChange={(value) =>
                       setStrategy(value as DeliveryStrategy)
                     }
                   >
-                    <SelectTrigger
+                    <SelectControlTrigger
                       id="package-delivery-strategy"
                       className="w-full min-w-0"
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
+                      <SelectControlValue />
+                    </SelectControlTrigger>
+                    <SelectControlContent>
                       {Object.entries(DELIVERY_STRATEGY_LABELS).map(
                         ([value, label]) => (
-                          <SelectItem key={value} value={value}>
+                          <SelectControlItem key={value} value={value}>
                             {label}
-                          </SelectItem>
+                          </SelectControlItem>
                         ),
                       )}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field className="min-w-0 @md:col-span-2">
-                  <FieldLabel htmlFor="package-lead">Package Lead</FieldLabel>
-                  <Select
+                    </SelectControlContent>
+                  </SelectControl>
+                </FormControl>
+                <FormControl className="min-w-0 @md:col-span-2">
+                  <FormControlLabel htmlFor="package-lead">
+                    Package Lead
+                  </FormControlLabel>
+                  <SelectControl
                     disabled={teamLoading || teamError}
                     value={ownerId}
                     onValueChange={setOwnerId}
                   >
-                    <SelectTrigger id="package-lead" className="w-full min-w-0">
-                      <SelectValue
+                    <SelectControlTrigger
+                      id="package-lead"
+                      className="w-full min-w-0"
+                    >
+                      <SelectControlValue
                         placeholder={
                           teamLoading
                             ? "Loading event team…"
@@ -573,15 +588,15 @@ export function CreateDeliveryPackageDialog({
                                 : "Assign later"
                         }
                       />
-                    </SelectTrigger>
-                    <SelectContent>
+                    </SelectControlTrigger>
+                    <SelectControlContent>
                       {eligiblePackageLeads.map((member) => (
-                        <SelectItem key={member.id} value={member.id}>
+                        <SelectControlItem key={member.id} value={member.id}>
                           {member.name}
-                        </SelectItem>
+                        </SelectControlItem>
                       ))}
-                    </SelectContent>
-                  </Select>
+                    </SelectControlContent>
+                  </SelectControl>
                   {requiresOwner && !ownerId ? (
                     <p
                       aria-live="polite"
@@ -592,10 +607,12 @@ export function CreateDeliveryPackageDialog({
                     </p>
                   ) : null}
                   {teamError ? (
-                    <Alert variant="warning">
+                    <InlineNotice tone="warning" role="status">
                       <Icon name="Warning2" size={16} />
-                      <AlertTitle>Event team could not be loaded</AlertTitle>
-                      <AlertDescription>
+                      <InlineNoticeTitle>
+                        Event team could not be loaded
+                      </InlineNoticeTitle>
+                      <InlineNoticeDescription>
                         <p>Try again before assigning the Package Lead.</p>
                         <ActionButton
                           type="button"
@@ -606,13 +623,15 @@ export function CreateDeliveryPackageDialog({
                         >
                           Try again
                         </ActionButton>
-                      </AlertDescription>
-                    </Alert>
+                      </InlineNoticeDescription>
+                    </InlineNotice>
                   ) : !teamLoading && eligiblePackageLeads.length === 0 ? (
-                    <Alert variant="info">
+                    <InlineNotice tone="info" role="status">
                       <Icon name="Info" size={16} />
-                      <AlertTitle>Add a Package Lead first</AlertTitle>
-                      <AlertDescription>
+                      <InlineNoticeTitle>
+                        Add a Package Lead first
+                      </InlineNoticeTitle>
+                      <InlineNoticeDescription>
                         <p>
                           Add another planner to the event team before creating
                           this package.
@@ -626,10 +645,10 @@ export function CreateDeliveryPackageDialog({
                         >
                           Open event team
                         </ActionButton>
-                      </AlertDescription>
-                    </Alert>
+                      </InlineNoticeDescription>
+                    </InlineNotice>
                   ) : null}
-                </Field>
+                </FormControl>
               </div>
             </section>
             <section
@@ -649,10 +668,10 @@ export function CreateDeliveryPackageDialog({
                 </p>
               </div>
               <div className="grid gap-4 @md:grid-cols-2">
-                <Field className="min-w-0">
-                  <FieldLabel htmlFor="package-start-date">
+                <FormControl className="min-w-0">
+                  <FormControlLabel htmlFor="package-start-date">
                     Preparation starts
-                  </FieldLabel>
+                  </FormControlLabel>
                   <DatePicker
                     id="package-start-date"
                     minDate={today}
@@ -662,9 +681,11 @@ export function CreateDeliveryPackageDialog({
                     onChange={setTargetStartDate}
                     placeholder="Choose date"
                   />
-                </Field>
-                <Field className="min-w-0">
-                  <FieldLabel htmlFor="package-end-date">Ready by</FieldLabel>
+                </FormControl>
+                <FormControl className="min-w-0">
+                  <FormControlLabel htmlFor="package-end-date">
+                    Ready by
+                  </FormControlLabel>
                   <DatePicker
                     id="package-end-date"
                     minDate={today}
@@ -674,7 +695,7 @@ export function CreateDeliveryPackageDialog({
                     onChange={setTargetEndDate}
                     placeholder="Choose date"
                   />
-                </Field>
+                </FormControl>
                 {!eventStart ? (
                   <InlineNotice
                     className="@md:col-span-2"
@@ -714,8 +735,8 @@ export function CreateDeliveryPackageDialog({
               </div>
             </section>
           </div>
-        </TabsContent>
-        <TabsContent
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel
           className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
           value="budget-delivery"
         >
@@ -765,11 +786,13 @@ export function CreateDeliveryPackageDialog({
                   />
                 </div>
                 <div className="grid min-w-0 gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(9rem,0.4fr)]">
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`provider-service-name-${index}`}>
+                  <FormControl className="min-w-0">
+                    <FormControlLabel
+                      htmlFor={`provider-service-name-${index}`}
+                    >
                       Service
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       id={`provider-service-name-${index}`}
                       placeholder="Service name"
                       value={service.name}
@@ -783,14 +806,16 @@ export function CreateDeliveryPackageDialog({
                         )
                       }
                     />
-                  </Field>
+                  </FormControl>
                 </div>
                 <div className="grid gap-3 @md:grid-cols-2">
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`provider-service-estimate-${index}`}>
+                  <FormControl className="min-w-0">
+                    <FormControlLabel
+                      htmlFor={`provider-service-estimate-${index}`}
+                    >
                       Estimate
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       id={`provider-service-estimate-${index}`}
                       min="0"
                       placeholder="Amount"
@@ -809,12 +834,14 @@ export function CreateDeliveryPackageDialog({
                         )
                       }
                     />
-                  </Field>
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`provider-service-coverage-${index}`}>
+                  </FormControl>
+                  <FormControl className="min-w-0">
+                    <FormControlLabel
+                      htmlFor={`provider-service-coverage-${index}`}
+                    >
                       Event coverage
-                    </FieldLabel>
-                    <Select
+                    </FormControlLabel>
+                    <SelectControl
                       value={service.scheduleWindow}
                       onValueChange={(value) =>
                         setProviderServices((current) =>
@@ -830,20 +857,22 @@ export function CreateDeliveryPackageDialog({
                         )
                       }
                     >
-                      <SelectTrigger id={`provider-service-coverage-${index}`}>
-                        <SelectValue placeholder="Choose service phase" />
-                      </SelectTrigger>
-                      <SelectContent>
+                      <SelectControlTrigger
+                        id={`provider-service-coverage-${index}`}
+                      >
+                        <SelectControlValue placeholder="Choose service phase" />
+                      </SelectControlTrigger>
+                      <SelectControlContent>
                         {Object.entries(PACKAGE_SCHEDULE_WINDOW_LABELS).map(
                           ([value, label]) => (
-                            <SelectItem key={value} value={value}>
+                            <SelectControlItem key={value} value={value}>
                               {label}
-                            </SelectItem>
+                            </SelectControlItem>
                           ),
                         )}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                      </SelectControlContent>
+                    </SelectControl>
+                  </FormControl>
                 </div>
                 <div className="rounded-md bg-surface-subtle p-3 text-xs text-foreground-muted">
                   This service shares the package readiness window. Supplier
@@ -854,11 +883,11 @@ export function CreateDeliveryPackageDialog({
                     : "the package ready-by date"}
                   .
                 </div>
-                <Field className="min-w-0 mt-2">
-                  <FieldLabel htmlFor={`provider-service-brief-${index}`}>
+                <FormControl className="min-w-0 mt-2">
+                  <FormControlLabel htmlFor={`provider-service-brief-${index}`}>
                     Service brief
-                  </FieldLabel>
-                  <Textarea
+                  </FormControlLabel>
+                  <TextAreaInput
                     id={`provider-service-brief-${index}`}
                     className="min-h-24"
                     placeholder="What the provider must deliver"
@@ -873,7 +902,7 @@ export function CreateDeliveryPackageDialog({
                       )
                     }
                   />
-                </Field>
+                </FormControl>
                 <div className="flex flex-col gap-3 pt-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -970,11 +999,13 @@ export function CreateDeliveryPackageDialog({
                     </section>
                   ))}
                   {service.deliverables.length === 0 ? (
-                    <Field>
-                      <FieldLabel htmlFor={`service-completion-check-${index}`}>
+                    <FormControl>
+                      <FormControlLabel
+                        htmlFor={`service-completion-check-${index}`}
+                      >
                         Service-level completion check
-                      </FieldLabel>
-                      <Textarea
+                      </FormControlLabel>
+                      <TextAreaInput
                         aria-describedby={`service-completion-check-help-${index}`}
                         id={`service-completion-check-${index}`}
                         className="min-h-20"
@@ -999,14 +1030,14 @@ export function CreateDeliveryPackageDialog({
                       >
                         Use this only when there is no output to hand over.
                       </p>
-                    </Field>
+                    </FormControl>
                   ) : null}
                 </div>
               </section>
             ))}
           </BuilderSection>
-        </TabsContent>
-        <TabsContent
+        </WorkspaceTabPanel>
+        <WorkspaceTabPanel
           className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 hide-scrollbar"
           value="outputs"
         >
@@ -1070,8 +1101,8 @@ export function CreateDeliveryPackageDialog({
                 <div className="flex flex-col gap-3 rounded-lg bg-surface-subtle p-4">
                   {tasks.map((task, index) => (
                     <div className="flex min-w-0 items-end gap-3" key={index}>
-                      <Field className="min-w-0 flex-1">
-                        <Input
+                      <FormControl className="min-w-0 flex-1">
+                        <TextInput
                           aria-label={`Task ${index + 1}`}
                           id={`starting-task-${index}`}
                           placeholder="Task"
@@ -1086,7 +1117,7 @@ export function CreateDeliveryPackageDialog({
                             )
                           }
                         />
-                      </Field>
+                      </FormControl>
                       <RemoveButton
                         label={`Remove ${task.title || "task"}`}
                         onClick={() =>
@@ -1103,8 +1134,8 @@ export function CreateDeliveryPackageDialog({
               ) : null}
             </BuilderSection>
           </div>
-        </TabsContent>
-      </Tabs>
+        </WorkspaceTabPanel>
+      </WorkspaceTabs>
     </AppDialog>
   );
 }
@@ -1128,20 +1159,22 @@ function TemplateDeliverableFields({
   readonly onChange: (value: InitialPackageDeliverable) => void;
 }) {
   return (
-    <FieldGroup className="gap-3">
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-name`}>Deliverable name</FieldLabel>
-        <Input
+    <FormControlGroup className="gap-3">
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-name`}>
+          Deliverable name
+        </FormControlLabel>
+        <TextInput
           id={`${idPrefix}-name`}
           value={value.name}
           onChange={(event) => onChange({ ...value, name: event.target.value })}
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-description`}>
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-description`}>
           Description (optional)
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id={`${idPrefix}-description`}
           className="min-h-20"
           value={value.description ?? ""}
@@ -1149,12 +1182,12 @@ function TemplateDeliverableFields({
             onChange({ ...value, description: event.target.value })
           }
         />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`${idPrefix}-criteria`}>
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor={`${idPrefix}-criteria`}>
           Acceptance criteria
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id={`${idPrefix}-criteria`}
           className="min-h-20"
           value={value.acceptanceCriteria}
@@ -1162,8 +1195,8 @@ function TemplateDeliverableFields({
             onChange({ ...value, acceptanceCriteria: event.target.value })
           }
         />
-      </Field>
-    </FieldGroup>
+      </FormControl>
+    </FormControlGroup>
   );
 }
 

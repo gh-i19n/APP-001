@@ -6,13 +6,13 @@ import {
 } from "@/features/event-workspace/hooks/use-planner-event";
 import { Icon } from "@eventorch/icons";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@eventorch/ui/primitives/card";
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+  ContentPanelTitle,
+} from "@eventorch/ui/components/content-panel";
 
 interface AuthorizationAuditPanelProps {
   readonly eventId: string;
@@ -30,16 +30,16 @@ export function AuthorizationAuditPanel({
   if (!canReview) return null;
 
   return (
-    <Card className="mt-6 border border-border bg-surface">
-      <CardHeader className="border-b border-border">
-        <CardTitle className="text-lg text-foreground">
+    <ContentPanel className="mt-6 border border-border bg-surface">
+      <ContentPanelHeader className="border-b border-border">
+        <ContentPanelTitle className="text-lg text-foreground">
           Authorization activity
-        </CardTitle>
+        </ContentPanelTitle>
         <p className="text-sm text-foreground-muted">
           Recent access decisions for this event.
         </p>
-      </CardHeader>
-      <CardContent className="p-0">
+      </ContentPanelHeader>
+      <ContentPanelBody className="p-0">
         {audit.isLoading ? (
           <p className="p-4 text-sm text-foreground-muted">
             Loading authorization activity…
@@ -72,13 +72,15 @@ export function AuthorizationAuditPanel({
                   {item.reason?.replaceAll("_", " ") ?? "Policy evaluation"}
                 </p>
               </div>
-              <Badge variant={item.decision === "ALLOW" ? "success" : "danger"}>
+              <StatusPill
+                variant={item.decision === "ALLOW" ? "success" : "danger"}
+              >
                 {item.decision}
-              </Badge>
+              </StatusPill>
             </div>
           ))}
         </div>
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

@@ -8,7 +8,10 @@ import {
   type DateTimeContext,
 } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
 
 export interface ScheduleCardItem {
   readonly id: string;
@@ -41,8 +44,8 @@ export function ScheduleItemCard({
 }) {
   const viewerTime = useViewerDateTimeContext();
   return (
-    <Card className="border border-border bg-surface py-4">
-      <CardContent className="px-4">
+    <ContentPanel className="border border-border bg-surface py-4">
+      <ContentPanelBody className="px-4">
         <div className="flex items-start gap-3">
           <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
           <div className="min-w-0 flex-1">
@@ -71,8 +74,8 @@ export function ScheduleItemCard({
             Open service
           </ActionButton>
         ) : null}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }
 

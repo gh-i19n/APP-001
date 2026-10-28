@@ -23,16 +23,19 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface InternalReviewStepProps {
@@ -211,8 +214,8 @@ export function InternalReviewStep({
       >
         {reviewQuery.isLoading || teamMembersQuery.isLoading ? (
           <div className={cn("space-y-3")}>
-            <Skeleton className={cn("h-14 w-full rounded-lg")} />
-            <Skeleton className={cn("h-9 w-64 rounded-md")} />
+            <LoadingSkeleton className={cn("h-14 w-full rounded-lg")} />
+            <LoadingSkeleton className={cn("h-9 w-64 rounded-md")} />
           </div>
         ) : reviewQuery.isError || teamMembersQuery.isError ? (
           <InlineNotice title="Team review could not be loaded" tone="danger">
@@ -282,21 +285,21 @@ export function InternalReviewStep({
 
             {isAssignedReviewer ? (
               <div className={cn("space-y-3 rounded-xl bg-surface-subtle p-4")}>
-                <Field>
-                  <FieldLabel
+                <FormControl>
+                  <FormControlLabel
                     className={cn("text-xs font-medium text-foreground-muted")}
                     htmlFor="internal-review-comment"
                   >
                     Feedback when requesting changes
-                  </FieldLabel>
-                  <Textarea
+                  </FormControlLabel>
+                  <TextAreaInput
                     className={cn("mt-1.5 min-h-24 resize-none bg-surface")}
                     id="internal-review-comment"
                     onChange={(event) => setChangesComment(event.target.value)}
                     placeholder="Explain what needs to change and why."
                     value={changesComment}
                   />
-                </Field>
+                </FormControl>
                 <div className={cn("flex flex-wrap gap-2")}>
                   <ActionButton
                     isDisabled={decideReview.isPending}
@@ -324,32 +327,32 @@ export function InternalReviewStep({
                 <div
                   className={cn("flex flex-col gap-3 sm:flex-row sm:items-end")}
                 >
-                  <Field className={cn("w-full max-w-sm")}>
-                    <FieldLabel htmlFor="internal-review-reviewer-trigger">
+                  <FormControl className={cn("w-full max-w-sm")}>
+                    <FormControlLabel htmlFor="internal-review-reviewer-trigger">
                       Assign a reviewer
-                    </FieldLabel>
-                    <Select
+                    </FormControlLabel>
+                    <SelectControl
                       onValueChange={setSelectedReviewerId}
                       value={selectedReviewerId}
                     >
-                      <SelectTrigger
+                      <SelectControlTrigger
                         className={cn("w-full bg-surface")}
                         id="internal-review-reviewer-trigger"
                       >
-                        <SelectValue placeholder="Choose a teammate" />
-                      </SelectTrigger>
-                      <SelectContent>
+                        <SelectControlValue placeholder="Choose a teammate" />
+                      </SelectControlTrigger>
+                      <SelectControlContent>
                         {teamMembers.map((member) => (
-                          <SelectItem
+                          <SelectControlItem
                             key={member.userId}
                             value={member.userId!}
                           >
                             {member.name}
-                          </SelectItem>
+                          </SelectControlItem>
                         ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                      </SelectControlContent>
+                    </SelectControl>
+                  </FormControl>
                   <ActionButton
                     isDisabled={!selectedReviewerId || requestReview.isPending}
                     isLoading={requestReview.isPending}

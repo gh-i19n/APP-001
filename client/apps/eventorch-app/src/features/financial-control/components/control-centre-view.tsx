@@ -22,8 +22,8 @@ import {
   formatViewerDateTime,
 } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { ContentPanel, ContentPanelBody } from "@eventorch/ui/components/content-panel";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
@@ -98,21 +98,21 @@ function ExceptionRow({
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <Badge
+            <StatusPill
               className="px-2 py-0.5"
               variant={critical ? "dangerOutline" : "warningOutline"}
             >
               {TYPE_LABELS[exception.type] ?? exception.type}
-            </Badge>
+            </StatusPill>
             {exception.dueDate ? (
               <span className="font-mono text-xs text-foreground-muted">
                 due {displayDate(exception.dueDate, viewerTime)}
               </span>
             ) : null}
             {exception.reapprovalRequired ? (
-              <Badge className="px-2 py-0.5" variant="outline">
+              <StatusPill className="px-2 py-0.5" variant="outline">
                 Reapproval required
-              </Badge>
+              </StatusPill>
             ) : null}
           </span>
           <span className="mt-1.5 block text-sm font-semibold text-foreground">
@@ -413,7 +413,7 @@ function ControlCentreContent({
                       award and financial commitment.
                     </p>
                   </div>
-                  <Badge
+                  <StatusPill
                     variant={
                       outstandingSupplierCount === 0 ? "success" : "warning"
                     }
@@ -421,11 +421,11 @@ function ControlCentreContent({
                     {outstandingSupplierCount === 0
                       ? "All suppliers secured"
                       : `${outstandingSupplierCount} outstanding`}
-                  </Badge>
+                  </StatusPill>
                 </div>
 
                 {supplierServices.length === 0 ? (
-                  <Card className="gap-0 p-5 py-5">
+                  <ContentPanel className="gap-0 p-5 py-5">
                     <p className="m-0 text-sm font-semibold text-foreground">
                       No external supplier services
                     </p>
@@ -433,7 +433,7 @@ function ControlCentreContent({
                       This delivery plan has no active services that require an
                       external supplier.
                     </p>
-                  </Card>
+                  </ContentPanel>
                 ) : (
                   <div className="grid gap-3">
                     {supplierPackages.map((supplierPackage) => {
@@ -442,7 +442,7 @@ function ControlCentreContent({
                           (service) => service.complete,
                         ).length;
                       return (
-                        <Card
+                        <ContentPanel
                           className="gap-0 overflow-hidden p-0 py-0"
                           key={supplierPackage.deliveryPackageId}
                         >
@@ -450,7 +450,7 @@ function ControlCentreContent({
                             <p className="m-0 text-sm font-semibold text-foreground">
                               {supplierPackage.packageName}
                             </p>
-                            <Badge
+                            <StatusPill
                               variant={
                                 packageSecuredCount ===
                                 supplierPackage.services.length
@@ -460,9 +460,9 @@ function ControlCentreContent({
                             >
                               {packageSecuredCount} of{" "}
                               {supplierPackage.services.length} secured
-                            </Badge>
+                            </StatusPill>
                           </div>
-                          <CardContent className="p-0">
+                          <ContentPanelBody className="p-0">
                             <ul className="m-0 list-none divide-y divide-border p-0">
                               {supplierPackage.services.map((service) => (
                                 <li
@@ -473,7 +473,7 @@ function ControlCentreContent({
                                     {service.serviceName}
                                   </p>
                                   <div>
-                                    <Badge
+                                    <StatusPill
                                       variant={
                                         service.complete
                                           ? "success"
@@ -481,7 +481,7 @@ function ControlCentreContent({
                                       }
                                     >
                                       {service.statusLabel}
-                                    </Badge>
+                                    </StatusPill>
                                     {service.responseDeadline ? (
                                       <p className="m-0 mt-1.5 text-xs text-foreground-muted">
                                         RFP responses due{" "}
@@ -517,8 +517,8 @@ function ControlCentreContent({
                                 </li>
                               ))}
                             </ul>
-                          </CardContent>
-                        </Card>
+                          </ContentPanelBody>
+                        </ContentPanel>
                       );
                     })}
                   </div>

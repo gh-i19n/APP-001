@@ -1,20 +1,22 @@
 "use client";
 
 import type { AudienceUnderstanding } from "@eventorch/api/contracts/corporate-planning";
-import { UnderstandingFieldList } from "@eventorch/event-documents/components/understanding-field-list";
+import {
+  UnderstandingFieldList } from "@eventorch/event-documents/components/understanding-field-list";
 import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import { Tag } from "@eventorch/ui/components/tag";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  ContentPanel,
+  ContentPanelBody,
+  } from "@eventorch/ui/components/content-panel";
+import {
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 
 interface AudienceUnderstandingViewProperties {
   readonly audience: AudienceUnderstanding | null;
@@ -95,8 +97,8 @@ export function AudienceUnderstandingView({
       document's card surface is defined in one place rather than re-derived
       per section.
     */
-    <Card className="gap-0 py-0">
-      <CardContent className="space-y-4 px-5 py-5">
+    <ContentPanel className="gap-0 py-0">
+      <ContentPanelBody className="space-y-4 px-5 py-5">
         {audience.audienceProfile ? (
           <div>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -147,47 +149,47 @@ export function AudienceUnderstandingView({
           ))}
         </dl>
 
-        <Table
+        <RecordTable
           className="text-sm"
           containerClassName="rounded-md border border-border"
         >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Segment</TableHead>
-              <TableHead>Count</TableHead>
-              <TableHead>Mode</TableHead>
-              <TableHead>Used for</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+          <RecordTableHeader>
+            <tr>
+              <RecordTableHeading>Segment</RecordTableHeading>
+              <RecordTableHeading>Count</RecordTableHeading>
+              <RecordTableHeading>Mode</RecordTableHeading>
+              <RecordTableHeading>Used for</RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {breakdown.map((item, index) => (
-              <TableRow key={`${item.label ?? "segment"}-${index}`}>
-                <TableCell className="whitespace-normal text-[13px] font-normal text-foreground-muted">
+              <tr key={`${item.label ?? "segment"}-${index}`}>
+                <RecordTableCell className="whitespace-normal text-[13px] font-normal text-foreground-muted">
                   {item.label ?? "Audience segment"}
-                </TableCell>
-                <TableCell className="tabular-nums text-[13px] text-foreground-muted">
+                </RecordTableCell>
+                <RecordTableCell className="tabular-nums text-[13px] text-foreground-muted">
                   {formatCount(item.count)}
-                </TableCell>
+                </RecordTableCell>
                 {/*
                 Outlined rather than solid: mode is a quiet categorical label,
                 and a filled badge made it the loudest thing in the row —
                 pulling attention away from the counts the table exists to
                 communicate.
               */}
-                <TableCell>
-                  <Badge className="px-3" variant="primary">
+                <RecordTableCell>
+                  <Tag className="px-3" variant="primary">
                     {modeLabel(item.mode)}
-                  </Badge>
-                </TableCell>
-                <TableCell className="whitespace-normal text-[13px] text-foreground-muted">
+                  </Tag>
+                </RecordTableCell>
+                <RecordTableCell className="whitespace-normal text-[13px] text-foreground-muted">
                   {item.planningUses.length > 0
                     ? item.planningUses.join(", ")
                     : "General planning"}
-                </TableCell>
-              </TableRow>
+                </RecordTableCell>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
 
         {audience.audienceSegments.length > 0 ? (
           <div>
@@ -196,14 +198,14 @@ export function AudienceUnderstandingView({
             </p>
             <div className="flex flex-wrap gap-2">
               {audience.audienceSegments.map((segment) => (
-                <Badge key={segment} variant="outline">
+                <Tag key={segment} variant="outline">
                   {segment}
-                </Badge>
+                </Tag>
               ))}
             </div>
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

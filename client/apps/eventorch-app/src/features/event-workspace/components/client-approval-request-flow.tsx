@@ -19,10 +19,13 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Card } from "@eventorch/ui/primitives/card";
-import { Checkbox } from "@eventorch/ui/primitives/checkbox";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { ContentPanel } from "@eventorch/ui/components/content-panel";
+import { CheckboxControl } from "@eventorch/ui/components/form-controls";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 type Step =
@@ -185,7 +188,7 @@ export function ClientApprovalRequestFlow({
             {contacts.map((contact) => {
               const checked = selectedIds.includes(contact.id);
               return (
-                <Card
+                <ContentPanel
                   className={cn(
                     "p-0 shadow-none",
                     checked && "border-primary bg-primary-subtle/30",
@@ -198,7 +201,7 @@ export function ClientApprovalRequestFlow({
                     )}
                     htmlFor={`approval-recipient-${contact.id}`}
                   >
-                    <Checkbox
+                    <CheckboxControl
                       checked={checked}
                       id={`approval-recipient-${contact.id}`}
                       onCheckedChange={() => toggleRecipient(contact.id)}
@@ -221,7 +224,7 @@ export function ClientApprovalRequestFlow({
                       </span>
                     </span>
                   </label>
-                </Card>
+                </ContentPanel>
               );
             })}
             <ActionButton
@@ -274,14 +277,14 @@ export function ClientApprovalRequestFlow({
         title="Set the approval request"
       >
         <div className={cn("space-y-4")}>
-          <Field>
-            <FieldLabel
+          <FormControl>
+            <FormControlLabel
               className={cn("text-xs font-medium text-foreground-muted")}
               htmlFor="concept-approval-context"
             >
               Context for the client
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               className={cn("min-h-24 resize-none")}
               id="concept-approval-context"
               onChange={(event) => {
@@ -291,11 +294,11 @@ export function ClientApprovalRequestFlow({
               placeholder="Explain what changed, what needs attention, or what the client is approving."
               value={description}
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="concept-approval-due-date">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="concept-approval-due-date">
               Decision due date
-            </FieldLabel>
+            </FormControlLabel>
             <DatePicker
               id="concept-approval-due-date"
               onChange={(value) => {
@@ -305,7 +308,7 @@ export function ClientApprovalRequestFlow({
               placeholder="Select due date"
               value={dueDate}
             />
-          </Field>
+          </FormControl>
         </div>
       </AppDialog>
 

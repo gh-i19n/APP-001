@@ -6,7 +6,7 @@ import type { TaskDto } from "@eventorch/api/contracts/collaboration";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 interface TaskCardProps {
   readonly item: TaskDto;
@@ -56,9 +56,12 @@ export function TaskCard({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           {hint ? (
-            <Badge className="px-2 py-0.5 capitalize" variant={hint.variant}>
+            <StatusPill
+              className="px-2 py-0.5 capitalize"
+              variant={hint.variant}
+            >
               {hint.label}
-            </Badge>
+            </StatusPill>
           ) : null}
           {contextLabel ? (
             <span className="text-xs text-foreground-muted">

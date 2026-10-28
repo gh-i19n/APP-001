@@ -2,7 +2,7 @@
 
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { humanize } from "@/features/event-workspace/utilities/humanize";
@@ -32,7 +32,7 @@ export type PlanningGraphNode = Node<PlanningGraphNodeData, "service">;
 
 const statusVariant: Record<
   ServiceRequirementStatus,
-  React.ComponentProps<typeof Badge>["variant"]
+  React.ComponentProps<typeof StatusPill>["variant"]
 > = {
   CONFIRMED: "success",
   READY_FOR_COORDINATION: "success",
@@ -48,7 +48,7 @@ const statusVariant: Record<
 
 const riskVariant: Record<
   NonNullable<PlanningGraphNodeData["worstRiskImpact"]>,
-  React.ComponentProps<typeof Badge>["variant"]
+  React.ComponentProps<typeof StatusPill>["variant"]
 > = {
   CRITICAL: "danger",
   HIGH: "danger",
@@ -92,12 +92,12 @@ export function PlanningGraphNodeComponent({
             {data.label}
           </p>
         </div>
-        <Badge
+        <StatusPill
           className="shrink-0 px-1.5 py-0 text-xs lowercase tracking-wide"
           variant={statusVariant[data.status]}
         >
           {humanize(data.status)}
-        </Badge>
+        </StatusPill>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-foreground-muted">
@@ -117,29 +117,29 @@ export function PlanningGraphNodeComponent({
       {(data.missingFieldCount > 0 || data.riskCount > 0 || data.blocked) && (
         <div className="mt-2 flex flex-wrap gap-1">
           {data.blocked && (
-            <Badge
+            <StatusPill
               className="px-2 py-0.5 text-xs"
               title={data.blockedReason ?? undefined}
               variant="warningOutline"
             >
               <Icon name="Warning2" size={10} />
               Blocked
-            </Badge>
+            </StatusPill>
           )}
           {data.missingFieldCount > 0 && (
-            <Badge className="px-2 py-0.5 text-xs" variant="warningOutline">
+            <StatusPill className="px-2 py-0.5 text-xs" variant="warningOutline">
               <Icon name="Warning2" size={10} />
               {data.missingFieldCount} missing
-            </Badge>
+            </StatusPill>
           )}
           {data.riskCount > 0 && data.worstRiskImpact && (
-            <Badge
+            <StatusPill
               className="px-2 py-0.5 text-xs"
               variant={riskVariant[data.worstRiskImpact]}
             >
               <Icon name="Danger" size={10} />
               {data.riskCount} risk{data.riskCount === 1 ? "" : "s"}
-            </Badge>
+            </StatusPill>
           )}
         </div>
       )}

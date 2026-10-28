@@ -212,8 +212,20 @@ Focus rings are not elevation. They are interaction indicators and use the `ring
 - `client/packages/ui/src/primitives/` owns shadcn/Radix primitives; `components/` owns reusable compositions and their complete interaction states.
 - `client/packages/icons/` is the only icon source; its Tabler-backed semantic exports and typed catalogue are consumed through `@eventorch/icons`.
 - `client/packages/ui/src/illustrations/` owns selected, licensed artwork for prominent page and panel states and compact status visuals in `InlineNotice`. Artwork follows semantic light/dark tokens and replaces status icons in notices; controls and navigation continue to use the shared icon registry.
-- Feature modules compose these primitives and may not introduce raw color, radius, shadow, font, or focus values.
+- Code outside `client/packages/ui/src/components/` never imports or renders shadcn/Radix primitives. Only `client/packages/ui/src/components/` composes the private primitives into meaningful shared components; ESLint enforces the import boundary. Do not use aliases, re-exports, or pass-through wrappers to bypass it. Add a reusable product-neutral composition when none fits and migrate all consumers. Feature modules may not introduce raw color, radius, shadow, font, or focus values.
 - `components.json` uses the `new-york` style, neutral base, CSS variables, and the shared UI aliases.
+
+## Illustration selection rule
+
+Apply this rule whenever adding or changing an illustration in any application or shared component:
+
+1. Identify the workflow, message, and state that the artwork must support. Ready for review, approved, empty, loading, and failed are distinct states.
+2. Inspect the full GitLab catalogue at `client/.illustration-library/gitlab-svgs/gallery.html` and its source assets. The components already in `client/packages/ui/src/illustrations/` are only a selected subset.
+3. Reuse an imported illustration when it fits the message. If the catalogue offers a better match, adapt that artwork into `client/packages/ui/src/illustrations/`. Do not force a search, success, or generic status illustration into an unrelated context.
+4. Give each adapted component a reusable, product-neutral name. Retain the upstream asset reference and MIT attribution. Use the existing semantic illustration colours for light and dark themes.
+5. Import adapted artwork through `@eventorch/ui/illustrations/<name>`. Keep raw catalogue assets outside application imports and production bundles.
+6. Align the illustration with the message it supports. Keep actions visually separate when the artwork belongs to the title and description. Preserve responsive layout and hide decorative artwork from assistive technology.
+7. Inspect the rendered result and relevant states. If the catalogue is unavailable or has no suitable artwork, report that limitation before introducing unrelated artwork.
 
 ## Review checklist
 

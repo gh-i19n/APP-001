@@ -3,7 +3,7 @@
 import {
   useCreateApprovalMutation,
   useSendApprovalMutation,
-} from "@/features/approvals/hooks/use-approvals";
+  } from "@/features/approvals/hooks/use-approvals";
 import {
   useGrantClientPortalAccessMutation,
   useRemoveClientContactMutation,
@@ -11,27 +11,24 @@ import {
   useUpdateClientContactMutation,
   type ClientPortalAccess,
   type EventClientContact,
-} from "@/features/event-workspace/services/event-client-contact.service";
+  } from "@/features/event-workspace/services/event-client-contact.service";
 import { ClientContactDialog } from "@/features/organization/components/client-contact-dialog";
 import { ClientGovernanceDialog } from "@/features/organization/components/client-governance-dialog";
 import { feedback } from "@/infrastructure/services/feedback";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@eventorch/ui/primitives/avatar";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
-import { TableCell, TableRow } from "@eventorch/ui/primitives/table";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuSeparator,
+  ActionMenuTrigger,
+  } from "@eventorch/ui/components/menu-composition";
+import { RecordTableCell,
+} from "@eventorch/ui/components/record-table";
 import { useState } from "react";
 
 export function ClientContactRow({
@@ -82,15 +79,16 @@ export function ClientContactRow({
 
   return (
     <>
-      <TableRow className="group">
-        <TableCell>
+      <tr className="group">
+        <RecordTableCell>
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar className="border border-border">
-              <AvatarImage src="https://github.com/shadcn.png" />
-              <AvatarFallback className="bg-primary-subtle text-xs font-semibold text-primary">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            <MemberAvatar
+              className="border border-border"
+              fallbackClassName="bg-primary-subtle text-xs font-semibold text-primary"
+              initials={initials}
+              name={contact.name}
+              src="https://github.com/shadcn.png"
+            />
             <div className="min-w-0">
               <div className="truncate font-medium">{contact.name}</div>
               <div className="truncate text-xs text-foreground-muted">
@@ -98,23 +96,23 @@ export function ClientContactRow({
               </div>
             </div>
           </div>
-        </TableCell>
-        <TableCell className="text-foreground-muted">
+        </RecordTableCell>
+        <RecordTableCell className="text-foreground-muted">
           {contact.role || "Not specified"}
-        </TableCell>
-        <TableCell>
+        </RecordTableCell>
+        <RecordTableCell>
           {grantPortalAccess.isPending ? (
-            <Badge variant="secondary">Sending invitation…</Badge>
+            <StatusPill variant="secondary">Sending invitation…</StatusPill>
           ) : portalBadge ? (
-            <Badge variant={portalBadge.variant}>{portalBadge.label}</Badge>
+            <StatusPill variant={portalBadge.variant}>{portalBadge.label}</StatusPill>
           ) : (
-            <Badge variant="outline">Not invited</Badge>
+            <StatusPill variant="outline">Not invited</StatusPill>
           )}
-        </TableCell>
-        <TableCell className="w-12 text-right">
+        </RecordTableCell>
+        <RecordTableCell className="w-12 text-right">
           {canManageTeam ? (
-            <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
-              <DropdownMenuTrigger asChild>
+            <ActionMenuRoot open={actionsOpen} onOpenChange={setActionsOpen}>
+              <ActionMenuTrigger asChild>
                 <ActionButton
                   type="button"
                   variant="ghost"
@@ -124,9 +122,9 @@ export function ClientContactRow({
                   icon={<Icon name="MoreHorizontal" size={15} />}
                   className="size-9 text-foreground-muted sm:size-7 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
+              </ActionMenuTrigger>
+              <ActionMenuContent align="end">
+                <ActionMenuItem
                   onClick={() => {
                     setActionsOpen(false);
                     grantPortalAccess.mutate(contact.id, {
@@ -143,15 +141,15 @@ export function ClientContactRow({
                   }}
                 >
                   {inviteLabel}
-                </DropdownMenuItem>
-                <DropdownMenuItem
+                </ActionMenuItem>
+                <ActionMenuItem
                   disabled={createApproval.isPending || sendApproval.isPending}
                   onClick={() => setGovernanceOpen(true)}
                 >
                   Send governance request
-                </DropdownMenuItem>
+                </ActionMenuItem>
                 {portalAccess ? (
-                  <DropdownMenuItem
+                  <ActionMenuItem
                     disabled={revokePortalAccess.isPending}
                     onClick={() => {
                       setActionsOpen(false);
@@ -161,19 +159,19 @@ export function ClientContactRow({
                     {revokePortalAccess.isPending
                       ? "Revoking…"
                       : "Revoke portal access"}
-                  </DropdownMenuItem>
+                  </ActionMenuItem>
                 ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
+                <ActionMenuSeparator />
+                <ActionMenuItem
                   onClick={() => {
                     setActionsOpen(false);
                     setEditing(true);
                   }}
                 >
                   Edit
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
+                </ActionMenuItem>
+                <ActionMenuSeparator />
+                <ActionMenuItem
                   className="text-danger focus:text-danger"
                   disabled={remove.isPending}
                   onClick={() => {
@@ -182,12 +180,12 @@ export function ClientContactRow({
                   }}
                 >
                   {remove.isPending ? "Removing…" : "Remove"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </ActionMenuItem>
+              </ActionMenuContent>
+            </ActionMenuRoot>
           ) : null}
-        </TableCell>
-      </TableRow>
+        </RecordTableCell>
+      </tr>
 
       {canManageTeam ? (
         <ClientContactDialog

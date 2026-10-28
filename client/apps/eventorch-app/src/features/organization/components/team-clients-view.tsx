@@ -8,13 +8,13 @@ import { TeamRosterTab } from "@/features/organization/components/team-roster-ta
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
@@ -73,7 +73,7 @@ export function EventTeamAndClientsView() {
           </PageContainer>
           {checkingRoleAccess ? (
             <PageContainer className="py-6">
-              <Skeleton
+              <LoadingSkeleton
                 className="h-32 w-full"
                 aria-label="Checking role access"
               />
@@ -99,7 +99,7 @@ export function EventTeamAndClientsView() {
               </div>
             </PageContainer>
           ) : (
-            <Tabs
+            <WorkspaceTabs
               value={activeTab}
               onValueChange={(value) => {
                 if (value === "roles" && !isLeadPlanner) return;
@@ -109,25 +109,25 @@ export function EventTeamAndClientsView() {
               }}
               className="mx-auto max-w-7xl gap-0"
             >
-              <TabsList className="mx-4 mt-12 sm:mx-6" variant="pill">
-                <TabsTrigger value="team">Planning team</TabsTrigger>
-                <TabsTrigger value="clients">Client contacts</TabsTrigger>
+              <WorkspaceTabList className="mx-4 mt-12 sm:mx-6" variant="pill">
+                <WorkspaceTab value="team">Planning team</WorkspaceTab>
+                <WorkspaceTab value="clients">Client contacts</WorkspaceTab>
                 {isLeadPlanner && (
-                  <TabsTrigger value="roles">Custom roles</TabsTrigger>
+                  <WorkspaceTab value="roles">Custom roles</WorkspaceTab>
                 )}
-              </TabsList>
-              <TabsContent value="team" className="mt-0">
+              </WorkspaceTabList>
+              <WorkspaceTabPanel value="team" className="mt-0">
                 {eventId ? <TeamRosterTab eventId={eventId} /> : null}
-              </TabsContent>
-              <TabsContent value="clients" className="mt-0">
+              </WorkspaceTabPanel>
+              <WorkspaceTabPanel value="clients" className="mt-0">
                 {eventId ? <ClientContactsTab eventId={eventId} /> : null}
-              </TabsContent>
+              </WorkspaceTabPanel>
               {isLeadPlanner && (
-                <TabsContent value="roles" className="mt-0">
+                <WorkspaceTabPanel value="roles" className="mt-0">
                   {eventId ? <EventRolesTab eventId={eventId} /> : null}
-                </TabsContent>
+                </WorkspaceTabPanel>
               )}
-            </Tabs>
+            </WorkspaceTabs>
           )}
         </div>
       )}

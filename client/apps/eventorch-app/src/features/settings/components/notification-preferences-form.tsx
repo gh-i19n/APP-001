@@ -10,13 +10,13 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Switch } from "@eventorch/ui/primitives/switch";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import { SwitchControl } from "@eventorch/ui/components/switch-control";
 import { useEffect, useState } from "react";
 
 interface RowProps {
@@ -39,31 +39,21 @@ function PreferenceRow({
   children,
 }: RowProps) {
   return (
-    <div>
-      <div className="flex items-start gap-4 py-4">
-        <div className="shrink-0 grid place-items-center w-8 h-8 rounded-lg bg-surface border border-border text-foreground-muted mt-0.5">
+    <div className="py-4">
+      <div className="flex items-start gap-4">
+        <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-foreground-muted">
           <Icon name={icon} size={15} />
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-4">
-            <label
-              htmlFor={id}
-              className="text-sm font-medium text-foreground cursor-pointer select-none"
-            >
-              {label}
-            </label>
-            <Switch
-              id={id}
-              checked={checked}
-              onCheckedChange={onCheckedChange}
-            />
-          </div>
-          <p className="mt-0.5 text-xs text-foreground-muted leading-relaxed">
-            {description}
-          </p>
-          {children}
-        </div>
+        <SwitchControl
+          checked={checked}
+          className="min-w-0 flex-1"
+          description={description}
+          id={id}
+          label={label}
+          onCheckedChange={onCheckedChange}
+        />
       </div>
+      {children ? <div className="ml-12 mt-3">{children}</div> : null}
     </div>
   );
 }
@@ -131,7 +121,7 @@ export function NotificationPreferencesForm() {
     return (
       <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 rounded-xl" />
+          <LoadingSkeleton key={i} className="h-16 rounded-xl" />
         ))}
       </div>
     );
@@ -139,10 +129,10 @@ export function NotificationPreferencesForm() {
 
   if (isError || !data) {
     return (
-      <Alert variant="destructive">
+      <InlineNotice tone="danger" role="alert">
         <Icon name="Danger" />
-        <AlertTitle>Email preferences could not load</AlertTitle>
-        <AlertDescription>
+        <InlineNoticeTitle>Email preferences could not load</InlineNoticeTitle>
+        <InlineNoticeDescription>
           <span>Your saved choices are unchanged. Try loading them again.</span>
           <ActionButton
             onClick={() => void refetch()}
@@ -152,21 +142,21 @@ export function NotificationPreferencesForm() {
           >
             Try again
           </ActionButton>
-        </AlertDescription>
-      </Alert>
+        </InlineNoticeDescription>
+      </InlineNotice>
     );
   }
 
   return (
     <div>
-      <Alert className="mb-6" variant="info">
+      <InlineNotice className="mb-6" tone="info" role="status">
         <Icon name="InfoCircle" />
-        <AlertTitle>Email notifications</AlertTitle>
-        <AlertDescription>
+        <InlineNoticeTitle>Email notifications</InlineNoticeTitle>
+        <InlineNoticeDescription>
           These choices control email only. In-app alerts stay in your
           notification bell.
-        </AlertDescription>
-      </Alert>
+        </InlineNoticeDescription>
+      </InlineNotice>
       <Section
         title="Assignments"
         description="Email sent when open items are assigned or escalated."
@@ -210,7 +200,7 @@ export function NotificationPreferencesForm() {
             )}
           >
             <span className="text-xs text-foreground-muted">Send</span>
-            <Input
+            <TextInput
               id="deadline-days"
               type="number"
               variant="surface"
@@ -262,14 +252,14 @@ export function NotificationPreferencesForm() {
         </ActionButton>
       </div>
       {update.isError ? (
-        <Alert className="mt-4" variant="destructive">
+        <InlineNotice className="mt-4" tone="danger" role="alert">
           <Icon name="Danger" />
-          <AlertTitle>Preferences were not saved</AlertTitle>
-          <AlertDescription>
+          <InlineNoticeTitle>Preferences were not saved</InlineNoticeTitle>
+          <InlineNoticeDescription>
             Your previous settings are still in place. Review your connection
             and try again.
-          </AlertDescription>
-        </Alert>
+          </InlineNoticeDescription>
+        </InlineNotice>
       ) : null}
     </div>
   );

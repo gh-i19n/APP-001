@@ -5,29 +5,36 @@ import {
   ActionButton,
   ActionButton as Button,
 } from "@eventorch/ui/components/action-button";
+import {
+  ExpandableSection,
+  ExpandableSectionContent,
+  ExpandableSectionTrigger,
+} from "@eventorch/ui/components/expandable-section";
+import {
+  FormControl,
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import {
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+} from "@eventorch/ui/components/content-panel";
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { formatViewerCalendarDate } from "@eventorch/ui/lib/utils/date-time";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Card, CardContent, CardHeader } from "@eventorch/ui/primitives/card";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@eventorch/ui/primitives/collapsible";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import {
@@ -137,25 +144,26 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
             aria-label="Loading quote request"
           >
             <div className="space-y-5">
-              <Skeleton className="h-10 w-3/4" />
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-56 rounded-lg" />
+              <LoadingSkeleton className="h-10 w-3/4" />
+              <LoadingSkeleton className="h-5 w-1/2" />
+              <LoadingSkeleton className="h-56 rounded-lg" />
             </div>
-            <Skeleton className="h-[460px] rounded-lg" />
+            <LoadingSkeleton className="h-[460px] rounded-lg" />
           </div>
         ) : null}
 
         {request.isError ? (
           <div className="mx-auto max-w-2xl pt-8">
-            <Alert role="alert">
-              <Icon name="Warning2" size={17} />
-              <AlertTitle>We can’t open this quote request</AlertTitle>
-              <AlertDescription>
+            <InlineNotice role="alert" tone="danger">
+              <InlineNoticeTitle>
+                We can’t open this quote request
+              </InlineNoticeTitle>
+              <InlineNoticeDescription>
                 The link may have expired or been replaced. Reply to the email
                 that brought you here and ask the planning team to send a new
                 link.
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           </div>
         ) : null}
 
@@ -296,27 +304,25 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
 
               <div className="min-w-0 scroll-mt-24" id="quote-response">
                 {request.data.responseStatus === "RESPONDED" ? (
-                  <Alert role="status">
-                    <Icon name="TickCircle" size={17} />
-                    <AlertTitle>Quote sent</AlertTitle>
-                    <AlertDescription>
+                  <InlineNotice role="status" tone="success">
+                    <InlineNoticeTitle>Quote sent</InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       The planning team has received your response. You can
                       close this page.
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 ) : request.data.responseStatus === "DECLINED" ? (
-                  <Alert role="status">
-                    <Icon name="InfoCircle" size={17} />
-                    <AlertTitle>Request declined</AlertTitle>
-                    <AlertDescription>
+                  <InlineNotice role="status" tone="info">
+                    <InlineNoticeTitle>Request declined</InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       The planning team has been told that you won’t be quoting
                       for this request.
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 ) : request.data.canRespond ? (
                   <section aria-labelledby="send-quote-heading">
-                    <Card className="gap-0 p-5 sm:p-6">
-                      <CardHeader className="mb-6">
+                    <ContentPanel className="gap-0 p-5 sm:p-6">
+                      <ContentPanelHeader className="mb-6 p-0">
                         <h2
                           className="m-0 text-lg font-semibold tracking-tight"
                           id="send-quote-heading"
@@ -327,16 +333,16 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                           Share your price and what you can deliver. Your
                           response goes to this event’s planning team.
                         </p>
-                      </CardHeader>
+                      </ContentPanelHeader>
 
-                      <CardContent className="px-0">
+                      <ContentPanelBody className="px-0 py-0">
                         <form className="space-y-6" onSubmit={submit}>
-                          <Field>
-                            <FieldLabel htmlFor="quote-amount">
+                          <FormControl>
+                            <FormControlLabel htmlFor="quote-amount">
                               Total quoted price
-                            </FieldLabel>
+                            </FormControlLabel>
                             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-                              <Input
+                              <TextInput
                                 autoComplete="off"
                                 id="quote-amount"
                                 inputMode="decimal"
@@ -351,37 +357,40 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                   setAmount(event.target.value)
                                 }
                               />
-                              <Select
+                              <SelectControl
                                 required
                                 value={currencyChoice || undefined}
                                 onValueChange={setSelectedCurrency}
                               >
-                                <SelectTrigger
+                                <SelectControlTrigger
                                   aria-label="Quote currency"
                                   className="w-full min-w-0"
                                   id="quote-currency"
                                   variant="surface"
                                 >
-                                  <SelectValue placeholder="Currency" />
-                                </SelectTrigger>
-                                <SelectContent>
+                                  <SelectControlValue placeholder="Currency" />
+                                </SelectControlTrigger>
+                                <SelectControlContent>
                                   {currencyOptions.map((option) => (
-                                    <SelectItem key={option} value={option}>
+                                    <SelectControlItem
+                                      key={option}
+                                      value={option}
+                                    >
                                       {option}
-                                    </SelectItem>
+                                    </SelectControlItem>
                                   ))}
-                                  <SelectItem value="OTHER">
+                                  <SelectControlItem value="OTHER">
                                     Other currency…
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
+                                  </SelectControlItem>
+                                </SelectControlContent>
+                              </SelectControl>
                             </div>
                             {currencyChoice === "OTHER" ? (
-                              <Field>
-                                <FieldLabel htmlFor="quote-other-currency">
+                              <FormControl>
+                                <FormControlLabel htmlFor="quote-other-currency">
                                   Three-letter currency code
-                                </FieldLabel>
-                                <Input
+                                </FormControlLabel>
+                                <TextInput
                                   autoCapitalize="characters"
                                   autoComplete="off"
                                   id="quote-other-currency"
@@ -399,15 +408,15 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                     )
                                   }
                                 />
-                              </Field>
+                              </FormControl>
                             ) : null}
-                          </Field>
+                          </FormControl>
 
-                          <Field>
-                            <FieldLabel htmlFor="quote-delivery">
+                          <FormControl>
+                            <FormControlLabel htmlFor="quote-delivery">
                               What is included?
-                            </FieldLabel>
-                            <Textarea
+                            </FormControlLabel>
+                            <TextAreaInput
                               className="min-h-32 resize-y"
                               id="quote-delivery"
                               placeholder="Describe the service, quantities, and what your price covers."
@@ -417,13 +426,13 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                 setDeliverySummary(event.target.value)
                               }
                             />
-                          </Field>
+                          </FormControl>
 
-                          <Collapsible
+                          <ExpandableSection
                             open={showTerms}
                             onOpenChange={setShowTerms}
                           >
-                            <CollapsibleTrigger asChild>
+                            <ExpandableSectionTrigger asChild>
                               <Button
                                 className="h-10 px-2 text-foreground"
                                 type="button"
@@ -439,13 +448,13 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                   (optional)
                                 </span>
                               </Button>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent className="mt-3">
-                              <Field>
-                                <FieldLabel htmlFor="quote-terms">
+                            </ExpandableSectionTrigger>
+                            <ExpandableSectionContent className="mt-3">
+                              <FormControl>
+                                <FormControlLabel htmlFor="quote-terms">
                                   Anything the planner should know?
-                                </FieldLabel>
-                                <Textarea
+                                </FormControlLabel>
+                                <TextAreaInput
                                   className="min-h-24 resize-y"
                                   id="quote-terms"
                                   placeholder="For example, exclusions, payment terms, or quote validity."
@@ -454,32 +463,32 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                                     setTerms(event.target.value)
                                   }
                                 />
-                              </Field>
-                            </CollapsibleContent>
-                          </Collapsible>
+                              </FormControl>
+                            </ExpandableSectionContent>
+                          </ExpandableSection>
 
                           {submitQuote.isError ? (
-                            <Alert role="alert">
-                              <Icon name="Warning2" size={17} />
-                              <AlertTitle>Your quote wasn’t sent</AlertTitle>
-                              <AlertDescription>
+                            <InlineNotice role="alert" tone="danger">
+                              <InlineNoticeTitle>
+                                Your quote wasn’t sent
+                              </InlineNoticeTitle>
+                              <InlineNoticeDescription>
                                 {submitQuote.error.message ||
                                   "Check your connection and try again. Your entries are still here."}
-                              </AlertDescription>
-                            </Alert>
+                              </InlineNoticeDescription>
+                            </InlineNotice>
                           ) : null}
 
                           {declineRequest.isError ? (
-                            <Alert role="alert">
-                              <Icon name="Warning2" size={17} />
-                              <AlertTitle>
+                            <InlineNotice role="alert" tone="danger">
+                              <InlineNoticeTitle>
                                 We couldn’t decline the request
-                              </AlertTitle>
-                              <AlertDescription>
+                              </InlineNoticeTitle>
+                              <InlineNoticeDescription>
                                 {declineRequest.error.message ||
                                   "Try again. The request is still open."}
-                              </AlertDescription>
-                            </Alert>
+                              </InlineNoticeDescription>
+                            </InlineNotice>
                           ) : null}
 
                           <ActionButton
@@ -539,25 +548,24 @@ export function QuoteRequestPortal({ token }: { readonly token: string }) {
                             </ActionButton>
                           )}
                         </div>
-                      </CardContent>
-                    </Card>
+                      </ContentPanelBody>
+                    </ContentPanel>
                   </section>
                 ) : (
-                  <Alert role="status">
-                    <Icon name="InfoCircle" size={17} />
-                    <AlertTitle>
+                  <InlineNotice role="status" tone="info">
+                    <InlineNoticeTitle>
                       {request.data.responseDeadlineState ===
                       "EVENT_TIMEZONE_REQUIRED"
                         ? "Waiting for the event timezone"
                         : "This request is closed"}
-                    </AlertTitle>
-                    <AlertDescription>
+                    </InlineNoticeTitle>
+                    <InlineNoticeDescription>
                       {request.data.responseDeadlineState ===
                       "EVENT_TIMEZONE_REQUIRED"
                         ? "The planning team needs to set the event timezone before the system can confirm whether this deadline is still open. Contact your planner for an update."
                         : "The planning team is no longer accepting quotes for this request."}
-                    </AlertDescription>
-                  </Alert>
+                    </InlineNoticeDescription>
+                  </InlineNotice>
                 )}
               </div>
             </div>

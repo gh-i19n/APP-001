@@ -3,24 +3,23 @@
 import {
   PACKAGE_HEALTH_LABELS,
   PACKAGE_STATUS_LABELS,
-} from "@/features/delivery-packages/utilities/planner-language";
+  } from "@/features/delivery-packages/utilities/planner-language";
 import type { DeliveryPackage } from "@eventorch/api/contracts/coordination-commercial";
 import type { EventTeamMemberResponse } from "@eventorch/api/contracts/corporate-planning";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
-import { formatCurrency } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { UserAvatarProfile } from "@eventorch/ui/components/user-avatar-profile";
+import { cn,
+  formatCurrency } from "@eventorch/ui/lib/utils";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -133,9 +132,9 @@ function PackageBoardSkeleton({
             className="flex items-center justify-between gap-5 py-2"
             key={row}
           >
-            <Skeleton className="h-5 w-2/5" />
-            <Skeleton className="h-5 w-1/5" />
-            <Skeleton className="h-5 w-1/6" />
+            <LoadingSkeleton className="h-5 w-2/5" />
+            <LoadingSkeleton className="h-5 w-1/5" />
+            <LoadingSkeleton className="h-5 w-1/6" />
           </div>
         ))}
       </div>
@@ -152,11 +151,11 @@ function PackageBoardSkeleton({
           key={row}
         >
           <div className="min-w-0 flex-1 space-y-3">
-            <Skeleton className="h-5 w-2/5" />
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-4 w-1/2" />
+            <LoadingSkeleton className="h-5 w-2/5" />
+            <LoadingSkeleton className="h-4 w-4/5" />
+            <LoadingSkeleton className="h-4 w-1/2" />
           </div>
-          <Skeleton className="mt-auto h-9 w-36" />
+          <LoadingSkeleton className="mt-auto h-9 w-36" />
         </div>
       ))}
     </div>
@@ -274,36 +273,36 @@ export function DeliveryPackageBoard({
         <p className="m-0 mb-2 text-xs text-foreground-muted xl:hidden">
           Scroll sideways to see every table column.
         </p>
-        <Table
-          className="min-w-[800px] table-fixed"
+        <RecordTable
+          className="min-w-200 table-fixed"
           containerClassName="rounded-lg border-border bg-surface"
         >
-          <TableCaption className="sr-only">
+          <caption className="sr-only">
             {archived
               ? "Archived delivery packages"
               : finished
                 ? "Finished delivery packages"
                 : "Active delivery packages"}
-          </TableCaption>
-          <TableHeader className="bg-surface-subtle text-foreground-muted">
-            <TableRow>
-              <TableHead className="h-12 w-[42%] px-6" scope="col">
+          </caption>
+          <RecordTableHeader className="bg-surface-subtle text-foreground-muted">
+            <tr>
+              <RecordTableHeading className="h-12 w-[42%] px-6" scope="col">
                 Package
-              </TableHead>
-              <TableHead className="h-12 w-[20%] px-6" scope="col">
-                Package lead
-              </TableHead>
-              <TableHead className="h-12 w-[18%] px-6" scope="col">
-                Planned
-              </TableHead>
-              <TableHead className="h-12 w-[20%] px-6" scope="col">
+              </RecordTableHeading>
+              <RecordTableHeading className="h-12 w-[20%] px-6" scope="col">
                 {archived || finished || coordinationComplete
                   ? "Package status"
                   : "Plan status"}
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+              </RecordTableHeading>
+              <RecordTableHeading className="h-12 w-[18%] px-6" scope="col">
+                Planned
+              </RecordTableHeading>
+              <RecordTableHeading className="h-12 w-[20%] px-6" scope="col">
+                Package lead
+              </RecordTableHeading>
+            </tr>
+          </RecordTableHeader>
+          <tbody>
             {packageRows.map(
               ({
                 deliveryPackage,
@@ -311,7 +310,7 @@ export function DeliveryPackageBoard({
                 statusLabel,
                 statusVariant,
               }) => (
-                <TableRow
+                <tr
                   aria-disabled={!workspaceHref}
                   aria-label={`Open ${deliveryPackage.name} package`}
                   className="cursor-pointer transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed"
@@ -330,7 +329,7 @@ export function DeliveryPackageBoard({
                   }}
                   tabIndex={workspaceHref ? 0 : -1}
                 >
-                  <TableCell className="px-6 py-5" role="rowheader">
+                  <RecordTableCell className="px-6 py-5" role="rowheader">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
                         className="truncate text-sm font-semibold text-foreground"
@@ -341,10 +340,12 @@ export function DeliveryPackageBoard({
                       {!archived &&
                       !finished &&
                       deliveryPackage.health !== "ON_TRACK" ? (
-                        <Badge variant={healthVariant(deliveryPackage.health)}>
+                        <StatusPill
+                          variant={healthVariant(deliveryPackage.health)}
+                        >
                           Delivery:{" "}
                           {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                        </Badge>
+                        </StatusPill>
                       ) : null}
                     </div>
                     <p
@@ -353,29 +354,39 @@ export function DeliveryPackageBoard({
                     >
                       {deliveryPackage.outcome}
                     </p>
-                  </TableCell>
-                  <TableCell
-                    className="truncate px-6 py-5"
-                    title={accountableOwner(deliveryPackage, teamMembers)}
-                  >
-                    {accountableOwner(deliveryPackage, teamMembers)}
-                  </TableCell>
-                  <TableCell className="px-6 py-5 tabular-nums">
+                  </RecordTableCell>
+                  <RecordTableCell className="px-6 py-5">
+                    <StatusPill variant={statusVariant}>
+                      {statusLabel}
+                    </StatusPill>
+                  </RecordTableCell>
+                  <RecordTableCell className="px-6 py-5 tabular-nums">
                     {!archived && deliveryPackage.allocations.length > 0
                       ? formatCurrency(
                           allocatedAmount(deliveryPackage),
                           currency,
                         )
                       : "—"}
-                  </TableCell>
-                  <TableCell className="px-6 py-5">
-                    <Badge variant={statusVariant}>{statusLabel}</Badge>
-                  </TableCell>
-                </TableRow>
+                  </RecordTableCell>
+                  <RecordTableCell
+                    className={cn("px-6 py-5")}
+                    title={accountableOwner(deliveryPackage, teamMembers)}
+                  >
+                    {accountableOwner(deliveryPackage, teamMembers) ===
+                    "Not assigned" ? (
+                      "Not assigned"
+                    ) : (
+                      <UserAvatarProfile
+                        name={accountableOwner(deliveryPackage, teamMembers)}
+                        size="sm"
+                      />
+                    )}
+                  </RecordTableCell>
+                </tr>
               ),
             )}
-          </TableBody>
-        </Table>
+          </tbody>
+        </RecordTable>
       </div>
     );
   }
@@ -402,18 +413,22 @@ export function DeliveryPackageBoard({
                     {!archived &&
                     !finished &&
                     deliveryPackage.health !== "ON_TRACK" ? (
-                      <Badge variant={healthVariant(deliveryPackage.health)}>
+                      <StatusPill
+                        variant={healthVariant(deliveryPackage.health)}
+                      >
                         Delivery:{" "}
                         {PACKAGE_HEALTH_LABELS[deliveryPackage.health]}
-                      </Badge>
+                      </StatusPill>
                     ) : null}
-                    <Badge variant={statusVariant}>{statusLabel}</Badge>
+                    <StatusPill variant={statusVariant}>
+                      {statusLabel}
+                    </StatusPill>
                   </div>
                 </div>
-                <p className="m-0 mt-3 max-w-[72ch] line-clamp-2 text-sm leading-relaxed text-foreground-muted">
+                <p className="m-0 mt-3 max-w-prose line-clamp-2 text-sm leading-relaxed text-foreground-muted">
                   {deliveryPackage.outcome}
                 </p>
-                <dl className="m-0 mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] leading-5">
+                <dl className="m-0 mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-sm leading-5">
                   <div className="flex min-w-0 flex-col">
                     <dt className="text-xs text-foreground-muted">
                       Package lead

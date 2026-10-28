@@ -23,7 +23,10 @@ import { FormSection } from "@eventorch/ui/components/form-section";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { FormField } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
+import {
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -183,8 +186,8 @@ export function CreateEventForm({
         </InlineNotice>
       ) : null}
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
+      <ContentPanel>
+        <ContentPanelBody className="p-4 sm:p-6">
           <FormProvider {...form}>
             <form
               aria-busy={mutation.isPending}
@@ -324,8 +327,8 @@ export function CreateEventForm({
               </div>
             </form>
           </FormProvider>
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
     </div>
   );
 }

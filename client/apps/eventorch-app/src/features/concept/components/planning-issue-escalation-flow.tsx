@@ -12,14 +12,17 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import {
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useState } from "react";
 
 /** One explicit state keeps the external-request journey on a valid step. */
@@ -168,26 +171,32 @@ export function PlanningIssueEscalationFlow({
                 {question}
               </p>
             </div>
-            <Field>
-              <FieldLabel htmlFor="escalation-client-stakeholder">
+            <FormControl>
+              <FormControlLabel htmlFor="escalation-client-stakeholder">
                 Client stakeholder
-              </FieldLabel>
-              <Select value={selectedEmail} onValueChange={setSelectedEmail}>
-                <SelectTrigger
+              </FormControlLabel>
+              <SelectControl
+                value={selectedEmail}
+                onValueChange={setSelectedEmail}
+              >
+                <SelectControlTrigger
                   id="escalation-client-stakeholder"
                   className={cn("w-full bg-surface")}
                 >
-                  <SelectValue placeholder="Select a client contact" />
-                </SelectTrigger>
-                <SelectContent>
+                  <SelectControlValue placeholder="Select a client contact" />
+                </SelectControlTrigger>
+                <SelectControlContent>
                   {contacts.map((contact) => (
-                    <SelectItem key={contact.email} value={contact.email}>
+                    <SelectControlItem
+                      key={contact.email}
+                      value={contact.email}
+                    >
                       {contact.name} · {contact.role}
-                    </SelectItem>
+                    </SelectControlItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </Field>
+                </SelectControlContent>
+              </SelectControl>
+            </FormControl>
             <ActionButton
               className={cn("h-auto px-0")}
               isDisabled={!onAddContact}

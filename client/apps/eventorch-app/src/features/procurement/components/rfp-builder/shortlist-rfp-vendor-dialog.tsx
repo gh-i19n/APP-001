@@ -22,20 +22,20 @@ import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { SearchInput } from "@eventorch/ui/components/inputs/index";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { FormControl, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@eventorch/ui/primitives/tabs";
+  WorkspaceTabs,
+  WorkspaceTabPanel,
+  WorkspaceTabList,
+  WorkspaceTab,
+} from "@eventorch/ui/components/workspace-tabs";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 interface ShortlistRfpVendorDialogProps {
@@ -340,18 +340,18 @@ export function ShortlistRfpVendorDialog({
       title="Find and shortlist suppliers"
       onOpenChange={onOpenChange}
     >
-      <Tabs className="flex h-full min-h-0 flex-col" defaultValue="registered">
-        <TabsList
+      <WorkspaceTabs className="flex h-full min-h-0 flex-col" defaultValue="registered">
+        <WorkspaceTabList
           aria-label="Supplier source"
           className="shrink-0"
           variant="pill"
         >
-          <TabsTrigger value="registered">Eventorch suppliers</TabsTrigger>
-          <TabsTrigger value="directory">Our suppliers</TabsTrigger>
-          <TabsTrigger value="discover">External search</TabsTrigger>
-        </TabsList>
+          <WorkspaceTab value="registered">Eventorch suppliers</WorkspaceTab>
+          <WorkspaceTab value="directory">Our suppliers</WorkspaceTab>
+          <WorkspaceTab value="discover">External search</WorkspaceTab>
+        </WorkspaceTabList>
 
-        <TabsContent
+        <WorkspaceTabPanel
           className="mt-5 flex min-h-0 flex-1 flex-col"
           value="registered"
         >
@@ -377,17 +377,17 @@ export function ShortlistRfpVendorDialog({
               role="status"
               aria-label="Loading registered suppliers"
             >
-              <Skeleton className="h-20 rounded-lg" />
-              <Skeleton className="h-20 rounded-lg" />
+              <LoadingSkeleton className="h-20 rounded-lg" />
+              <LoadingSkeleton className="h-20 rounded-lg" />
             </div>
           ) : registeredSuppliers.isError ? (
-            <Alert className="mt-4" variant="destructive">
+            <InlineNotice className="mt-4" tone="danger" role="alert">
               <Icon name="Warning2" size={16} />
-              <AlertTitle>Registered suppliers are unavailable</AlertTitle>
-              <AlertDescription>
+              <InlineNoticeTitle>Registered suppliers are unavailable</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 Try again shortly or use your saved suppliers.
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : registeredSuppliers.data?.length === 0 ? (
             <EmptyState
               className="mt-4 flex-1 border border-border"
@@ -480,9 +480,9 @@ export function ShortlistRfpVendorDialog({
               })}
             </div>
           )}
-        </TabsContent>
+        </WorkspaceTabPanel>
 
-        <TabsContent
+        <WorkspaceTabPanel
           className="mt-5 flex min-h-0 flex-1 flex-col"
           value="discover"
         >
@@ -507,11 +507,11 @@ export function ShortlistRfpVendorDialog({
               </div>
             </div>
             <form className="mt-5" onSubmit={submitDiscovery}>
-              <Field>
-                <FieldLabel htmlFor="discovery-location">
+              <FormControl>
+                <FormControlLabel htmlFor="discovery-location">
                   Search location
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="discovery-location"
                   onChange={(event) => {
                     setLocation(event.target.value);
@@ -521,15 +521,15 @@ export function ShortlistRfpVendorDialog({
                   required
                   value={location}
                 />
-              </Field>
-              <Field className="mt-4">
-                <FieldLabel htmlFor="discovery-keyword">
+              </FormControl>
+              <FormControl className="mt-4">
+                <FormControlLabel htmlFor="discovery-keyword">
                   Refine the search{" "}
                   <span className="font-normal text-foreground-muted">
                     (optional)
                   </span>
-                </FieldLabel>
-                <Input
+                </FormControlLabel>
+                <TextInput
                   id="discovery-keyword"
                   onChange={(event) => {
                     setKeyword(event.target.value);
@@ -538,7 +538,7 @@ export function ShortlistRfpVendorDialog({
                   placeholder="For example: corporate gala, outdoor stage, halal"
                   value={keyword}
                 />
-              </Field>
+              </FormControl>
               <div className="mt-5 flex justify-end">
                 <ActionButton
                   icon={<Icon name="SearchNormal" size={16} />}
@@ -553,15 +553,15 @@ export function ShortlistRfpVendorDialog({
           </section>
 
           {discovery.isError ? (
-            <Alert className="mt-5" variant="destructive">
+            <InlineNotice className="mt-5" tone="danger" role="alert">
               <Icon name="Warning2" size={16} />
-              <AlertTitle>Supplier search is unavailable</AlertTitle>
-              <AlertDescription>
+              <InlineNoticeTitle>Supplier search is unavailable</InlineNoticeTitle>
+              <InlineNoticeDescription>
                 {discovery.error instanceof Error
                   ? discovery.error.message
                   : "The external listings could not be retrieved. Try again shortly."}
-              </AlertDescription>
-            </Alert>
+              </InlineNoticeDescription>
+            </InlineNotice>
           ) : null}
           {!submitted && !discovery.isFetching && !discovery.isError ? (
             <EmptyState
@@ -589,8 +589,8 @@ export function ShortlistRfpVendorDialog({
               </div>
               {!discovery.data ? (
                 <div className="mt-3 space-y-2" role="status">
-                  <Skeleton className="h-24 rounded-lg" />
-                  <Skeleton className="h-24 rounded-lg" />
+                  <LoadingSkeleton className="h-24 rounded-lg" />
+                  <LoadingSkeleton className="h-24 rounded-lg" />
                 </div>
               ) : discovery.data.content.length === 0 ? (
                 <EmptyState
@@ -706,16 +706,16 @@ export function ShortlistRfpVendorDialog({
                                     ? "No email came from this listing. Add one if you have it, or keep the public phone."
                                     : "This listing has no public contact route. Add one if you know it, or save the lead and follow up later."}
                                 </p>
-                                <Field>
-                                  <FieldLabel
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`external-email-${encodeURIComponent(listingKey)}`}
                                   >
                                     Business email{" "}
                                     <span className="font-normal text-foreground-muted">
                                       (optional)
                                     </span>
-                                  </FieldLabel>
-                                  <Input
+                                  </FormControlLabel>
+                                  <TextInput
                                     autoComplete="email"
                                     id={`external-email-${encodeURIComponent(listingKey)}`}
                                     onChange={(event) =>
@@ -727,17 +727,17 @@ export function ShortlistRfpVendorDialog({
                                     type="email"
                                     value={externalContactEmail}
                                   />
-                                </Field>
-                                <Field>
-                                  <FieldLabel
+                                </FormControl>
+                                <FormControl>
+                                  <FormControlLabel
                                     htmlFor={`external-phone-${encodeURIComponent(listingKey)}`}
                                   >
                                     Business phone{" "}
                                     <span className="font-normal text-foreground-muted">
                                       (optional)
                                     </span>
-                                  </FieldLabel>
-                                  <Input
+                                  </FormControlLabel>
+                                  <TextInput
                                     autoComplete="tel"
                                     id={`external-phone-${encodeURIComponent(listingKey)}`}
                                     onChange={(event) =>
@@ -749,7 +749,7 @@ export function ShortlistRfpVendorDialog({
                                     type="tel"
                                     value={externalContactPhone}
                                   />
-                                </Field>
+                                </FormControl>
                                 <div className="flex flex-wrap justify-end gap-2">
                                   <ActionButton
                                     isDisabled={isSaving}
@@ -803,9 +803,9 @@ export function ShortlistRfpVendorDialog({
               )}
             </section>
           ) : null}
-        </TabsContent>
+        </WorkspaceTabPanel>
 
-        <TabsContent
+        <WorkspaceTabPanel
           className="mt-5 flex min-h-0 flex-1 flex-col"
           value="directory"
         >
@@ -829,8 +829,8 @@ export function ShortlistRfpVendorDialog({
           />
           {providersQuery.isLoading ? (
             <div className="mt-4 space-y-2">
-              <Skeleton className="h-16 rounded-lg" />
-              <Skeleton className="h-16 rounded-lg" />
+              <LoadingSkeleton className="h-16 rounded-lg" />
+              <LoadingSkeleton className="h-16 rounded-lg" />
             </div>
           ) : providers.length === 0 ? (
             <EmptyState
@@ -864,15 +864,15 @@ export function ShortlistRfpVendorDialog({
                             {provider.name}
                           </p>
                           <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <Badge variant="secondary">
+                            <StatusPill variant="secondary">
                               {provider.category}
-                            </Badge>
+                            </StatusPill>
                             <span className="text-xs text-foreground-muted">
                               {provider.location}
                             </span>
                             {!provider.contactEmail &&
                             !provider.contactPhone ? (
-                              <Badge variant="warning">Contact needed</Badge>
+                              <StatusPill variant="warning">Contact needed</StatusPill>
                             ) : null}
                           </div>
                           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground-muted">
@@ -963,13 +963,13 @@ export function ShortlistRfpVendorDialog({
                             )
                           }
                         >
-                          <Field>
-                            <FieldLabel
+                          <FormControl>
+                            <FormControlLabel
                               htmlFor={`supplier-email-${provider.id}`}
                             >
                               Business email
-                            </FieldLabel>
-                            <Input
+                            </FormControlLabel>
+                            <TextInput
                               autoComplete="email"
                               id={`supplier-email-${provider.id}`}
                               onChange={(event) =>
@@ -979,14 +979,14 @@ export function ShortlistRfpVendorDialog({
                               type="email"
                               value={contactEmailDraft}
                             />
-                          </Field>
-                          <Field>
-                            <FieldLabel
+                          </FormControl>
+                          <FormControl>
+                            <FormControlLabel
                               htmlFor={`supplier-phone-${provider.id}`}
                             >
                               Business phone
-                            </FieldLabel>
-                            <Input
+                            </FormControlLabel>
+                            <TextInput
                               autoComplete="tel"
                               id={`supplier-phone-${provider.id}`}
                               onChange={(event) =>
@@ -996,7 +996,7 @@ export function ShortlistRfpVendorDialog({
                               type="tel"
                               value={contactPhoneDraft}
                             />
-                          </Field>
+                          </FormControl>
                           <p className="m-0 text-xs leading-relaxed text-foreground-muted sm:col-span-2">
                             Use a public business contact or one confirmed by
                             your team. This does not verify the supplier&apos;s
@@ -1029,8 +1029,8 @@ export function ShortlistRfpVendorDialog({
               </div>
             </div>
           )}
-        </TabsContent>
-      </Tabs>
+        </WorkspaceTabPanel>
+      </WorkspaceTabs>
     </AppDialog>
   );
 }

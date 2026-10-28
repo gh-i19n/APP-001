@@ -18,7 +18,7 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
-import { FieldSet } from "@eventorch/ui/primitives/field";
+import { FormControlSet } from "@eventorch/ui/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 
 const emptyDraft: EventRiskDraft = {
@@ -358,14 +358,14 @@ export function RiskDialog({
             void save();
           }}
         >
-          <FieldSet disabled={pending}>
+          <FormControlSet disabled={pending}>
             <RiskEditFields
               {...editFields}
               packageLeadOwners={packageLeadOwners}
               draft={draft}
               onChange={setDraft}
             />
-          </FieldSet>
+          </FormControlSet>
         </form>
       ) : currentRisk ? (
         <RiskReviewContent

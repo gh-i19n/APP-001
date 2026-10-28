@@ -7,9 +7,12 @@ import type {
   EventBigIdeaApplicationGuide,
 } from "@eventorch/api/contracts/corporate-planning";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 // ─── Shared ──────────────────────────────────────────────────────────────────
@@ -95,11 +98,11 @@ export function BigIdeaSummaryEditor({
     >
       {editing ? (
         <div className={cn("space-y-3")}>
-          <Field>
-            <FieldLabel htmlFor="big-idea-business-objective">
+          <FormControl>
+            <FormControlLabel htmlFor="big-idea-business-objective">
               Business Objective
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="big-idea-business-objective"
               className={cn(
                 "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -108,12 +111,12 @@ export function BigIdeaSummaryEditor({
               onChange={set("businessObjective")}
               placeholder="The core business objective…"
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="big-idea-proposition">
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="big-idea-proposition">
               Single-Minded Proposition
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="big-idea-proposition"
               className={cn(
                 "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -122,10 +125,12 @@ export function BigIdeaSummaryEditor({
               onChange={set("singleMindedProposition")}
               placeholder="The strategic proposition…"
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="big-idea-statement">The Big Idea</FieldLabel>
-            <Textarea
+          </FormControl>
+          <FormControl>
+            <FormControlLabel htmlFor="big-idea-statement">
+              The Big Idea
+            </FormControlLabel>
+            <TextAreaInput
               id="big-idea-statement"
               className={cn(
                 "min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -134,11 +139,13 @@ export function BigIdeaSummaryEditor({
               onChange={set("bigIdea")}
               placeholder="The central big idea…"
             />
-          </Field>
+          </FormControl>
           <div className={cn("grid gap-3 sm:grid-cols-2")}>
-            <Field>
-              <FieldLabel htmlFor="big-idea-theme">Theme</FieldLabel>
-              <Input
+            <FormControl>
+              <FormControlLabel htmlFor="big-idea-theme">
+                Theme
+              </FormControlLabel>
+              <TextInput
                 id="big-idea-theme"
                 className={cn(
                   "border-border bg-surface-subtle text-sm shadow-none",
@@ -147,10 +154,12 @@ export function BigIdeaSummaryEditor({
                 onChange={set("theme")}
                 placeholder="Event theme"
               />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="big-idea-tagline">Tagline</FieldLabel>
-              <Input
+            </FormControl>
+            <FormControl>
+              <FormControlLabel htmlFor="big-idea-tagline">
+                Tagline
+              </FormControlLabel>
+              <TextInput
                 id="big-idea-tagline"
                 className={cn(
                   "border-border bg-surface-subtle text-sm shadow-none",
@@ -159,12 +168,12 @@ export function BigIdeaSummaryEditor({
                 onChange={set("tagline")}
                 placeholder="Short memorable tagline"
               />
-            </Field>
-            <Field className={cn("sm:col-span-2")}>
-              <FieldLabel htmlFor="big-idea-key-message">
+            </FormControl>
+            <FormControl className={cn("sm:col-span-2")}>
+              <FormControlLabel htmlFor="big-idea-key-message">
                 Key Message
-              </FieldLabel>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="big-idea-key-message"
                 className={cn(
                   "border-border bg-surface-subtle text-sm shadow-none",
@@ -173,11 +182,13 @@ export function BigIdeaSummaryEditor({
                 onChange={set("keyMessage")}
                 placeholder="The one key message"
               />
-            </Field>
+            </FormControl>
           </div>
-          <Field>
-            <FieldLabel htmlFor="big-idea-rationale">Rationale</FieldLabel>
-            <Textarea
+          <FormControl>
+            <FormControlLabel htmlFor="big-idea-rationale">
+              Rationale
+            </FormControlLabel>
+            <TextAreaInput
               id="big-idea-rationale"
               className={cn(
                 "min-h-20 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -186,7 +197,7 @@ export function BigIdeaSummaryEditor({
               onChange={set("rationale")}
               placeholder="Why this idea works…"
             />
-          </Field>
+          </FormControl>
         </div>
       ) : null}
     </EditorShell>
@@ -280,9 +291,11 @@ export function BigIdeaStrategicFoundationEditor({
               ["distinctiveness", "Distinctiveness"],
             ] as const
           ).map(([key, label]) => (
-            <Field key={key}>
-              <FieldLabel htmlFor={`big-idea-${key}`}>{label}</FieldLabel>
-              <Textarea
+            <FormControl key={key}>
+              <FormControlLabel htmlFor={`big-idea-${key}`}>
+                {label}
+              </FormControlLabel>
+              <TextAreaInput
                 id={`big-idea-${key}`}
                 className={cn(
                   "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -291,7 +304,7 @@ export function BigIdeaStrategicFoundationEditor({
                 onChange={set(key)}
                 placeholder={label}
               />
-            </Field>
+            </FormControl>
           ))}
         </div>
       ) : null}
@@ -370,9 +383,11 @@ export function BigIdeaAudienceEditor({
               ["desiredAudienceState", "Desired State"],
             ] as const
           ).map(([key, label]) => (
-            <Field key={key}>
-              <FieldLabel htmlFor={`audience-${key}`}>{label}</FieldLabel>
-              <Textarea
+            <FormControl key={key}>
+              <FormControlLabel htmlFor={`audience-${key}`}>
+                {label}
+              </FormControlLabel>
+              <TextAreaInput
                 id={`audience-${key}`}
                 className={cn(
                   "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -381,7 +396,7 @@ export function BigIdeaAudienceEditor({
                 onChange={set(key)}
                 placeholder={label}
               />
-            </Field>
+            </FormControl>
           ))}
         </div>
       ) : null}
@@ -485,9 +500,11 @@ export function BigIdeaApplicationGuideEditor({
       {editing ? (
         <div className={cn("space-y-3")}>
           {APP_GUIDE_FIELDS.map(([key, label]) => (
-            <Field key={key}>
-              <FieldLabel htmlFor={`success-${key}`}>{label}</FieldLabel>
-              <Textarea
+            <FormControl key={key}>
+              <FormControlLabel htmlFor={`success-${key}`}>
+                {label}
+              </FormControlLabel>
+              <TextAreaInput
                 id={`success-${key}`}
                 className={cn(
                   "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -498,7 +515,7 @@ export function BigIdeaApplicationGuideEditor({
                 }
                 placeholder={label}
               />
-            </Field>
+            </FormControl>
           ))}
         </div>
       ) : null}
@@ -580,11 +597,11 @@ export function BigIdeaVisualDirectionEditor({
               ["brandGuardrails", "Brand Guardrails"],
             ] as const
           ).map(([key, label]) => (
-            <Field key={key}>
-              <FieldLabel htmlFor={`application-guide-${key}`}>
+            <FormControl key={key}>
+              <FormControlLabel htmlFor={`application-guide-${key}`}>
                 {label}
-              </FieldLabel>
-              <Textarea
+              </FormControlLabel>
+              <TextAreaInput
                 id={`application-guide-${key}`}
                 className={cn(
                   "min-h-16 resize-none border-border bg-surface-subtle text-sm shadow-none placeholder:text-foreground-muted",
@@ -593,7 +610,7 @@ export function BigIdeaVisualDirectionEditor({
                 onChange={set(key)}
                 placeholder={label}
               />
-            </Field>
+            </FormControl>
           ))}
         </div>
       ) : null}

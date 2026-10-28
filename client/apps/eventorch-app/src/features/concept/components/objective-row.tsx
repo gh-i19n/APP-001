@@ -1,5 +1,5 @@
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 /**
  * Priority colour: the top two priorities read as accent, the rest stay muted
@@ -59,12 +59,12 @@ export function ObjectiveRow({
 
   return (
     <div className={cn("min-w-0 p-4 rounded-xl bg-surface-subtle", className)}>
-      <Badge
+      <StatusPill
         variant="info"
         className={cn("text-xs", PRIORITY_TONE[priority] ?? "")}
       >
         Priority {priority}
-      </Badge>
+      </StatusPill>
       <p
         className={cn(
           "m-0 mt-1 font-medium text-sm  leading-relaxed text-foreground",

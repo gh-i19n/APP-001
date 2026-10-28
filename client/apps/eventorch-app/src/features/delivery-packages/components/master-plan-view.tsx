@@ -39,13 +39,17 @@ import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { ActionFailedIllustration } from "@eventorch/ui/illustrations/action-failed-illustration";
+import { AttentionNeededIllustration } from "@eventorch/ui/illustrations/attention-needed-illustration";
+import { EmptyReviewQueueIllustration } from "@eventorch/ui/illustrations/empty-review-queue-illustration";
+import { InformationIllustration } from "@eventorch/ui/illustrations/information-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@eventorch/ui/primitives/toggle-group";
+  SegmentedControl,
+  SegmentedControlOption,
+} from "@eventorch/ui/components/workflow-controls";
 import {
   useParams,
   usePathname,
@@ -232,7 +236,9 @@ function PackageLeadAttentionPanel({
               >
                 {deliveryPackage.name}
               </h3>
-              <Badge variant={nextStep.variant}>{nextStep.label}</Badge>
+              <StatusPill variant={nextStep.variant}>
+                {nextStep.label}
+              </StatusPill>
             </div>
             <p className={cn("m-0 mt-2 text-sm text-foreground-muted")}>
               {nextStep.detail}
@@ -368,7 +374,7 @@ function CommercialControl({
             </dt>
           </div>
           {isLoading ? (
-            <Skeleton className={cn("mt-6 h-6 w-32")} />
+            <LoadingSkeleton className={cn("mt-6 h-6 w-32")} />
           ) : (
             <dd
               className={cn(
@@ -794,113 +800,139 @@ export function MasterPlanView() {
               <section
                 aria-labelledby="coordination-next-steps-heading"
                 className={cn(
-                  "mt-7 flex flex-col gap-5 rounded-xl border border-border bg-primary-subtle p-6",
+                  "@container/plan-status mt-7 flex flex-col justify-center gap-5 rounded-xl border border-border bg-primary-subtle p-6",
                 )}
               >
                 <div
-                  className={cn("flex min-h-0 flex-1 flex-col justify-center")}
+                  className={cn(
+                    "flex flex-col-reverse gap-5 @sm/plan-status:flex-row @sm/plan-status:items-center",
+                  )}
                 >
-                  <h2
+                  <div
                     className={cn(
-                      "m-0 text-xl font-semibold tracking-tight text-foreground",
+                      "flex min-h-0 min-w-0 flex-1 flex-col justify-center",
                     )}
-                    id="coordination-next-steps-heading"
                   >
-                    <NumericText>
-                      {coordinationComplete
-                        ? "Follow delivery progress"
-                        : readiness.isError
-                          ? "Plan checks could not be loaded"
-                          : readiness.isLoading || !readiness.data
-                            ? "Checking plan progress"
-                            : readiness.data.ready
-                              ? "Ready for Lead Planner approval"
-                              : `${outstandingReadinessChecks.length} checks need attention`}
-                    </NumericText>
-                  </h2>
-                  <p className={cn("m-0 mt-2 text-sm font-light")}>
-                    {coordinationComplete
-                      ? "Check for plan changes or delays and review supplier updates in the Control Centre."
-                      : readiness.isError
-                        ? "Try loading the checklist again before making an approval decision."
-                        : readiness.isLoading || !readiness.data
-                          ? "Checking package plans, supplier needs, handoffs, and budget."
-                          : readiness.data.ready
-                            ? canApprovePlan
-                              ? "All required checks are complete. Review the checklist before approving the baseline."
-                              : "All required checks are complete. A Lead Planner can approve the baseline."
-                            : "Resolve the outstanding checks before the delivery plan can be approved."}
-                  </p>
-                  {!coordinationComplete &&
-                  !readiness.isError &&
-                  !readiness.isLoading &&
-                  visibleOutstandingChecks.length > 0 ? (
-                    <ul className={cn("m-0 mt-4 grid list-none gap-3 p-0")}>
-                      {visibleOutstandingChecks.map((check) => (
-                        <li
-                          className={cn("flex items-center gap-2.5")}
-                          key={check.code}
-                        >
-                          <Icon
-                            className={cn(
-                              "shrink-0",
-                              check.severity === "BLOCKER"
-                                ? "text-danger"
-                                : "text-warning",
-                            )}
-                            name={
-                              check.severity === "BLOCKER"
-                                ? "Danger"
-                                : "Warning2"
-                            }
-                            size={16}
-                          />
-                          <span
-                            className={cn(
-                              "text-sm font-medium text-foreground",
-                            )}
-                          >
-                            {readinessAction(check)}
-                          </span>
-                        </li>
-                      ))}
-                      {attentionSummaryChecks.length >
-                      visibleOutstandingChecks.length ? (
-                        <li className={cn("text-sm text-foreground-muted")}>
-                          {attentionSummaryChecks.length -
-                            visibleOutstandingChecks.length}{" "}
-                          more checks are listed in the review checklist.
-                        </li>
-                      ) : null}
-                    </ul>
-                  ) : null}
-                  <div className={cn("mt-5")}>
-                    <ActionButton
-                      type="button"
-                      className={cn("w-fit")}
-                      href={
-                        coordinationComplete
-                          ? `/events/${eventId}/control/centre`
-                          : `/events/${eventId}/coordination/readiness`
-                      }
-                      icon={
-                        <Icon
-                          name={
-                            coordinationComplete ? "ArrowRight2" : "TaskSquare"
-                          }
-                          size={14}
-                        />
-                      }
-                      isLeftIconVisible
-                      variant="primary"
+                    <h2
+                      className={cn(
+                        "m-0 text-xl font-semibold tracking-tight text-foreground",
+                      )}
+                      id="coordination-next-steps-heading"
                     >
+                      <NumericText>
+                        {coordinationComplete
+                          ? "Follow delivery progress"
+                          : readiness.isError
+                            ? "Plan checks could not be loaded"
+                            : readiness.isLoading || !readiness.data
+                              ? "Checking plan progress"
+                              : readiness.data.ready
+                                ? "Ready for Lead Planner approval"
+                                : `${outstandingReadinessChecks.length} checks need attention`}
+                      </NumericText>
+                    </h2>
+                    <p className={cn("m-0 mt-2 text-sm font-light")}>
                       {coordinationComplete
-                        ? "Open Control Centre"
-                        : canApprovePlan
-                          ? "Review checklist"
-                          : "View checklist"}
-                    </ActionButton>
+                        ? "Check for plan changes or delays and review supplier updates in the Control Centre."
+                        : readiness.isError
+                          ? "Try loading the checklist again before making an approval decision."
+                          : readiness.isLoading || !readiness.data
+                            ? "Checking package plans, supplier needs, handoffs, and budget."
+                            : readiness.data.ready
+                              ? canApprovePlan
+                                ? "All required checks are complete. Review the checklist before approving the baseline."
+                                : "All required checks are complete. A Lead Planner can approve the baseline."
+                              : "Resolve the outstanding checks before the delivery plan can be approved."}
+                    </p>
                   </div>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "size-24 shrink-0 self-start @sm/plan-status:size-28 @sm/plan-status:self-center",
+                    )}
+                  >
+                    {coordinationComplete ? (
+                      <InformationIllustration className={cn("size-full")} />
+                    ) : readiness.isError ? (
+                      <ActionFailedIllustration className={cn("size-full")} />
+                    ) : readiness.isLoading || !readiness.data ? (
+                      <InformationIllustration className={cn("size-full")} />
+                    ) : readiness.data.ready ? (
+                      <EmptyReviewQueueIllustration
+                        className={cn("size-full")}
+                      />
+                    ) : (
+                      <AttentionNeededIllustration
+                        className={cn("size-full")}
+                      />
+                    )}
+                  </div>
+                </div>
+                {!coordinationComplete &&
+                !readiness.isError &&
+                !readiness.isLoading &&
+                visibleOutstandingChecks.length > 0 ? (
+                  <ul className={cn("m-0 grid list-none gap-3 p-0")}>
+                    {visibleOutstandingChecks.map((check) => (
+                      <li
+                        className={cn("flex items-center gap-2.5")}
+                        key={check.code}
+                      >
+                        <Icon
+                          className={cn(
+                            "shrink-0",
+                            check.severity === "BLOCKER"
+                              ? "text-danger"
+                              : "text-warning",
+                          )}
+                          name={
+                            check.severity === "BLOCKER" ? "Danger" : "Warning2"
+                          }
+                          size={16}
+                        />
+                        <span
+                          className={cn("text-sm font-medium text-foreground")}
+                        >
+                          {readinessAction(check)}
+                        </span>
+                      </li>
+                    ))}
+                    {attentionSummaryChecks.length >
+                    visibleOutstandingChecks.length ? (
+                      <li className={cn("text-sm text-foreground-muted")}>
+                        {attentionSummaryChecks.length -
+                          visibleOutstandingChecks.length}{" "}
+                        more checks are listed in the review checklist.
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : null}
+                <div>
+                  <ActionButton
+                    type="button"
+                    className={cn("w-fit")}
+                    href={
+                      coordinationComplete
+                        ? `/events/${eventId}/control/centre`
+                        : `/events/${eventId}/coordination/readiness`
+                    }
+                    icon={
+                      <Icon
+                        name={
+                          coordinationComplete ? "ArrowRight2" : "TaskSquare"
+                        }
+                        size={14}
+                      />
+                    }
+                    isLeftIconVisible
+                    variant="primary"
+                  >
+                    {coordinationComplete
+                      ? "Open Control Centre"
+                      : canApprovePlan
+                        ? "Review checklist"
+                        : "View checklist"}
+                  </ActionButton>
                 </div>
               </section>
             ) : null}
@@ -987,7 +1019,7 @@ export function MasterPlanView() {
                 {activePackages.length ||
                 finishedPackages.length ||
                 archivedPackages.length ? (
-                  <ToggleGroup
+                  <SegmentedControl
                     aria-label="Package layout"
                     onValueChange={changePackageLayout}
                     size="sm"
@@ -995,23 +1027,23 @@ export function MasterPlanView() {
                     value={packageLayout}
                     variant="outline"
                   >
-                    <ToggleGroupItem
+                    <SegmentedControlOption
                       aria-label="Card layout"
                       className="gap-2 px-3"
                       value="cards"
                     >
                       <Icon name="Element3" size={14} />
                       <span>Cards</span>
-                    </ToggleGroupItem>
-                    <ToggleGroupItem
+                    </SegmentedControlOption>
+                    <SegmentedControlOption
                       aria-label="Table layout"
                       className="gap-2 px-3"
                       value="table"
                     >
                       <Icon name="FileSpreadsheet" size={14} />
                       <span>Table</span>
-                    </ToggleGroupItem>
-                  </ToggleGroup>
+                    </SegmentedControlOption>
+                  </SegmentedControl>
                 ) : null}
               </div>
               <DeliveryPackageBoard

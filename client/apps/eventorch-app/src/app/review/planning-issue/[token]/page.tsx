@@ -5,7 +5,10 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -353,8 +356,8 @@ export default function PlanningIssueReviewPage() {
               </p>
               <form onSubmit={handleSubmit}>
                 {field ? (
-                  <Field className="mb-5">
-                    <FieldLabel
+                  <FormControl className="mb-5">
+                    <FormControlLabel
                       id="planning-question-answer-label"
                       htmlFor="planning-question-answer"
                       className="text-xs font-semibold text-foreground-muted"
@@ -363,7 +366,7 @@ export default function PlanningIssueReviewPage() {
                       {field.required && (
                         <span className="text-danger ml-1">*</span>
                       )}
-                    </FieldLabel>
+                    </FormControlLabel>
                     <AnswerField
                       id="planning-question-answer"
                       field={field}
@@ -371,7 +374,7 @@ export default function PlanningIssueReviewPage() {
                       onChange={setValue}
                       disabled={submitting}
                     />
-                  </Field>
+                  </FormControl>
                 ) : (
                   <textarea
                     aria-label="Your answer"

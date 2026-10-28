@@ -66,6 +66,10 @@ export interface ProcurementRfp {
   readonly awardedAt: string | null;
   readonly awardApprovedBy: string | null;
   readonly awardApprovedAt: string | null;
+  /** Internal review feedback; supplier quote contents stay unchanged. */
+  readonly recommendationReturnReason?: string | null;
+  readonly recommendationReturnedBy?: string | null;
+  readonly recommendationReturnedAt?: string | null;
   readonly candidates: readonly RfpCandidate[];
   readonly proposals: readonly RfpProposal[];
 }

@@ -17,13 +17,13 @@ import { PageHeader } from "@eventorch/ui/components/page-header";
 import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@eventorch/ui/primitives/alert";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Card, CardContent } from "@eventorch/ui/primitives/card";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  InlineNotice,
+  InlineNoticeDescription,
+  InlineNoticeTitle,
+} from "@eventorch/ui/components/inline-notice";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
+import { ContentPanel, ContentPanelBody } from "@eventorch/ui/components/content-panel";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -64,10 +64,10 @@ export function CollaboratorsView() {
       />
 
       {membersQuery.isError ? (
-        <Alert className="mt-6" variant="destructive">
+        <InlineNotice className="mt-6" tone="danger" role="alert">
           <Icon name="AlertCircle" size={16} />
-          <AlertTitle>Could not load collaborators</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <InlineNoticeTitle>Could not load collaborators</InlineNoticeTitle>
+          <InlineNoticeDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>
               {membersQuery.error instanceof Error
                 ? membersQuery.error.message
@@ -81,20 +81,20 @@ export function CollaboratorsView() {
             >
               Try again
             </ActionButton>
-          </AlertDescription>
-        </Alert>
+          </InlineNoticeDescription>
+        </InlineNotice>
       ) : null}
 
-      <Card className="mt-8 overflow-hidden p-0">
-        <CardContent className="px-0">
+      <ContentPanel className="mt-8 overflow-hidden p-0">
+        <ContentPanelBody className="px-0">
           {isLoading ? (
             <div aria-label="Loading collaborators" className="space-y-3 p-5">
               {[0, 1, 2].map((row) => (
                 <div className="flex items-center gap-3" key={row}>
-                  <Skeleton className="size-8 rounded-full" />
+                  <LoadingSkeleton className="size-8 rounded-full" />
                   <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3 w-40" />
-                    <Skeleton className="h-3 w-56 max-w-full" />
+                    <LoadingSkeleton className="h-3 w-40" />
+                    <LoadingSkeleton className="h-3 w-56 max-w-full" />
                   </div>
                 </div>
               ))}
@@ -117,14 +117,14 @@ export function CollaboratorsView() {
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </ContentPanelBody>
+      </ContentPanel>
 
       {canManage &&
       invitationsQuery.data &&
       invitationsQuery.data.length > 0 ? (
-        <Card className="mt-6">
-          <CardContent className="space-y-3 p-4">
+        <ContentPanel className="mt-6">
+          <ContentPanelBody className="space-y-3 p-4">
             <h2 className="text-base font-semibold">
               Organization invitations
             </h2>
@@ -145,7 +145,7 @@ export function CollaboratorsView() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge
+                  <StatusPill
                     variant={
                       invitation.status === "PENDING" ||
                       invitation.status === "EXPIRED"
@@ -158,7 +158,7 @@ export function CollaboratorsView() {
                         ? "Email sent"
                         : "Needs sharing"
                       : invitation.status}
-                  </Badge>
+                  </StatusPill>
                   {invitation.status === "PENDING" ||
                   invitation.status === "EXPIRED" ? (
                     <>
@@ -220,14 +220,14 @@ export function CollaboratorsView() {
                 </div>
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </ContentPanelBody>
+        </ContentPanel>
       ) : null}
       {canManage && invitationsQuery.isError ? (
-        <Alert className="mt-6" variant="destructive">
+        <InlineNotice className="mt-6" tone="danger" role="alert">
           <Icon name="AlertCircle" size={16} />
-          <AlertTitle>Could not load invitations</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <InlineNoticeTitle>Could not load invitations</InlineNoticeTitle>
+          <InlineNoticeDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>
               Collaborators are still available. Try loading invitations again.
             </span>
@@ -239,8 +239,8 @@ export function CollaboratorsView() {
             >
               Try again
             </ActionButton>
-          </AlertDescription>
-        </Alert>
+          </InlineNoticeDescription>
+        </InlineNotice>
       ) : null}
       {canManage ? (
         <AddOrganizationMemberDialog

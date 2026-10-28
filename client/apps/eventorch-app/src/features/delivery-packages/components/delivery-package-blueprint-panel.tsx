@@ -8,7 +8,7 @@ import type {
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 
 interface DeliveryPackageBlueprintPanelProps {
   readonly eventId: string;
@@ -496,7 +496,9 @@ export function DeliveryPackageBlueprintPanel({
                     <h3 className="m-0 text-sm font-semibold text-foreground">
                       {blueprint.name}
                     </h3>
-                    {accepted ? <Badge variant="success">Added</Badge> : null}
+                    {accepted ? (
+                      <StatusPill variant="success">Added</StatusPill>
+                    ) : null}
                   </div>
                   <p className="m-0 mt-1 text-xs font-medium text-primary">
                     {blueprint.reportingCategory}

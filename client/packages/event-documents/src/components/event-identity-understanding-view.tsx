@@ -5,8 +5,12 @@ import type { AnyIconName } from "@eventorch/icons";
 import { Icon } from "@eventorch/icons";
 import { cn } from "@eventorch/ui/lib/utils";
 import { formatDateRange } from "@eventorch/ui/lib/utils/date-time";
-import { Badge } from "@eventorch/ui/primitives/badge";
-import { Card, CardContent, CardHeader } from "@eventorch/ui/primitives/card";
+import { Tag } from "@eventorch/ui/components/tag";
+import {
+  ContentPanel,
+  ContentPanelBody,
+  ContentPanelHeader,
+} from "@eventorch/ui/components/content-panel";
 
 interface EventIdentityUnderstandingViewProperties {
   readonly identity: EventIdentity | null;
@@ -79,8 +83,8 @@ export function EventIdentityUnderstandingView({
   ];
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-5 pt-5">
+    <ContentPanel className="gap-0 overflow-hidden py-0">
+      <ContentPanelHeader className="flex! flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-5 pt-5">
         <div className="min-w-0">
           <p className="m-0 text-balance text-base font-semibold leading-snug tracking-tight text-foreground">
             {identity.eventName ?? "Event name not captured"}
@@ -92,12 +96,12 @@ export function EventIdentityUnderstandingView({
           ) : null}
         </div>
         {identity.eventType ? (
-          <Badge className="shrink-0 text-foreground-muted" variant="secondary">
+          <Tag className="shrink-0 text-foreground-muted" variant="secondary">
             {identity.eventType}
-          </Badge>
+          </Tag>
         ) : null}
-      </CardHeader>
-      <CardContent className="px-5 pb-5 pt-0">
+      </ContentPanelHeader>
+      <ContentPanelBody className="px-5 pb-5 pt-0">
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {facts.map((fact) => (
             <div
@@ -130,7 +134,7 @@ export function EventIdentityUnderstandingView({
             </div>
           ))}
         </dl>
-      </CardContent>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }

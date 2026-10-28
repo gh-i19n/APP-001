@@ -24,22 +24,15 @@ import {
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
+import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@eventorch/ui/primitives/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 
@@ -322,8 +315,8 @@ function OpenItemActions({
           </ActionButton>
         )}
         {hasSecondaryActions && (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
+          <ActionMenuRoot modal={false}>
+            <ActionMenuTrigger asChild>
               <ActionButton
                 ariaLabel="More actions"
                 className={cn(
@@ -337,84 +330,84 @@ function OpenItemActions({
                 type="button"
                 variant="ghost"
               />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
+            </ActionMenuTrigger>
+            <ActionMenuContent
               align="end"
               className={cn("min-w-52 border-border bg-surface")}
             >
               {canAssign && (
-                <DropdownMenuItem
+                <ActionMenuItem
                   disabled={disabled}
                   className={cn("cursor-pointer text-xs")}
                   onSelect={onAssign}
                 >
                   <Icon name="User" size={14} />
                   {assigned ? "Change assignment" : "Assign internally"}
-                </DropdownMenuItem>
+                </ActionMenuItem>
               )}
               {canSetDueDate && (
-                <DropdownMenuItem
+                <ActionMenuItem
                   disabled={disabled}
                   className={cn("cursor-pointer text-xs")}
                   onSelect={onSetDueDate}
                 >
                   <Icon name="Calendar" size={14} />
                   {hasDueDate ? "Change due date" : "Set due date"}
-                </DropdownMenuItem>
+                </ActionMenuItem>
               )}
               {canEscalate && (
-                <DropdownMenuItem
+                <ActionMenuItem
                   disabled={disabled}
                   className={cn("cursor-pointer text-xs")}
                   onSelect={onEscalate}
                 >
                   <Icon name="Export" size={14} />
                   {escalated ? "Resend to client" : "Escalate to client"}
-                </DropdownMenuItem>
+                </ActionMenuItem>
               )}
               {canDismiss && (
-                <DropdownMenuItem
+                <ActionMenuItem
                   disabled={disabled}
                   onSelect={() => setDismissOpen(true)}
                 >
                   <Icon name="CloseCircle" size={14} />
                   Dismiss contradiction
-                </DropdownMenuItem>
+                </ActionMenuItem>
               )}
               {canReopen && (
-                <DropdownMenuItem disabled={disabled} onSelect={onReopen}>
+                <ActionMenuItem disabled={disabled} onSelect={onReopen}>
                   <Icon name="Refresh" size={14} />
                   Reopen contradiction
-                </DropdownMenuItem>
+                </ActionMenuItem>
               )}
               {alreadyConverted ? (
-                <DropdownMenuItem disabled className={cn("text-xs")}>
+                <ActionMenuItem disabled className={cn("text-xs")}>
                   <Icon name="TickCircle" size={14} />
                   {convertedLabel}
-                </DropdownMenuItem>
+                </ActionMenuItem>
               ) : resolved && canConvertToRisk ? (
-                <DropdownMenuItem
+                <ActionMenuItem
                   disabled={disabled}
                   className={cn("cursor-pointer text-xs")}
                   onSelect={onConvertToRisk}
                 >
                   <Icon name="Flash" size={14} />
                   Convert to risk
-                </DropdownMenuItem>
+                </ActionMenuItem>
               ) : (
                 canCheckBlastRadius && (
-                  <DropdownMenuItem
+                  <ActionMenuItem
                     disabled={disabled}
                     className={cn("cursor-pointer text-xs")}
                     onSelect={onCheckBlastRadius}
                   >
                     <Icon name="Flash" size={14} />
                     Check blast radius
-                  </DropdownMenuItem>
+                  </ActionMenuItem>
                 )
               )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </ActionMenuContent>
+          </ActionMenuRoot>
         )}
       </div>
       <ConfirmDialog
@@ -1041,176 +1034,169 @@ export function ResolutionItemCard({
           </div>
           {actions}
         </div>
-        <Dialog
+        <AppDialog
           open={mode === "decision" || mode === "resolve"}
           onOpenChange={(open) => {
             if (!open) cancelDecision();
           }}
+          title="Resolve brief contradiction"
+          description="Choose the value to keep in the Brief Understanding. Event details synchronize when all contradictions are resolved."
+          className="sm:max-w-4xl"
         >
-          <DialogContent className={cn("sm:max-w-4xl")}>
-            <DialogHeader>
-              <DialogTitle>Resolve brief contradiction</DialogTitle>
-              <DialogDescription>
-                Choose the value to keep in the Brief Understanding. Event
-                details synchronize when all contradictions are resolved.
-              </DialogDescription>
-            </DialogHeader>
-            {mode === "decision" ? (
-              <>
-                <div className={cn("mt-6 grid gap-3 sm:grid-cols-2")}>
-                  <div className={cn("flex flex-col gap-2")}>
-                    <p
-                      className={cn(
-                        "m-0 flex items-center gap-1.5 text-xs font-medium text-success",
-                      )}
-                    >
-                      <span aria-hidden="true">
-                        <Icon name="Import" size={14} />
-                      </span>
-                      Uploaded brief
-                    </p>
-                    <div
-                      className={cn(
-                        "flex flex-1 flex-col rounded-md bg-surface-subtle p-3",
-                      )}
-                    >
-                      <div className={cn("flex-1")}>
-                        <p
-                          className={cn(
-                            "m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground",
-                          )}
-                        >
-                          {formatBriefValue(
-                            item.proposedValue,
-                            field,
-                            currency,
-                          ) ?? "—"}
-                        </p>
-                      </div>
-                      <ActionButton
-                        className={cn("mt-5 self-start")}
-                        isDisabled={
-                          saving ||
-                          item.comparisonUnavailable ||
-                          item.proposedValue == null
-                        }
-                        onClick={() =>
-                          item.proposedValue != null &&
-                          decide(item.proposedValue)
-                        }
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        Use brief value
-                      </ActionButton>
-                    </div>
-                  </div>
-                  <div className={cn("flex flex-col gap-2")}>
-                    <p
-                      className={cn(
-                        "m-0 flex items-center gap-1.5 text-xs font-medium text-warning",
-                      )}
-                    >
-                      <span aria-hidden="true">
-                        <Icon name="Export" size={14} />
-                      </span>
-                      Current Understanding of the Brief
-                    </p>
-                    <div
-                      className={cn(
-                        "flex flex-1 flex-col rounded-md bg-surface-subtle p-3",
-                      )}
-                    >
-                      <div className={cn("flex-1")}>
-                        <p
-                          className={cn(
-                            "m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground",
-                          )}
-                        >
-                          {formatBriefValue(
-                            item.fieldCurrentValue,
-                            field,
-                            currency,
-                          ) ?? "—"}
-                        </p>
-                      </div>
-                      <ActionButton
-                        className={cn("mt-5 self-start")}
-                        isDisabled={
-                          saving ||
-                          item.comparisonUnavailable ||
-                          item.fieldCurrentValue == null
-                        }
-                        onClick={() =>
-                          item.fieldCurrentValue != null &&
-                          decide(item.fieldCurrentValue)
-                        }
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                      >
-                        Keep understanding value
-                      </ActionButton>
-                    </div>
-                  </div>
-                </div>
-                <DialogFooter>
-                  <ActionButton
-                    isDisabled={saving}
-                    onClick={cancelDecision}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
+          {mode === "decision" ? (
+            <>
+              <div className={cn("grid gap-3 sm:grid-cols-2")}>
+                <div className={cn("flex flex-col gap-2")}>
+                  <p
+                    className={cn(
+                      "m-0 flex items-center gap-1.5 text-xs font-medium text-success",
+                    )}
                   >
-                    Cancel
-                  </ActionButton>
-                  {!structuredValue ? (
+                    <span aria-hidden="true">
+                      <Icon name="Import" size={14} />
+                    </span>
+                    Uploaded brief
+                  </p>
+                  <div
+                    className={cn(
+                      "flex flex-1 flex-col rounded-md bg-surface-subtle p-3",
+                    )}
+                  >
+                    <div className={cn("flex-1")}>
+                      <p
+                        className={cn(
+                          "m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground",
+                        )}
+                      >
+                        {formatBriefValue(
+                          item.proposedValue,
+                          field,
+                          currency,
+                        ) ?? "—"}
+                      </p>
+                    </div>
                     <ActionButton
-                      isDisabled={saving || item.comparisonUnavailable}
-                      onClick={() => setMode("resolve")}
+                      className={cn("mt-5 self-start")}
+                      isDisabled={
+                        saving ||
+                        item.comparisonUnavailable ||
+                        item.proposedValue == null
+                      }
+                      onClick={() =>
+                        item.proposedValue != null && decide(item.proposedValue)
+                      }
                       size="sm"
                       type="button"
                       variant="outline"
                     >
-                      Enter another value
+                      Use brief value
                     </ActionButton>
-                  ) : null}
-                </DialogFooter>
-              </>
-            ) : (
-              <FormProvider {...methods}>
-                <form onSubmit={resolve} className={cn("flex flex-col gap-4")}>
-                  <ResolutionField field={field} disabled={saving} />
-                  {actionError ? (
-                    <p role="alert" className={cn("m-0 text-sm text-danger")}>
-                      {actionError}
-                    </p>
-                  ) : null}
-                  <DialogFooter>
+                  </div>
+                </div>
+                <div className={cn("flex flex-col gap-2")}>
+                  <p
+                    className={cn(
+                      "m-0 flex items-center gap-1.5 text-xs font-medium text-warning",
+                    )}
+                  >
+                    <span aria-hidden="true">
+                      <Icon name="Export" size={14} />
+                    </span>
+                    Current Understanding of the Brief
+                  </p>
+                  <div
+                    className={cn(
+                      "flex flex-1 flex-col rounded-md bg-surface-subtle p-3",
+                    )}
+                  >
+                    <div className={cn("flex-1")}>
+                      <p
+                        className={cn(
+                          "m-0 mt-1 whitespace-pre-wrap wrap-break-word text-sm font-normal text-foreground",
+                        )}
+                      >
+                        {formatBriefValue(
+                          item.fieldCurrentValue,
+                          field,
+                          currency,
+                        ) ?? "—"}
+                      </p>
+                    </div>
                     <ActionButton
-                      isDisabled={saving}
-                      onClick={() => setMode("decision")}
+                      className={cn("mt-5 self-start")}
+                      isDisabled={
+                        saving ||
+                        item.comparisonUnavailable ||
+                        item.fieldCurrentValue == null
+                      }
+                      onClick={() =>
+                        item.fieldCurrentValue != null &&
+                        decide(item.fieldCurrentValue)
+                      }
                       size="sm"
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                     >
-                      Back
+                      Keep understanding value
                     </ActionButton>
-                    <ActionButton
-                      isDisabled={saving}
-                      size="sm"
-                      type="submit"
-                      variant="primary"
-                    >
-                      Continue
-                    </ActionButton>
-                  </DialogFooter>
-                </form>
-              </FormProvider>
-            )}
-          </DialogContent>
-        </Dialog>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+                <ActionButton
+                  isDisabled={saving}
+                  onClick={cancelDecision}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Cancel
+                </ActionButton>
+                {!structuredValue ? (
+                  <ActionButton
+                    isDisabled={saving || item.comparisonUnavailable}
+                    onClick={() => setMode("resolve")}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Enter another value
+                  </ActionButton>
+                ) : null}
+              </div>
+            </>
+          ) : (
+            <FormProvider {...methods}>
+              <form onSubmit={resolve} className={cn("flex flex-col gap-4")}>
+                <ResolutionField field={field} disabled={saving} />
+                {actionError ? (
+                  <p role="alert" className={cn("m-0 text-sm text-danger")}>
+                    {actionError}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+                  <ActionButton
+                    isDisabled={saving}
+                    onClick={() => setMode("decision")}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    Back
+                  </ActionButton>
+                  <ActionButton
+                    isDisabled={saving}
+                    size="sm"
+                    type="submit"
+                    variant="primary"
+                  >
+                    Continue
+                  </ActionButton>
+                </div>
+              </form>
+            </FormProvider>
+          )}
+        </AppDialog>
         <ConfirmDialog
           open={mode === "confirm-decision"}
           onOpenChange={(open) => {
@@ -1332,22 +1318,14 @@ export function ResolutionItemCard({
   if (mode === "assign") {
     return (
       <li>
-        <Dialog
+        <AppDialog
           open={mode === "assign"}
           onOpenChange={(open) => !open && setMode("idle")}
+          title={item.assignedTo ? "Change assignment" : "Assign internally"}
+          description="Select the teammate responsible for this planning item."
         >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {item.assignedTo ? "Change assignment" : "Assign internally"}
-              </DialogTitle>
-              <DialogDescription>
-                Select the teammate responsible for this planning item.
-              </DialogDescription>
-            </DialogHeader>
-            {assigneeControl}
-          </DialogContent>
-        </Dialog>
+          {assigneeControl}
+        </AppDialog>
       </li>
     );
   }
@@ -1355,80 +1333,72 @@ export function ResolutionItemCard({
   if (mode === "due-date") {
     return (
       <li>
-        <Dialog
+        <AppDialog
           open={mode === "due-date"}
           onOpenChange={(open) => !open && setMode("idle")}
+          title={item.dueDate ? "Change due date" : "Set due date"}
+          description="Choose when this planning item is due."
         >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {item.dueDate ? "Change due date" : "Set due date"}
-              </DialogTitle>
-              <DialogDescription>
-                Choose when this planning item is due.
-              </DialogDescription>
-            </DialogHeader>
-            <DatePicker
-              value={item.dueDate ?? undefined}
-              placeholder="Select due date"
-              onChange={(iso) => {
-                void (async () => {
-                  try {
-                    await onSetDueDate?.({
-                      issueId: item.id,
-                      dueDate: iso || null,
-                    });
-                    feedback.success("Due date updated");
-                    setMode("idle");
-                  } catch (error) {
-                    feedback.error(
-                      error,
-                      "Could not update the due date. Try again.",
-                    );
-                  }
-                })();
-              }}
-            />
-            <DialogFooter>
-              {item.dueDate ? (
-                <ActionButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={cn("text-danger")}
-                  onClick={() => {
-                    void (async () => {
-                      try {
-                        await onSetDueDate?.({
-                          issueId: item.id,
-                          dueDate: null,
-                        });
-                        feedback.success("Due date cleared");
-                        setMode("idle");
-                      } catch (error) {
-                        feedback.error(
-                          error,
-                          "Could not clear the due date. Try again.",
-                        );
-                      }
-                    })();
-                  }}
-                >
-                  Clear
-                </ActionButton>
-              ) : null}
+          <DatePicker
+            value={item.dueDate ?? undefined}
+            placeholder="Select due date"
+            onChange={(iso) => {
+              void (async () => {
+                try {
+                  await onSetDueDate?.({
+                    issueId: item.id,
+                    dueDate: iso || null,
+                  });
+                  feedback.success("Due date updated");
+                  setMode("idle");
+                } catch (error) {
+                  feedback.error(
+                    error,
+                    "Could not update the due date. Try again.",
+                  );
+                }
+              })();
+            }}
+          />
+          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+            {item.dueDate ? (
               <ActionButton
                 type="button"
                 variant="ghost"
                 size="sm"
-                className={cn("h-9 px-3")}
-                onClick={() => setMode("idle")}
+                className={cn("text-danger")}
+                onClick={() => {
+                  void (async () => {
+                    try {
+                      await onSetDueDate?.({
+                        issueId: item.id,
+                        dueDate: null,
+                      });
+                      feedback.success("Due date cleared");
+                      setMode("idle");
+                    } catch (error) {
+                      feedback.error(
+                        error,
+                        "Could not clear the due date. Try again.",
+                      );
+                    }
+                  })();
+                }}
               >
-                Cancel
+                Clear
               </ActionButton>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            ) : null}
+            <ActionButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn("h-9 px-3")}
+              onClick={() => setMode("idle")}
+            >
+              Cancel
+            </ActionButton>
+          </div>
+        </AppDialog>
       </li>
     );
   }

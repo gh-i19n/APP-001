@@ -8,8 +8,11 @@ import { feedback } from "@/infrastructure/services/feedback";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { Field, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import {
+  FormControl,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 
 interface RemoveDeliveryPackageDialogProps {
@@ -135,17 +138,17 @@ export function RemoveDeliveryPackageDialog({
         </div>
 
         {!permanentDelete ? (
-          <Field>
-            <FieldLabel htmlFor="cancel-delivery-package-reason">
+          <FormControl>
+            <FormControlLabel htmlFor="cancel-delivery-package-reason">
               Why is this package no longer required?
-            </FieldLabel>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id="cancel-delivery-package-reason"
               placeholder="For example: scope removed by the client or consolidated into another package."
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             />
-          </Field>
+          </FormControl>
         ) : null}
       </div>
     </AppDialog>

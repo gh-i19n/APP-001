@@ -27,12 +27,12 @@ import {
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@eventorch/ui/primitives/accordion";
-import { Badge } from "@eventorch/ui/primitives/badge";
+  DisclosureContent,
+  DisclosureGroup,
+  DisclosureItem,
+  DisclosureTrigger,
+} from "@eventorch/ui/components/disclosure-group";
+import { Tag } from "@eventorch/ui/components/tag";
 import { useState } from "react";
 
 export interface BriefUnderstandingDocumentProperties {
@@ -295,7 +295,7 @@ export function BriefUnderstandingDocument({
    * chapter-by-chapter reading rhythm and stops several long sections from
    * turning the page back into one continuous field wall.
    *
-   * This is `Accordion type='single' collapsible`, so the exclusivity is the
+   * This is `DisclosureGroup type='single' collapsible`, so the exclusivity is the
    * primitive's own behavior rather than something re-implemented here — the
    * value is simply the open chapter's id, or an empty string when all are
    * closed (Radix's representation of "nothing open" in single mode).
@@ -512,16 +512,17 @@ export function BriefUnderstandingDocument({
             `@property --radix-accordion-content-height` declaration their
             height interpolation depends on.
           */}
-            <Accordion
+            <DisclosureGroup
               className={cn("space-y-3")}
               collapsible
+              label="Brief chapters"
               onValueChange={setOpenChapterId}
               type="single"
               value={openChapterId}
             >
               {chapters.map((chapter) => {
                 return (
-                  <AccordionItem
+                  <DisclosureItem
                     className={cn(
                       "scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface",
                     )}
@@ -529,7 +530,7 @@ export function BriefUnderstandingDocument({
                     key={chapter.id}
                     value={chapter.id}
                   >
-                    <AccordionTrigger
+                    <DisclosureTrigger
                       bare
                       className={cn(
                         "w-full items-center justify-between gap-4 bg-surface-subtle px-5 py-5 text-left text-sm data-[state=open]:bg-primary-subtle/40 [&[data-state=open]_[data-chapter-chevron]]:rotate-90",
@@ -570,14 +571,14 @@ export function BriefUnderstandingDocument({
                           size={14}
                         />
                       </span>
-                    </AccordionTrigger>
-                    <AccordionContent className={cn("px-5 pb-7 pt-6 sm:px-6")}>
+                    </DisclosureTrigger>
+                    <DisclosureContent className={cn("px-5 pb-7 pt-6 sm:px-6")}>
                       {renderChapterBody(chapter)}
-                    </AccordionContent>
-                  </AccordionItem>
+                    </DisclosureContent>
+                  </DisclosureItem>
                 );
               })}
-            </Accordion>
+            </DisclosureGroup>
           </div>
         </div>
       ) : (
@@ -602,13 +603,13 @@ export function BriefUnderstandingDocument({
                   Chapters
                 </p>
                 {understanding.latestVersionNumber > 0 ? (
-                  <Badge
+                  <Tag
                     aria-label="Current version"
                     className={cn("h-5 shrink-0 px-1.5 text-[11px]")}
                     variant="outline"
                   >
                     V{understanding.latestVersionNumber}
-                  </Badge>
+                  </Tag>
                 ) : null}
               </div>
               <div className={cn("grid grid-cols-2 gap-1 lg:grid-cols-1")}>
@@ -758,13 +759,13 @@ export function BriefUnderstandingMeta({
       )}
     >
       <div className={cn("flex items-center gap-3", compact && "gap-2")}>
-        <Badge
+        <Tag
           aria-label="Document status"
           className={cn(compact && "h-5 px-1.5 text-[11px]")}
           variant={statusVariant[understanding.status] ?? "info"}
         >
           {statusLabel[understanding.status] ?? understanding.status}
-        </Badge>
+        </Tag>
       </div>
     </div>
   );

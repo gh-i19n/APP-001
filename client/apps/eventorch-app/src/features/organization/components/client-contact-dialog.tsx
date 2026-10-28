@@ -3,15 +3,15 @@
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldError, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { FormControl, FormControlError, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useEffect, useState } from "react";
 
 const CLIENT_ROLES = [
@@ -45,9 +45,9 @@ export function ClientContactFields({
 }) {
   return (
     <div className={cn("grid gap-3.5 py-1")}>
-      <Field>
-        <FieldLabel htmlFor="client-contact-name">Name *</FieldLabel>
-        <Input
+      <FormControl>
+        <FormControlLabel htmlFor="client-contact-name">Name *</FormControlLabel>
+        <TextInput
           id="client-contact-name"
           value={values.name}
           onChange={(e) => onChange({ name: e.target.value })}
@@ -56,10 +56,10 @@ export function ClientContactFields({
             "bg-surface border-border text-foreground placeholder:text-foreground-muted",
           )}
         />
-      </Field>
-      <Field data-invalid={localError ? "true" : undefined}>
-        <FieldLabel htmlFor="client-contact-email">Email *</FieldLabel>
-        <Input
+      </FormControl>
+      <FormControl data-invalid={localError ? "true" : undefined}>
+        <FormControlLabel htmlFor="client-contact-email">Email *</FormControlLabel>
+        <TextInput
           id="client-contact-email"
           type="email"
           aria-invalid={localError ? true : undefined}
@@ -74,30 +74,30 @@ export function ClientContactFields({
           )}
         />
         {localError ? (
-          <FieldError id="client-contact-email-error">{localError}</FieldError>
+          <FormControlError id="client-contact-email-error">{localError}</FormControlError>
         ) : null}
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="client-contact-role">Role</FieldLabel>
-        <Select
+      </FormControl>
+      <FormControl>
+        <FormControlLabel htmlFor="client-contact-role">Role</FormControlLabel>
+        <SelectControl
           value={values.role}
           onValueChange={(v) => onChange({ role: v })}
         >
-          <SelectTrigger
+          <SelectControlTrigger
             id="client-contact-role"
             className={cn("w-full bg-surface border-border text-foreground")}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
+            <SelectControlValue />
+          </SelectControlTrigger>
+          <SelectControlContent>
             {CLIENT_ROLES.map((r) => (
-              <SelectItem key={r} value={r}>
+              <SelectControlItem key={r} value={r}>
                 {r}
-              </SelectItem>
+              </SelectControlItem>
             ))}
-          </SelectContent>
-        </Select>
-      </Field>
+          </SelectControlContent>
+        </SelectControl>
+      </FormControl>
     </div>
   );
 }

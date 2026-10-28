@@ -7,7 +7,7 @@ import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
   Background,
   BackgroundVariant,
@@ -1359,8 +1359,8 @@ function LoadingPanel() {
         <span className="inline-block size-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         Loading planning snapshot…
       </div>
-      <Skeleton className="h-8 w-72" />
-      <Skeleton className="min-h-0 flex-1 rounded-lg" />
+      <LoadingSkeleton className="h-8 w-72" />
+      <LoadingSkeleton className="min-h-0 flex-1 rounded-lg" />
     </div>
   );
 }

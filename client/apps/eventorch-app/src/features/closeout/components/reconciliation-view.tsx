@@ -1,21 +1,20 @@
 "use client";
 
-import { DesignShell } from "@/features/event-workspace/components/design-shell";
+import {
+  DesignShell } from "@/features/event-workspace/components/design-shell";
 import { useFinancialControl } from "@/features/financial-control/hooks/use-financial-control";
 import type { FinancialRecordDto } from "@eventorch/api/contracts/financial-control";
 import { Icon } from "@eventorch/icons";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useParams } from "next/navigation";
 
 const RECONCILIATION_TYPES = ["COMMITMENT", "INVOICE", "PAYMENT"] as const;
@@ -138,26 +137,28 @@ export function ReconciliationView() {
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Reference</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
+                  <RecordTable>
+                    <RecordTableHeader>
+                      <tr>
+                        <RecordTableHeading>Type</RecordTableHeading>
+                        <RecordTableHeading>Reference</RecordTableHeading>
+                        <RecordTableHeading>Status</RecordTableHeading>
+                        <RecordTableHeading className="text-right">
+                          Amount
+                        </RecordTableHeading>
+                      </tr>
+                    </RecordTableHeader>
+                    <tbody>
                       {records.map((record: FinancialRecordDto) => (
-                        <TableRow key={record.id}>
-                          <TableCell className="text-xs font-medium capitalize text-foreground-muted">
+                        <tr key={record.id}>
+                          <RecordTableCell className="text-xs font-medium capitalize text-foreground-muted">
                             {record.recordType.toLowerCase()}
-                          </TableCell>
-                          <TableCell className="text-xs text-foreground-muted">
+                          </RecordTableCell>
+                          <RecordTableCell className="text-xs text-foreground-muted">
                             {record.reference ?? "—"}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
+                          </RecordTableCell>
+                          <RecordTableCell>
+                            <StatusPill
                               className="px-2 py-0.5 capitalize"
                               variant={
                                 record.status === "PAID" ||
@@ -170,15 +171,15 @@ export function ReconciliationView() {
                               }
                             >
                               {record.status.replaceAll("_", " ").toLowerCase()}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs text-foreground">
+                            </StatusPill>
+                          </RecordTableCell>
+                          <RecordTableCell className="text-right font-mono text-xs text-foreground">
                             {money(currency, record.amount)}
-                          </TableCell>
-                        </TableRow>
+                          </RecordTableCell>
+                        </tr>
                       ))}
-                    </TableBody>
-                  </Table>
+                    </tbody>
+                  </RecordTable>
                 </div>
               )}
             </>

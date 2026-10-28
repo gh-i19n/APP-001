@@ -9,17 +9,17 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { DatePicker } from "@eventorch/ui/components/inputs/index";
 import { cn } from "@eventorch/ui/lib/utils";
-import { Field, FieldGroup, FieldLabel } from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+import { FormControl, FormControlGroup, FormControlLabel } from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+  SelectControl,
+  SelectControlContent,
+  SelectControlGroup,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 
 export interface RiskEditFieldsProperties {
   readonly draft: EventRiskDraft;
@@ -43,10 +43,10 @@ export function RiskEditFields({
   onRetryTeam,
 }: RiskEditFieldsProperties) {
   return (
-    <FieldGroup className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2")}>
-      <Field className={cn("sm:col-span-2")}>
-        <FieldLabel htmlFor="risk-headline">Short headline</FieldLabel>
-        <Input
+    <FormControlGroup className={cn("grid grid-cols-1 gap-5 sm:grid-cols-2")}>
+      <FormControl className={cn("sm:col-span-2")}>
+        <FormControlLabel htmlFor="risk-headline">Short headline</FormControlLabel>
+        <TextInput
           id="risk-headline"
           autoFocus
           maxLength={160}
@@ -56,49 +56,49 @@ export function RiskEditFields({
             onChange({ ...draft, headline: event.target.value || null })
           }
         />
-      </Field>
-      <Field className={cn("sm:col-span-2")}>
-        <FieldLabel htmlFor="risk-description">What could happen?</FieldLabel>
-        <Textarea
+      </FormControl>
+      <FormControl className={cn("sm:col-span-2")}>
+        <FormControlLabel htmlFor="risk-description">What could happen?</FormControlLabel>
+        <TextAreaInput
           id="risk-description"
           maxLength={2000}
           value={draft.risk}
           className={cn("min-h-24")}
           onChange={(event) => onChange({ ...draft, risk: event.target.value })}
         />
-      </Field>
+      </FormControl>
       {(["likelihood", "impact"] as const).map((field) => (
-        <Field key={field}>
-          <FieldLabel id={`risk-${field}-label`} className={cn("capitalize")}>
+        <FormControl key={field}>
+          <FormControlLabel id={`risk-${field}-label`} className={cn("capitalize")}>
             {field}
-          </FieldLabel>
-          <Select
+          </FormControlLabel>
+          <SelectControl
             value={draft[field]}
             onValueChange={(value) =>
               onChange({ ...draft, [field]: value as RiskPriority })
             }
           >
-            <SelectTrigger
+            <SelectControlTrigger
               aria-labelledby={`risk-${field}-label`}
               className={cn("w-full")}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
+              <SelectControlValue />
+            </SelectControlTrigger>
+            <SelectControlContent>
+              <SelectControlGroup>
                 {riskPriorities.map((value) => (
-                  <SelectItem key={value} value={value}>
+                  <SelectControlItem key={value} value={value}>
                     {value.charAt(0) + value.slice(1).toLowerCase()}
-                  </SelectItem>
+                  </SelectControlItem>
                 ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
+              </SelectControlGroup>
+            </SelectControlContent>
+          </SelectControl>
+        </FormControl>
       ))}
-      <Field>
-        <FieldLabel id="risk-package-label">Affected package</FieldLabel>
-        <Select
+      <FormControl>
+        <FormControlLabel id="risk-package-label">Affected package</FormControlLabel>
+        <SelectControl
           value={draft.affectedPackageId ?? "__event__"}
           onValueChange={(value) => {
             const affectedPackageId = value === "__event__" ? null : value;
@@ -118,33 +118,33 @@ export function RiskEditFields({
             });
           }}
         >
-          <SelectTrigger
+          <SelectControlTrigger
             aria-labelledby="risk-package-label"
             className={cn("w-full")}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="__event__">Event-wide</SelectItem>
+            <SelectControlValue />
+          </SelectControlTrigger>
+          <SelectControlContent>
+            <SelectControlGroup>
+              <SelectControlItem value="__event__">Event-wide</SelectControlItem>
               {draft.affectedPackageId &&
               !packages.some((item) => item.id === draft.affectedPackageId) ? (
-                <SelectItem value={draft.affectedPackageId}>
+                <SelectControlItem value={draft.affectedPackageId}>
                   Current package
-                </SelectItem>
+                </SelectControlItem>
               ) : null}
               {packages.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
+                <SelectControlItem key={item.id} value={item.id}>
                   {item.name}
-                </SelectItem>
+                </SelectControlItem>
               ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel id="risk-owner-label">Accountable owner</FieldLabel>
-        <Select
+            </SelectControlGroup>
+          </SelectControlContent>
+        </SelectControl>
+      </FormControl>
+      <FormControl>
+        <FormControlLabel id="risk-owner-label">Accountable owner</FormControlLabel>
+        <SelectControl
           disabled={teamLoading || teamError}
           value={draft.ownerUserId ?? "__unassigned__"}
           onValueChange={(value) =>
@@ -154,28 +154,28 @@ export function RiskEditFields({
             })
           }
         >
-          <SelectTrigger
+          <SelectControlTrigger
             aria-labelledby="risk-owner-label"
             className={cn("w-full")}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="__unassigned__">Unassigned</SelectItem>
+            <SelectControlValue />
+          </SelectControlTrigger>
+          <SelectControlContent>
+            <SelectControlGroup>
+              <SelectControlItem value="__unassigned__">Unassigned</SelectControlItem>
               {draft.ownerUserId &&
               !people.some((person) => person.id === draft.ownerUserId) ? (
-                <SelectItem value={draft.ownerUserId}>Current owner</SelectItem>
+                <SelectControlItem value={draft.ownerUserId}>Current owner</SelectControlItem>
               ) : null}
               {people.map((person) => (
-                <SelectItem key={person.id} value={person.id}>
+                <SelectControlItem key={person.id} value={person.id}>
                   {person.name}
-                </SelectItem>
+                </SelectControlItem>
               ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+            </SelectControlGroup>
+          </SelectControlContent>
+        </SelectControl>
+      </FormControl>
       {teamError ? (
         <InlineNotice
           className={cn("sm:col-span-2")}
@@ -195,11 +195,11 @@ export function RiskEditFields({
           Retry to change the owner. Your other edits are still available.
         </InlineNotice>
       ) : null}
-      <Field className={cn("sm:col-span-2")}>
-        <FieldLabel htmlFor="risk-treatment">
+      <FormControl className={cn("sm:col-span-2")}>
+        <FormControlLabel htmlFor="risk-treatment">
           Treatment or mitigation
-        </FieldLabel>
-        <Textarea
+        </FormControlLabel>
+        <TextAreaInput
           id="risk-treatment"
           maxLength={4000}
           value={draft.mitigation ?? ""}
@@ -208,10 +208,10 @@ export function RiskEditFields({
             onChange({ ...draft, mitigation: event.target.value || null })
           }
         />
-      </Field>
-      <Field className={cn("sm:col-span-2")}>
-        <FieldLabel htmlFor="risk-trigger">Trigger to watch</FieldLabel>
-        <Textarea
+      </FormControl>
+      <FormControl className={cn("sm:col-span-2")}>
+        <FormControlLabel htmlFor="risk-trigger">Trigger to watch</FormControlLabel>
+        <TextAreaInput
           id="risk-trigger"
           maxLength={1000}
           value={draft.triggerCondition ?? ""}
@@ -219,9 +219,9 @@ export function RiskEditFields({
             onChange({ ...draft, triggerCondition: event.target.value || null })
           }
         />
-      </Field>
-      <Field className={cn("sm:col-span-2")}>
-        <FieldLabel htmlFor="risk-review-date">Next review</FieldLabel>
+      </FormControl>
+      <FormControl className={cn("sm:col-span-2")}>
+        <FormControlLabel htmlFor="risk-review-date">Next review</FormControlLabel>
         <DatePicker
           id="risk-review-date"
           value={draft.reviewDueDate ?? ""}
@@ -229,7 +229,7 @@ export function RiskEditFields({
             onChange({ ...draft, reviewDueDate: value || null })
           }
         />
-      </Field>
-    </FieldGroup>
+      </FormControl>
+    </FormControlGroup>
   );
 }

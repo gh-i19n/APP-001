@@ -5,11 +5,11 @@ import {
   DELIVERABLE_STATUS_LABELS,
   DELIVERABLE_TIMING_LABELS,
   plannerLabel,
-} from "@/features/delivery-packages/utilities/planner-language";
+  } from "@/features/delivery-packages/utilities/planner-language";
 import type {
   PackageDeliverable,
   PackageDeliverableStatus,
-} from "@eventorch/api/contracts/coordination-commercial";
+  } from "@eventorch/api/contracts/coordination-commercial";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
@@ -17,31 +17,28 @@ import {
   calendarDaysUntilViewerInstant,
   formatViewerCalendarDate,
   type DateTimeContext,
-} from "@eventorch/ui/lib/utils/date-time";
+  } from "@eventorch/ui/lib/utils/date-time";
 import { useViewerDateTimeContext } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuGroup,
+  ActionMenuItem,
+  ActionMenuTrigger,
+  } from "@eventorch/ui/components/menu-composition";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+  } from "@eventorch/ui/components/select-control";
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useState, type ReactNode } from "react";
 
 /** Turns an ISO date into a short human month/day/year, or null if absent. */
@@ -192,28 +189,28 @@ function DeliverableOwner({
 }: DeliverableOwnerProps) {
   if (canManageDelivery && !isTerminal && onAssignOwner) {
     return (
-      <Select
+      <SelectControl
         disabled={pending}
         value={deliverable.ownerPackageMemberId ?? undefined}
         onValueChange={(value) => onAssignOwner(deliverable, value)}
       >
-        <SelectTrigger
+        <SelectControlTrigger
           size="sm"
           className={cn("w-full text-xs sm:w-auto sm:min-w-52")}
         >
-          <SelectValue placeholder="Choose output owner" />
-        </SelectTrigger>
-        <SelectContent>
+          <SelectControlValue placeholder="Choose output owner" />
+        </SelectControlTrigger>
+        <SelectControlContent>
           {ownerOptions.map((owner) => (
-            <SelectItem
+            <SelectControlItem
               key={owner.packageMemberId}
               value={owner.packageMemberId}
             >
               {owner.name}
-            </SelectItem>
+            </SelectControlItem>
           ))}
-        </SelectContent>
-      </Select>
+        </SelectControlContent>
+      </SelectControl>
     );
   }
 
@@ -257,8 +254,8 @@ function DeliverableMenu({
   if (!canEdit && !canRemove && !canWaive) return null;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <ActionMenuRoot>
+      <ActionMenuTrigger asChild>
         <ActionButton
           type="button"
           aria-label={`Actions for ${deliverable.name}`}
@@ -269,40 +266,40 @@ function DeliverableMenu({
         >
           <Icon name="MoreHorizontal" size={14} />
         </ActionButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="p-0">
-        <DropdownMenuGroup>
+      </ActionMenuTrigger>
+      <ActionMenuContent align="end" className="p-0">
+        <ActionMenuGroup>
           {canEdit ? (
-            <DropdownMenuItem
+            <ActionMenuItem
               className="text-xs"
               onSelect={() => onEdit?.(deliverable)}
             >
               <Icon name="Edit" className="size-3" />
               Edit deliverable
-            </DropdownMenuItem>
+            </ActionMenuItem>
           ) : null}
           {canWaive ? (
-            <DropdownMenuItem
+            <ActionMenuItem
               className="text-xs"
               disabled={pending}
               onSelect={() => onWaive(deliverable)}
             >
               <Icon name="CloseCircle" className="size-3" />
               Waive deliverable
-            </DropdownMenuItem>
+            </ActionMenuItem>
           ) : null}
           {canRemove ? (
-            <DropdownMenuItem
+            <ActionMenuItem
               className="text-xs text-danger focus:text-danger"
               onSelect={() => onRemove?.(deliverable)}
             >
               <Icon name="Trash" className="size-3" />
               Remove draft deliverable
-            </DropdownMenuItem>
+            </ActionMenuItem>
           ) : null}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </ActionMenuGroup>
+      </ActionMenuContent>
+    </ActionMenuRoot>
   );
 }
 
@@ -433,8 +430,8 @@ export function ServiceDeliverablesPanel({
 
     if (layout === "table") {
       return (
-        <TableRow key={deliverable.id}>
-          <TableCell className="whitespace-normal px-5 py-4 align-top">
+        <tr key={deliverable.id}>
+          <RecordTableCell className="whitespace-normal px-5 py-4 align-top">
             <span className="font-medium text-foreground">
               {deliverable.name}
             </span>
@@ -452,8 +449,8 @@ export function ServiceDeliverablesPanel({
                 {deliverable.acceptanceCriteria}
               </p>
             </details>
-          </TableCell>
-          <TableCell className="px-5 py-4 align-top">
+          </RecordTableCell>
+          <RecordTableCell className="px-5 py-4 align-top">
             <DeliverableOwner
               deliverable={deliverable}
               canManageDelivery={canManageDelivery}
@@ -463,11 +460,11 @@ export function ServiceDeliverablesPanel({
               ownerNameById={ownerNameById}
               onAssignOwner={onAssignOwner}
             />
-          </TableCell>
-          <TableCell className="whitespace-nowrap px-5 py-4 align-top text-xs text-foreground-muted">
+          </RecordTableCell>
+          <RecordTableCell className="whitespace-nowrap px-5 py-4 align-top text-xs text-foreground-muted">
             {due ? `Due ${due}` : "No due date"}
-          </TableCell>
-          <TableCell className="px-5 py-4 align-top">
+          </RecordTableCell>
+          <RecordTableCell className="px-5 py-4 align-top">
             <span
               className={cn(
                 "text-xs font-medium",
@@ -479,8 +476,8 @@ export function ServiceDeliverablesPanel({
             {countdown ? (
               <p className="mt-1 text-xs text-primary">{countdown}</p>
             ) : null}
-          </TableCell>
-          <TableCell className="px-5 py-4 text-right align-top">
+          </RecordTableCell>
+          <RecordTableCell className="px-5 py-4 text-right align-top">
             <div className="flex items-start justify-end gap-2">
               <div className="[&>div]:mt-0">
                 <DeliverableWorkflowActions
@@ -506,8 +503,8 @@ export function ServiceDeliverablesPanel({
                 onWaive={onWaive}
               />
             </div>
-          </TableCell>
-        </TableRow>
+          </RecordTableCell>
+        </tr>
       );
     }
 
@@ -621,8 +618,8 @@ export function ServiceDeliverablesPanel({
         </h3>
         <div className={cn("flex flex-wrap items-center gap-2")}>
           {allowLayoutSwitch && deliverables.length > 0 ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <ActionMenuRoot>
+              <ActionMenuTrigger asChild>
                 <ActionButton
                   type="button"
                   aria-label="Deliverables view"
@@ -633,16 +630,16 @@ export function ServiceDeliverablesPanel({
                 >
                   View
                 </ActionButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setLayout("cards")}>
+              </ActionMenuTrigger>
+              <ActionMenuContent align="end">
+                <ActionMenuItem onSelect={() => setLayout("cards")}>
                   Cards
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setLayout("table")}>
+                </ActionMenuItem>
+                <ActionMenuItem onSelect={() => setLayout("table")}>
                   Table
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </ActionMenuItem>
+              </ActionMenuContent>
+            </ActionMenuRoot>
           ) : null}
           {headerAction ??
             (!allowLayoutSwitch ? (
@@ -670,34 +667,34 @@ export function ServiceDeliverablesPanel({
           }
         >
           {layout === "table" ? (
-            <Table
+            <RecordTable
               className="min-w-[850px] table-fixed"
               containerClassName="rounded-lg border-border bg-surface"
             >
-              <TableCaption className="sr-only">
+              <caption className="sr-only">
                 Expected deliverables for this package
-              </TableCaption>
-              <TableHeader className="bg-surface-subtle">
-                <TableRow>
-                  <TableHead className="w-[38%] px-5" scope="col">
+              </caption>
+              <RecordTableHeader className="bg-surface-subtle">
+                <tr>
+                  <RecordTableHeading className="w-[38%] px-5" scope="col">
                     Deliverable
-                  </TableHead>
-                  <TableHead className="w-[20%] px-5" scope="col">
+                  </RecordTableHeading>
+                  <RecordTableHeading className="w-[20%] px-5" scope="col">
                     Owner
-                  </TableHead>
-                  <TableHead className="w-[16%] px-5" scope="col">
+                  </RecordTableHeading>
+                  <RecordTableHeading className="w-[16%] px-5" scope="col">
                     Due date
-                  </TableHead>
-                  <TableHead className="w-[14%] px-5" scope="col">
+                  </RecordTableHeading>
+                  <RecordTableHeading className="w-[14%] px-5" scope="col">
                     Status
-                  </TableHead>
-                  <TableHead className="w-[12%] px-5" scope="col">
+                  </RecordTableHeading>
+                  <RecordTableHeading className="w-[12%] px-5" scope="col">
                     <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>{items}</TableBody>
-            </Table>
+                  </RecordTableHeading>
+                </tr>
+              </RecordTableHeader>
+              <tbody>{items}</tbody>
+            </RecordTable>
           ) : (
             items
           )}

@@ -6,12 +6,12 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@eventorch/ui/primitives/dropdown-menu";
-import { Skeleton } from "@eventorch/ui/primitives/skeleton";
+  ActionMenuRoot,
+  ActionMenuContent,
+  ActionMenuItem,
+  ActionMenuTrigger,
+} from "@eventorch/ui/components/menu-composition";
+import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 // Still needed for the query-failure empty state below: a page that failed to
@@ -110,8 +110,8 @@ export function BriefUnderstandingMenu({
 
   return (
     <div className={cn("relative")}>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+      <ActionMenuRoot>
+        <ActionMenuTrigger asChild>
           <ActionButton
             ariaLabel="Share and download"
             className={cn("size-9")}
@@ -123,22 +123,22 @@ export function BriefUnderstandingMenu({
           >
             <Icon name="MoreHorizontal" size={16} />
           </ActionButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={handleShare}>
+        </ActionMenuTrigger>
+        <ActionMenuContent align="end">
+          <ActionMenuItem onSelect={handleShare}>
             <Icon name="Copy" size={14} />
             Share
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => handleExport("pdf")}>
+          </ActionMenuItem>
+          <ActionMenuItem onSelect={() => handleExport("pdf")}>
             <Icon name="DocumentDownload" size={14} />
             Download as PDF
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => handleExport("docx")}>
+          </ActionMenuItem>
+          <ActionMenuItem onSelect={() => handleExport("docx")}>
             <Icon name="DocumentDownload" size={14} />
             Download as DOCX
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </ActionMenuItem>
+        </ActionMenuContent>
+      </ActionMenuRoot>
     </div>
   );
 }
@@ -332,7 +332,7 @@ export function UnderstandingContent({
         </div>
       ) : null}
       {understandingQuery.isLoading || snapshotQuery.isLoading ? (
-        <Skeleton className={cn("h-64 w-full rounded-lg")} />
+        <LoadingSkeleton className={cn("h-64 w-full rounded-lg")} />
       ) : snapshotQuery.isError ? (
         <EmptyState
           icon={<Icon name="DocumentText" />}

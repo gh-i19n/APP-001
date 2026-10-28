@@ -185,6 +185,18 @@ public class ProcurementController {
                     eventId, rfpId, proposalId).getId())));
     }
 
+    /** Returns the internal recommendation to its service owners. */
+    @PatchMapping("/rfps/{rfpId}/return-recommendation")
+    @PreAuthorize("@eventPerms.canApproveSupplierAward(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> returnRecommendation(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @Valid @RequestBody ProcurementRequests.ReturnRecommendation request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(new ProcurementMutationResponse(
+            procurementService.returnRecommendation(eventId, rfpId, request.reason()).getId())));
+    }
+
     /** Awards the recommended proposal and binds its vendor to the service need. */
     @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/award")
     @PreAuthorize("@eventPerms.canApproveSupplierAward(#eventId, #rfpId)")

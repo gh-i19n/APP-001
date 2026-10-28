@@ -2,8 +2,7 @@
 
 import { Icon } from "@eventorch/icons";
 import { ActionButton as Button } from "@eventorch/ui/components/action-button";
-import { Separator } from "@eventorch/ui/primitives/separator";
-import { Textarea } from "@eventorch/ui/primitives/textarea";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
 import { useState } from "react";
 import { useWizard } from "../context";
 import { generateRfpDocument } from "../generate-rfp";
@@ -34,7 +33,7 @@ export function RfpStep() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pt-2">
         <div>
           <p className="text-sm font-medium text-foreground">RFP document</p>
           <p className="text-xs text-foreground-muted mt-0.5">
@@ -77,7 +76,7 @@ export function RfpStep() {
         </div>
       </div>
 
-      <Textarea
+      <TextAreaInput
         value={state.rfpDocument}
         onChange={(e) => handleDocChange(e.target.value)}
         rows={18}
@@ -91,9 +90,7 @@ export function RfpStep() {
         record their proposals in the next step.
       </div>
 
-      <Separator />
-
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between pt-2">
         <Button
           type="button"
           variant="ghost"

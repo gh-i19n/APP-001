@@ -4,27 +4,25 @@ import {
   useApprovals,
   useSendApprovalMutation,
   useWithdrawApprovalMutation,
-} from "@/features/approvals/hooks/use-approvals";
+  } from "@/features/approvals/hooks/use-approvals";
 import { ConceptSummaryPreviewFromJson } from "@/features/event-workspace/components/concept-summary-preview";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import { feedback } from "@/infrastructure/services/feedback";
 import type {
   ApprovalResponse,
   ApprovalStatus,
-} from "@eventorch/api/contracts/approval";
+  } from "@eventorch/api/contracts/approval";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
-import { Badge } from "@eventorch/ui/primitives/badge";
+import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@eventorch/ui/primitives/table";
+  RecordTable,
+  RecordTableCell,
+  RecordTableHeading,
+  RecordTableHeader,
+} from "@eventorch/ui/components/record-table";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
@@ -151,21 +149,23 @@ export function ApprovalsView() {
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Approval</TableHead>
-                    <TableHead>Subject</TableHead>
-                    <TableHead>Recipient</TableHead>
-                    <TableHead>Due</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <RecordTable>
+                <RecordTableHeader>
+                  <tr>
+                    <RecordTableHeading>Approval</RecordTableHeading>
+                    <RecordTableHeading>Subject</RecordTableHeading>
+                    <RecordTableHeading>Recipient</RecordTableHeading>
+                    <RecordTableHeading>Due</RecordTableHeading>
+                    <RecordTableHeading>Status</RecordTableHeading>
+                    <RecordTableHeading className="text-right">
+                      Actions
+                    </RecordTableHeading>
+                  </tr>
+                </RecordTableHeader>
+                <tbody>
                   {rows.map((approval) => (
-                    <TableRow key={approval.id}>
-                      <TableCell>
+                    <tr key={approval.id}>
+                      <RecordTableCell>
                         <span className="block text-sm font-semibold text-foreground">
                           {approval.title}
                         </span>
@@ -174,28 +174,28 @@ export function ApprovalsView() {
                             {approval.decisionComment}
                           </span>
                         ) : null}
-                      </TableCell>
-                      <TableCell className="text-xs text-foreground-muted">
+                      </RecordTableCell>
+                      <RecordTableCell className="text-xs text-foreground-muted">
                         {SUBJECT_LABELS[approval.subjectType] ??
                           approval.subjectType}
-                      </TableCell>
-                      <TableCell className="text-xs text-foreground-muted">
+                      </RecordTableCell>
+                      <RecordTableCell className="text-xs text-foreground-muted">
                         {approval.recipientName ??
                           approval.recipientEmail ??
                           "—"}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-foreground-muted">
+                      </RecordTableCell>
+                      <RecordTableCell className="font-mono text-xs text-foreground-muted">
                         {approval.dueDate ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
+                      </RecordTableCell>
+                      <RecordTableCell>
+                        <StatusPill
                           className="px-2 py-0.5 capitalize"
                           variant={STATUS_VARIANTS[approval.status]}
                         >
                           {statusLabel(approval.status)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
+                        </StatusPill>
+                      </RecordTableCell>
+                      <RecordTableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           {approval.subjectType === "EVENT_PLAN" &&
                           approval.snapshotJson ? (
@@ -213,11 +213,11 @@ export function ApprovalsView() {
                             eventId={eventId!}
                           />
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      </RecordTableCell>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </RecordTable>
             </div>
           )}
         </div>

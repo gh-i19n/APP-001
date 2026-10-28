@@ -14,18 +14,18 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { cn } from "@eventorch/ui/lib/utils";
 import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@eventorch/ui/primitives/field";
-import { Input } from "@eventorch/ui/primitives/input";
+  FormControl,
+  FormControlDescription,
+  FormControlLabel,
+} from "@eventorch/ui/components/form-controls";
+import { TextInput } from "@eventorch/ui/components/form-controls";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@eventorch/ui/primitives/select";
+  SelectControl,
+  SelectControlContent,
+  SelectControlItem,
+  SelectControlTrigger,
+  SelectControlValue,
+} from "@eventorch/ui/components/select-control";
 import { useEffect, useState } from "react";
 
 interface ObjectivesEditorProps {
@@ -348,14 +348,14 @@ export function ObjectivesEditor({
                 </div>
 
                 <div className={cn("space-y-5")}>
-                  <Field>
-                    <FieldLabel
+                  <FormControl>
+                    <FormControlLabel
                       className={cn("text-sm font-medium text-foreground")}
                       htmlFor={`objective-statement-${index}`}
                     >
                       Objective statement
-                    </FieldLabel>
-                    <Input
+                    </FormControlLabel>
+                    <TextInput
                       className={cn(EDIT_INPUT_CLASS, "w-full")}
                       aria-describedby={`objective-statement-help-${index}`}
                       id={`objective-statement-${index}`}
@@ -363,25 +363,25 @@ export function ObjectivesEditor({
                       placeholder="What outcome must the event achieve?"
                       value={obj.text}
                     />
-                    <FieldDescription
+                    <FormControlDescription
                       className={cn(
                         "m-0 text-[13px] italic leading-5 text-foreground-muted",
                       )}
                       id={`objective-statement-help-${index}`}
                     >
                       Describe the specific result the event should deliver.
-                    </FieldDescription>
-                  </Field>
+                    </FormControlDescription>
+                  </FormControl>
 
                   <div className={cn("grid gap-5 sm:grid-cols-2")}>
-                    <Field>
-                      <FieldLabel
+                    <FormControl>
+                      <FormControlLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-metric-${index}`}
                       >
                         Metric
-                      </FieldLabel>
-                      <Select
+                      </FormControlLabel>
+                      <SelectControl
                         onValueChange={(val) =>
                           updateRow(
                             index,
@@ -391,82 +391,85 @@ export function ObjectivesEditor({
                         }
                         value={obj.metric || undefined}
                       >
-                        <SelectTrigger
+                        <SelectControlTrigger
                           aria-describedby={`objective-metric-help-${index}`}
                           className={cn(EDIT_SELECT_CLASS, "w-full")}
                           id={`objective-metric-${index}`}
                         >
-                          <SelectValue placeholder="No metric" />
-                        </SelectTrigger>
-                        <SelectContent>
+                          <SelectControlValue placeholder="No metric" />
+                        </SelectControlTrigger>
+                        <SelectControlContent>
                           {METRIC_OPTIONS.map((opt) => (
-                            <SelectItem key={opt.value} value={opt.value}>
+                            <SelectControlItem
+                              key={opt.value}
+                              value={opt.value}
+                            >
                               {opt.label}
-                            </SelectItem>
+                            </SelectControlItem>
                           ))}
-                        </SelectContent>
-                      </Select>
-                      <FieldDescription
+                        </SelectControlContent>
+                      </SelectControl>
+                      <FormControlDescription
                         className={cn(
                           "m-0 text-[13px] italic leading-5 text-foreground-muted",
                         )}
                         id={`objective-metric-help-${index}`}
                       >
                         Choose the measure that best tracks this outcome.
-                      </FieldDescription>
-                    </Field>
+                      </FormControlDescription>
+                    </FormControl>
 
-                    <Field>
-                      <FieldLabel
+                    <FormControl>
+                      <FormControlLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-priority-${index}`}
                       >
                         Priority
-                      </FieldLabel>
-                      <Select
+                      </FormControlLabel>
+                      <SelectControl
                         onValueChange={(val) =>
                           updateRow(index, "priority", Number(val))
                         }
                         value={String(obj.priority)}
                       >
-                        <SelectTrigger
+                        <SelectControlTrigger
                           aria-describedby={`objective-priority-help-${index}`}
                           className={cn(EDIT_SELECT_CLASS, "w-full")}
                           id={`objective-priority-${index}`}
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
+                          <SelectControlValue />
+                        </SelectControlTrigger>
+                        <SelectControlContent>
                           {PRIORITY_OPTIONS.map((opt) => (
-                            <SelectItem
+                            <SelectControlItem
                               key={opt.value}
                               value={String(opt.value)}
                             >
                               {opt.label}
-                            </SelectItem>
+                            </SelectControlItem>
                           ))}
-                        </SelectContent>
-                      </Select>
-                      <FieldDescription
+                        </SelectControlContent>
+                      </SelectControl>
+                      <FormControlDescription
                         className={cn(
                           "m-0 text-[13px] italic leading-5 text-foreground-muted",
                         )}
                         id={`objective-priority-help-${index}`}
                       >
                         P1 is highest priority; P5 is lowest.
-                      </FieldDescription>
-                    </Field>
+                      </FormControlDescription>
+                    </FormControl>
                   </div>
 
                   <div className={cn("grid gap-5 sm:grid-cols-2")}>
-                    <Field>
-                      <FieldLabel
+                    <FormControl>
+                      <FormControlLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-target-${index}`}
                       >
                         Target
-                      </FieldLabel>
-                      <Input
+                      </FormControlLabel>
+                      <TextInput
                         aria-describedby={`objective-target-help-${index}`}
                         className={cn(EDIT_INPUT_CLASS, "w-full")}
                         id={`objective-target-${index}`}
@@ -476,23 +479,23 @@ export function ObjectivesEditor({
                         placeholder="e.g. 500 leads or 80%"
                         value={obj.target}
                       />
-                      <FieldDescription
+                      <FormControlDescription
                         className={cn(
                           "m-0 text-[13px] italic leading-5 text-foreground-muted",
                         )}
                         id={`objective-target-help-${index}`}
                       >
                         Set a number or threshold that signals success.
-                      </FieldDescription>
-                    </Field>
-                    <Field>
-                      <FieldLabel
+                      </FormControlDescription>
+                    </FormControl>
+                    <FormControl>
+                      <FormControlLabel
                         className={cn("text-sm font-medium text-foreground")}
                         htmlFor={`objective-method-${index}`}
                       >
                         Measurement method
-                      </FieldLabel>
-                      <Input
+                      </FormControlLabel>
+                      <TextInput
                         className={cn(EDIT_INPUT_CLASS, "w-full")}
                         id={`objective-method-${index}`}
                         aria-describedby={`objective-method-help-${index}`}
@@ -502,15 +505,15 @@ export function ObjectivesEditor({
                         placeholder="e.g. CRM export or survey"
                         value={obj.measurementMethod}
                       />
-                      <FieldDescription
+                      <FormControlDescription
                         className={cn(
                           "m-0 text-[13px] italic leading-5 text-foreground-muted",
                         )}
                         id={`objective-method-help-${index}`}
                       >
                         Explain where or how the result will be checked.
-                      </FieldDescription>
-                    </Field>
+                      </FormControlDescription>
+                    </FormControl>
                   </div>
                 </div>
               </div>

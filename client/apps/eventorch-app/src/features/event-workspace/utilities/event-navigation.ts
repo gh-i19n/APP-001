@@ -139,11 +139,6 @@ export const EVENT_LIFECYCLE_NAVIGATION: readonly EventStageNavigationItem[] = [
         href: (id) => `/events/${id}/coordination/services`,
       },
       {
-        id: "vendors",
-        label: "Vendors",
-        href: (id) => `/events/${id}/coordination/vendors`,
-      },
-      {
         id: "risks",
         label: "Risks",
         href: (id) => `/events/${id}/coordination/risks`,

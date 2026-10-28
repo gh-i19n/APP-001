@@ -2,12 +2,11 @@ import { EventActionGuard } from "@/features/event-workspace/components/event-pe
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn, formatInitials } from "@eventorch/ui/lib/utils";
+import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@eventorch/ui/primitives/avatar";
-import { Card } from "@eventorch/ui/primitives/card";
+  ContentPanel,
+  ContentPanelBody,
+} from "@eventorch/ui/components/content-panel";
 
 interface StakeholderOverviewProperties {
   readonly eventId?: string;
@@ -133,44 +132,46 @@ function StakeholderCard({
   readonly action?: "Assign" | "Change";
 }) {
   return (
-    <Card
+    <ContentPanel
       className={cn(
         "min-w-0 w-full",
         action && "transition-colors group-hover:bg-surface-hover",
       )}
     >
-      <div
-        className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2")}
-      >
-        <Avatar aria-hidden="true" className="size-9 shrink-0">
-          <AvatarImage alt="" src={avatarUrl ?? undefined} />
-          <AvatarFallback
-            className={cn(
+      <ContentPanelBody>
+        <div
+          className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2")}
+        >
+          <MemberAvatar
+            className="size-9 shrink-0"
+            decorative
+            fallbackClassName={cn(
               "border border-border bg-surface text-xs font-medium text-foreground-muted",
               missing && "text-foreground-muted/60",
             )}
-          >
-            {missing ? "—" : formatInitials(value)}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-foreground-muted">{label}</p>
-          <p
-            className="mt-1 truncate text-sm font-medium text-foreground"
-            title={value}
-          >
-            {value}
-          </p>
+            initials={missing ? "—" : formatInitials(value)}
+            name={value}
+            src={avatarUrl}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-foreground-muted">{label}</p>
+            <p
+              className="mt-1 truncate text-sm font-medium text-foreground"
+              title={value}
+            >
+              {value}
+            </p>
+          </div>
+          {action ? (
+            <span
+              className="ml-auto inline-flex size-8 shrink-0 items-center justify-center text-foreground"
+              aria-hidden="true"
+            >
+              <Icon name={missing ? "Add" : "Edit"} size={14} />
+            </span>
+          ) : null}
         </div>
-        {action ? (
-          <span
-            className="ml-auto inline-flex size-8 shrink-0 items-center justify-center text-foreground"
-            aria-hidden="true"
-          >
-            <Icon name={missing ? "Add" : "Edit"} size={14} />
-          </span>
-        ) : null}
-      </div>
-    </Card>
+      </ContentPanelBody>
+    </ContentPanel>
   );
 }
