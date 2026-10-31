@@ -10,6 +10,7 @@ import {
   AccountCreatedSessionError,
   useRegisterMutation,
 } from "@/features/authentication/services/use-auth-service";
+import { useAuthContinuationHref } from "@/features/authentication/utilities/auth-continuation";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import {
@@ -31,6 +32,7 @@ import { FormProvider, useForm } from "react-hook-form";
 
 export function Register() {
   const register = useRegisterMutation();
+  const loginHref = useAuthContinuationHref("/login");
   const [createdWithoutSession, setCreatedWithoutSession] = useState(false);
   const form = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
@@ -81,7 +83,7 @@ export function Register() {
           Already have an account?{" "}
           <Link
             className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
-            href="/login"
+            href={loginHref}
           >
             Sign in
           </Link>
@@ -110,7 +112,7 @@ export function Register() {
                     <InlineNoticeDescription>
                       {rootError}{" "}
                       {createdWithoutSession ? (
-                        <Link className="underline" href="/login">
+                        <Link className="underline" href={loginHref}>
                           Go to sign in
                         </Link>
                       ) : null}

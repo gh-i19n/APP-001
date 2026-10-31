@@ -23,7 +23,9 @@ public class EventFieldMetadataQueryService {
         BigDecimal confidence,
         String sourceEvidence,
         Instant updatedAt,
-        UUID sourceDocumentId
+        UUID sourceDocumentId,
+        String authoringOrigin,
+        String authoringDisposition
     ) {}
 
     public List<FieldMetadataDto> getFieldMetadata(UUID eventId) {
@@ -40,7 +42,9 @@ public class EventFieldMetadataQueryService {
                 m.getConfidence(),
                 m.getSourceEvidence(),
                 m.getUpdatedAtMeta(),
-                m.getSourceBriefId()
+                m.getSourceBriefId(),
+                m.getAuthoringOrigin(),
+                m.getAuthoringDisposition()
             ))
             .toList();
     }

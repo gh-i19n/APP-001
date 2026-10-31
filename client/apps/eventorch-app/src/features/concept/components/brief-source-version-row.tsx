@@ -14,6 +14,7 @@ interface BriefSourceVersionRowProps {
 const sourceLabel: Record<BriefDocumentVersion["source"], string> = {
   PASTED: "Pasted text",
   UPLOADED: "Uploaded file",
+  GENERATED: "Generated source brief",
 };
 
 /** Formats a source timestamp as concise evidence metadata. */

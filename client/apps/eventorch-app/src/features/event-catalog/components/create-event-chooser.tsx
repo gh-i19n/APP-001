@@ -82,6 +82,10 @@ export function CreateEventChooserView({
             onCreated={onCreated}
             onPhaseChange={setGenerationPhase}
           />
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-sm text-foreground-muted">Don&apos;t have a brief yet? Describe your idea and build one first.</p>
+            <ActionButton href="/brief-builder" variant="outline" icon={<Icon name="LucideSparkles" size={16} />} isLeftIconVisible>Build an event brief</ActionButton>
+          </div>
 
           <div className="rounded-lg bg-surface-subtle p-4">
             <ActionButton

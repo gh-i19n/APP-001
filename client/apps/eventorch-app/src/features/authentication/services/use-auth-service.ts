@@ -10,6 +10,7 @@ import { dependencies } from "@/infrastructure/services/dependencies";
 import { useSession } from "@/infrastructure/session/index";
 import { requiredPublicEnv } from "@eventorch/config/public-environment";
 import { useRouter } from "next/navigation";
+import { briefBuilderReturnPath, safeLoginReturnPath } from "@/features/authentication/utilities/auth-continuation";
 
 const PORTAL_URL = requiredPublicEnv(
   "NEXT_PUBLIC_PORTAL_URL",
@@ -32,25 +33,6 @@ export class AccountCreatedSessionError extends Error {
   }
 }
 
-function safeLoginReturnPath(): string | null {
-  if (typeof window === "undefined") return null;
-  const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-  if (
-    !returnTo?.startsWith("/") ||
-    returnTo.startsWith("//") ||
-    returnTo.includes("\\")
-  )
-    return null;
-  try {
-    const destination = new URL(returnTo, window.location.origin);
-    return destination.origin === window.location.origin
-      ? `${destination.pathname}${destination.search}${destination.hash}`
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 export function useLoginMutation() {
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
@@ -70,6 +52,8 @@ export function useLoginMutation() {
         setUser(response.user);
         await refresh();
         const userType = response.user.userType;
+        const briefReturn = briefBuilderReturnPath();
+        if (briefReturn) { router.replace(briefReturn); return; }
         if (
           !response.user.onboardingCompleted &&
           userType !== "CLIENT" &&
@@ -105,7 +89,7 @@ export function useRegisterMutation() {
         }
         setUser(response.user);
         await refresh();
-        router.replace("/setup");
+        router.replace(briefBuilderReturnPath() ?? "/setup");
       },
     },
   );

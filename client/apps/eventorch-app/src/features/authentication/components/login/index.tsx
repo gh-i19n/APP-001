@@ -7,6 +7,7 @@ import {
 } from "@/features/authentication/schemas";
 import { getAuthErrorMessage } from "@/features/authentication/services/auth-errors";
 import { useLoginMutation } from "@/features/authentication/services/use-auth-service";
+import { useAuthContinuationHref } from "@/features/authentication/utilities/auth-continuation";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { FormField } from "@eventorch/ui/components/inputs/index";
@@ -27,6 +28,7 @@ import { FormProvider, useForm } from "react-hook-form";
 
 export function Login() {
   const login = useLoginMutation();
+  const registerHref = useAuthContinuationHref("/register");
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
@@ -66,7 +68,7 @@ export function Login() {
           New to Eventorch?{" "}
           <Link
             className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
-            href="/register"
+            href={registerHref}
           >
             Create a planner organization
           </Link>
@@ -127,6 +129,15 @@ export function Login() {
           </FormProvider>
         </ContentPanelBody>
       </ContentPanel>
+      <ActionButton
+        href="/brief-builder"
+        variant="ghost"
+        size="sm"
+        icon={<Icon name="LucideSparkles" size={16} />}
+        isLeftIconVisible
+      >
+        Build an event brief without an account
+      </ActionButton>
     </AuthShell>
   );
 }

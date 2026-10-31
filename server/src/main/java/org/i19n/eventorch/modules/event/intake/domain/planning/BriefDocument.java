@@ -41,4 +41,10 @@ public class BriefDocument extends BaseEntity {
     /** Set only when the brief was submitted with an uploaded file (source = UPLOADED). */
     @Column(name = "document_id")
     private UUID documentId;
+
+    @Column(name = "authoring_snapshot", columnDefinition = "TEXT")
+    private String authoringSnapshot;
+
+    @Column(name = "authoring_revision")
+    private Integer authoringRevision;
 }

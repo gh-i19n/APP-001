@@ -60,7 +60,7 @@ export async function verifyMeta(
   cookie: string,
   secret: string,
 ): Promise<SessionMeta | null> {
-  const dotIndex = cookie.lastIndexOf("@/infrastructure/session/index");
+  const dotIndex = cookie.lastIndexOf(".");
   if (dotIndex === -1) return null;
 
   const encoded = cookie.slice(0, dotIndex);

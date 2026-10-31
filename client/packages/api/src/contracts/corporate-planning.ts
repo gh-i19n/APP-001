@@ -604,13 +604,15 @@ export interface FieldProvenance {
   readonly confidence: number | null;
   readonly sourceEvidence: string | null;
   readonly sourceDocumentId?: string | null;
+  readonly authoringOrigin?: string | null;
+  readonly authoringDisposition?: string | null;
   readonly updatedAt: string;
 }
 
 export interface BriefDocumentVersion {
   readonly id: string;
   readonly versionNumber: number;
-  readonly source: "PASTED" | "UPLOADED";
+  readonly source: "PASTED" | "UPLOADED" | "GENERATED";
   readonly textLength: number;
   readonly preview: string;
   readonly createdAt: string;

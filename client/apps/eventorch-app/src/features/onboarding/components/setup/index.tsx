@@ -189,6 +189,7 @@ export function OnboardingSetup() {
             )}
             {busy ? "Opening workspace…" : "Go to workspace for now"}
           </ActionButton>
+          <ActionButton href="/brief-builder" variant="ghost" className="self-center" icon={<Icon name="LucideSparkles" size={16} />} isLeftIconVisible>Start by building an event brief</ActionButton>
         </>
       )}
     </div>
