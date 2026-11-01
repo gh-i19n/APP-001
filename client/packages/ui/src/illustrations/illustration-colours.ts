@@ -8,6 +8,7 @@ export const ILLUSTRATION_COLOURS = {
   warning: "var(--warning)",
   error: "var(--danger)",
   info: "var(--info-blue)",
+  infoSubtle: "var(--info-blue-subtle)",
   neutral: "var(--foreground-muted)",
   primary: "var(--primary)",
   primaryShade: "color-mix(in srgb, var(--primary) 72%, black)",

@@ -23,6 +23,8 @@ Eventorch previously required an authenticated planner to bring an existing brie
 
 ## Consequences
 
+The content standard evolves to `event-brief-v2` in [ADR-031](ADR-031-reference-informed-brief-authoring.md), preserving the original stored v1 revisions through a compatible read projection. The public authoring and planning authority boundaries in this decision remain applicable.
+
 Public authoring works without a planner account. Authentication is deferred until the explicit event creation action, and the selected revision survives login or registration. Workspace membership does not silently change a supplier or client user's global profile type.
 
 Public guest content has a deliberately short retention period. Converted tenant source evidence survives guest cleanup; the guest copy is shortened to at most one day. Quota counters survive deletion, preventing delete-and-recreate quota bypass. Clearing the cookie loses guest access; an export is the portable copy.

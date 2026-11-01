@@ -61,30 +61,19 @@ function BudgetEstimateSuccessDialog({
     <SuccessModal
       description={description}
       actions={
-        <>
-          <ActionButton
-            className="min-h-11 sm:min-h-9"
-            onClick={() => onOpenChange(false)}
-            size="default"
-            type="button"
-            variant="outline"
-          >
-            Stay on Budget Estimate
-          </ActionButton>
-          <ActionButton
-            className="min-h-11 sm:min-h-9"
-            onClick={() => {
-              onOpenChange(false);
-              router.push(`/events/${eventId}/concept/approval`);
-            }}
-            size="default"
-            type="button"
-            variant="primary"
-          >
-            Continue to Concept Approval
-            <Icon className="ml-2" name="ArrowRight" size={14} />
-          </ActionButton>
-        </>
+        <ActionButton
+          className="min-h-11 sm:min-h-9"
+          onClick={() => {
+            onOpenChange(false);
+            router.push(`/events/${eventId}/concept/approval`);
+          }}
+          size="default"
+          type="button"
+          variant="primary"
+        >
+          Continue to Concept Approval
+          <Icon className="ml-2" name="ArrowRight" size={14} />
+        </ActionButton>
       }
       onOpenChange={onOpenChange}
       open={open}

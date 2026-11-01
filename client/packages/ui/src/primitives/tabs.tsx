@@ -26,7 +26,7 @@ const tabsListVariants = cva("inline-flex items-center", {
   variants: {
     variant: {
       underline: "h-9 w-fit justify-center border-b border-border",
-      pill: "h-9 w-fit justify-center rounded-md border-0 bg-surface-subtle p-0.5",
+      pill: "h-10 w-fit justify-center rounded-md border-0 bg-surface-subtle p-0.5",
     },
   },
   defaultVariants: {

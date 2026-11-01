@@ -4,6 +4,8 @@ import { BigIdeaRegenerationSection } from "./big-idea-regeneration-section";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { IdeaSynthesisIllustration } from "@eventorch/ui/illustrations/idea-synthesis-illustration";
+import { DocumentHandoffIllustration } from "@eventorch/ui/illustrations/document-handoff-illustration";
 
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 
@@ -220,6 +222,60 @@ function BigIdeaReviewPanel({
   const failedEmails = failedRecipients
     .map((recipient) => recipient.clientEmail)
     .filter((email): email is string => Boolean(email));
+  const shareAction =
+    canShare && (!activeReview || expiredReview) ? (
+      <ShareForReviewFlow
+        clientContacts={contacts}
+        disabled={!planId}
+        decisionVerb="approve"
+        eventId={eventId}
+        isSending={createReviewMutation.isPending}
+        onSend={(emails) => createReviewMutation.mutateAsync([...emails])}
+        onRetryFailed={(batchId, emails) =>
+          retryDeliveryMutation.mutateAsync({
+            batchId,
+            clientEmails: emails,
+          })
+        }
+        subjectDescription="Share the Big Idea with the client stakeholders responsible for approving the creative direction."
+        subjectNoun="Big Idea"
+        triggerClassName={cn("w-full sm:w-auto")}
+        triggerLabel={
+          review ? "Send new review request" : "Share with client for approval"
+        }
+      />
+    ) : null;
+  const showInitialPrompt =
+    !expiredReview &&
+    (!review ||
+      (!activeReview && !updatedSinceReview && changeRequests.length === 0));
+  const awaitingClientReview =
+    !expiredReview &&
+    failedRecipients.length === 0 &&
+    pendingRecipients.length > 0 &&
+    activeReview &&
+    changeRequests.length === 0;
+
+  if (showInitialPrompt) {
+    return (
+      <InlineNotice
+        actions={shareAction}
+        illustration={<DocumentHandoffIllustration />}
+        tone="neutral"
+      >
+        {canShare
+          ? "Share this direction when it is ready for the client to approve."
+          : "This direction has not been sent for client review."}
+      </InlineNotice>
+    );
+  }
+  if (awaitingClientReview) {
+    return (
+      <InlineNotice title="Awaiting client review" tone="info">
+        {`${approvedCount} of ${review?.recipients.length ?? 0} approved · Waiting for ${formatRecipientNames(pendingRecipients)}.`}
+      </InlineNotice>
+    );
+  }
 
   return (
     <div
@@ -241,15 +297,6 @@ function BigIdeaReviewPanel({
             icon="Danger"
             title="Check review delivery"
             tone="warning"
-          />
-        ) : pendingRecipients.length > 0 &&
-          activeReview &&
-          changeRequests.length === 0 ? (
-          <ReviewStateSummary
-            description={`${approvedCount} of ${review?.recipients.length ?? 0} approved · Waiting for ${formatRecipientNames(pendingRecipients)}.`}
-            icon="Info"
-            title="Awaiting client review"
-            tone="info"
           />
         ) : updatedSinceReview ? (
           <ReviewStateSummary
@@ -280,16 +327,6 @@ function BigIdeaReviewPanel({
               ))}
             </div>
           </InlineNotice>
-        ) : null}
-        {!review ||
-        (!activeReview &&
-          !updatedSinceReview &&
-          changeRequests.length === 0) ? (
-          <p className="m-0 text-sm text-foreground-muted">
-            {canShare
-              ? "Share this direction when it is ready for the client to approve."
-              : "This direction has not been sent for client review."}
-          </p>
         ) : null}
       </div>
       {canShare ? (
@@ -323,30 +360,7 @@ function BigIdeaReviewPanel({
               <Icon name="Refresh" size={14} /> Retry undelivered invitations
             </ActionButton>
           ) : null}
-          {!activeReview || expiredReview ? (
-            <ShareForReviewFlow
-              clientContacts={contacts}
-              disabled={!planId}
-              decisionVerb="approve"
-              eventId={eventId}
-              isSending={createReviewMutation.isPending}
-              onSend={(emails) => createReviewMutation.mutateAsync([...emails])}
-              onRetryFailed={(batchId, emails) =>
-                retryDeliveryMutation.mutateAsync({
-                  batchId,
-                  clientEmails: emails,
-                })
-              }
-              subjectDescription="Share the Big Idea with the client stakeholders responsible for approving the creative direction."
-              subjectNoun="Big Idea"
-              triggerClassName={cn("w-full sm:w-auto")}
-              triggerLabel={
-                review
-                  ? "Send new review request"
-                  : "Share with client for approval"
-              }
-            />
-          ) : null}
+          {shareAction}
         </div>
       ) : null}
     </div>
@@ -559,6 +573,7 @@ export function BigIdeaSection({
             size={20}
           />
         }
+        illustration={<IdeaSynthesisIllustration />}
         title={
           hasStaleBlueprintAttempt
             ? "Generation incomplete — regenerate to try again"

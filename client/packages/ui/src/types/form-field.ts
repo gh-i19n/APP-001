@@ -2,6 +2,7 @@ export type FieldType =
   | "text"
   | "textarea"
   | "select"
+  | "combobox"
   | "number"
   | "password"
   | "email"
@@ -11,4 +12,6 @@ export type FieldType =
 export interface Option {
   value: string;
   label: string;
+  description?: string;
+  keywords?: readonly string[];
 }

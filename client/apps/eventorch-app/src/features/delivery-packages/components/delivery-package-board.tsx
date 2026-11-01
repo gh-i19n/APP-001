@@ -3,15 +3,15 @@
 import {
   PACKAGE_HEALTH_LABELS,
   PACKAGE_STATUS_LABELS,
-  } from "@/features/delivery-packages/utilities/planner-language";
+} from "@/features/delivery-packages/utilities/planner-language";
 import type { DeliveryPackage } from "@eventorch/api/contracts/coordination-commercial";
 import type { EventTeamMemberResponse } from "@eventorch/api/contracts/corporate-planning";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { DeliveryPackageIllustration } from "@eventorch/ui/illustrations/delivery-package-illustration";
 import { UserAvatarProfile } from "@eventorch/ui/components/user-avatar-profile";
-import { cn,
-  formatCurrency } from "@eventorch/ui/lib/utils";
+import { cn, formatCurrency } from "@eventorch/ui/lib/utils";
 import { StatusPill } from "@eventorch/ui/components/status-pill";
 import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import {
@@ -203,7 +203,7 @@ export function DeliveryPackageBoard({
     return (
       <EmptyState
         className="mt-5 min-h-72 bg-surface border border-border"
-        icon={<Icon name="Briefcase" size={20} />}
+        illustration={<DeliveryPackageIllustration />}
         title="Build the first delivery package"
         description={
           emptyDescription ??

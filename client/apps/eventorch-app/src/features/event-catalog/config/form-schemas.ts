@@ -32,6 +32,7 @@ export function resolveFieldType(
   source: FieldSource,
   fieldName: string,
 ): FieldType {
+  if (fieldName === "timezone" && source.type === "array") return "combobox";
   if (TEXTAREA_FIELD_NAMES.has(fieldName)) return "textarea";
   switch (source.type) {
     case "email":
@@ -192,6 +193,7 @@ export const CreateEventFormSchema: FormSchemaGroup = {
       "x-order": 6,
       "x-group": "details",
       "x-source": { type: "array", data: EVENT_TIMEZONE_OPTIONS },
+      "x-description": "Select a timezone",
     },
     description: {
       type: "string",

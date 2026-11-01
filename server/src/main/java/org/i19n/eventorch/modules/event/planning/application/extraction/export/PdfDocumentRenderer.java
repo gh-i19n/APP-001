@@ -5,6 +5,8 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.springframework.stereotype.Component;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -61,11 +64,13 @@ class PdfDocumentRenderer implements DocumentRenderer {
     @Override
     public byte[] render(ExportSectionsModel model) {
         try (PDDocument doc = new PDDocument()) {
-            Fonts fonts = new Fonts();
-            Ctx ctx = new Ctx(doc, fonts);
+            doc.getDocumentInformation().setTitle(model.eventName() + " - " + model.documentTitle());
+            doc.getDocumentInformation().setAuthor("Eventorch");
+            Fonts fonts = new Fonts(doc);
+            Ctx ctx = new Ctx(doc, fonts, model);
+            ctx.newPage();
             writeSectionsCover(ctx, model);
             if (model.sections() != null && !model.sections().isEmpty()) {
-                ctx.newPage();
                 writeSectionsBody(ctx, model);
             }
             ctx.finish();
@@ -78,62 +83,66 @@ class PdfDocumentRenderer implements DocumentRenderer {
     }
 
     private void writeSectionsCover(Ctx ctx, ExportSectionsModel model) throws IOException {
-        ctx.newPage();
-        ctx.rect(0, H - 5, W, 5, C_ACCENT);
-
-        float y = H - MT;
-        ctx.text("EVENTORCH", ctx.f.bold, 8, C_INK5, ML, y);
-        if (model.eventCode() != null) {
-            float codeWidth = textWidth(model.eventCode(), ctx.f.bold, 8);
-            ctx.text(model.eventCode(), ctx.f.bold, 8, C_INK5, W - MR - codeWidth, y);
+        sectionLines(ctx, wrap(model.documentTitle(), ctx.f.regular, 11, CW), ctx.f.regular, 11, 17, C_INK3, ML);
+        ctx.y -= 8;
+        sectionLines(ctx, wrap(model.eventName() == null ? "Event" : model.eventName(), ctx.f.bold, 24, CW),
+            ctx.f.bold, 24, 31, C_INK, ML);
+        ctx.y -= 5;
+        for (String meta : new String[]{model.dates(), model.venue(), model.statusChip()}) {
+            if (meta != null && !meta.isBlank())
+                sectionLines(ctx, wrap(meta, ctx.f.regular, 10, CW), ctx.f.regular, 10, 16, C_INK3, ML);
         }
-        y -= 38;
-
-        ctx.text(model.documentTitle(), ctx.f.serifBold, 26, C_INK, ML, y);
-        y -= 42;
-
-        String name = model.eventName() != null ? model.eventName() : "Event";
-        for (String line : wrap(name, ctx.f.serifBold, 22, CW)) {
-            ctx.text(line, ctx.f.serifBold, 22, C_INK, ML, y);
-            y -= 30;
-        }
-        y -= 8;
-
-        String meta = "";
-        if (model.dates() != null) meta += model.dates();
-        if (model.venue() != null) meta += (meta.isEmpty() ? "" : "   *   ") + model.venue();
-        if (!meta.isEmpty()) { ctx.text(meta, ctx.f.regular, 10, C_INK5, ML, y); y -= 22; }
-
-        if (model.statusChip() != null) {
-            ctx.text(model.statusChip(), ctx.f.bold, 9, C_OK, ML, y);
-            y -= 18;
-        }
-        y -= 6;
-        ctx.line(ML, y, W - MR, y, C_RULE, 0.75f);
-
-        ctx.line(ML, MB + 18, W - MR, MB + 18, C_RULE, 0.5f);
-        ctx.text("Confidential -- prepared by Eventorch", ctx.f.regular, 8, C_INK5, ML, MB + 4);
+        ctx.y -= 8;
     }
 
     private void writeSectionsBody(Ctx ctx, ExportSectionsModel model) throws IOException {
+        int number = 0;
         for (ExportSectionsModel.Section section : model.sections()) {
             if (section.items() == null || section.items().isEmpty()) continue;
-            sectionHeading(ctx, section.title().toUpperCase());
+            List<String> heading = wrap(section.title(), ctx.f.bold, 14, CW - 30);
+            ctx.ensureSpace(28 + heading.size() * 20 + sectionKeepHeight(ctx, section.items().getFirst()));
+            ctx.y -= 18;
+            ctx.text(String.format("%02d", ++number), ctx.f.regular, 10, C_INK3, ML, ctx.y);
+            sectionLines(ctx, heading, ctx.f.bold, 14, 20, C_INK, ML + 30);
+            ctx.y -= 10;
             for (ExportSectionsModel.Item item : section.items()) {
+                List<String> label = wrap(item.label(), ctx.f.bold, 10.5f, CW);
+                // Keep short lists together, and longer items with at least their opening lines.
+                ctx.ensureSpace(sectionKeepHeight(ctx, item));
+                sectionLines(ctx, label, ctx.f.bold, 10.5f, 15, C_INK, ML);
                 if (item.bullets() != null && !item.bullets().isEmpty()) {
-                    subHeading(ctx, item.label());
                     for (String bullet : item.bullets()) {
-                        bodyText(ctx, "*  " + bullet);
+                        List<String> lines = wrap(bullet, ctx.f.regular, 11, CW - 15);
+                        ctx.ensureSpace(Math.min(2, lines.size()) * 16);
+                        ctx.text("•", ctx.f.regular, 11, C_INK3, ML, ctx.y);
+                        sectionLines(ctx, lines, ctx.f.regular, 11, 16, C_INK3, ML + 15);
+                        ctx.y -= 4;
                     }
-                } else if (item.label() != null) {
-                    field(ctx, item.label(), item.text());
                 } else {
-                    bodyText(ctx, item.text());
+                    sectionLines(ctx, wrap(item.text(), ctx.f.regular, 11, CW), ctx.f.regular, 11, 16, C_INK3, ML);
                 }
+                ctx.y -= 12;
             }
         }
-        ctx.line(ML, MB + 18, W - MR, MB + 18, C_RULE, 0.5f);
-        ctx.text("Confidential -- Eventorch  |  " + safe(model.eventName()), ctx.f.regular, 8, C_INK5, ML, MB + 4);
+    }
+
+    private float sectionKeepHeight(Ctx ctx, ExportSectionsModel.Item item) throws IOException {
+        float label = wrap(item.label(), ctx.f.bold, 10.5f, CW).size() * 15;
+        if (item.bullets() != null && item.bullets().size() <= 8) {
+            float height = 0;
+            for (String bullet : item.bullets()) height += wrap(bullet, ctx.f.regular, 11, CW - 15).size() * 16 + 4;
+            if (height <= 180) return label + height;
+        }
+        return label + 36;
+    }
+
+    private void sectionLines(Ctx ctx, List<String> lines, PDFont font, float size, float leading, Color color, float x) throws IOException {
+        for (int index = 0; index < lines.size(); index++) {
+            // Do not leave a single final line on a new page.
+            ctx.ensureSpace(index == lines.size() - 2 ? leading * 2 : leading);
+            ctx.text(lines.get(index), font, size, color, x, ctx.y);
+            ctx.y -= leading;
+        }
     }
 
     // ── Cover page ────────────────────────────────────────────────────
@@ -358,7 +367,7 @@ class PdfDocumentRenderer implements DocumentRenderer {
             }
             ctx.line(ML - 2, ctx.y - rowH + 4, ML + CW + 2, ctx.y - rowH + 4, C_RULE, 0.4f);
             float textY = ctx.y - 8;
-            PDType1Font font = isHeader ? ctx.f.bold : ctx.f.regular;
+            PDFont font = isHeader ? ctx.f.bold : ctx.f.regular;
             float size = isHeader ? 8f : 9.5f;
             Color color = isHeader ? C_INK5 : C_INK3;
             for (int c = 0; c < 3; c++) {
@@ -384,19 +393,33 @@ class PdfDocumentRenderer implements DocumentRenderer {
         return meta;
     }
 
-    private float textWidth(String text, PDType1Font font, float size) throws IOException {
-        return font.getStringWidth(sanitize(text)) / 1000f * size;
+    private float textWidth(String text, PDFont font, float size) throws IOException {
+        return font.getStringWidth(sanitize(text, font)) / 1000f * size;
     }
 
-    private List<String> wrap(String text, PDType1Font font, float size, float maxWidth) throws IOException {
+    private List<String> wrap(String text, PDFont font, float size, float maxWidth) throws IOException {
         if (text == null || text.isBlank()) return List.of();
         List<String> lines = new ArrayList<>();
-        for (String para : sanitize(text).split("\n")) {
+        for (String para : sanitize(text, font).split("\n")) {
             if (para.isBlank()) { lines.add(""); continue; }
-            String[] words = para.split(" ");
+            String[] words = para.split("\\s+");
             StringBuilder line = new StringBuilder();
             for (String word : words) {
                 if (word.isEmpty()) continue;
+                // Split long URLs or identifiers rather than drawing outside the page margin.
+                if (font.getStringWidth(word) / 1000f * size > maxWidth) {
+                    if (!line.isEmpty()) { lines.add(line.toString()); line.setLength(0); }
+                    for (int offset = 0; offset < word.length();) {
+                        int codePoint = word.codePointAt(offset);
+                        String part = new String(Character.toChars(codePoint));
+                        if (font.getStringWidth(line + part) / 1000f * size > maxWidth && !line.isEmpty()) {
+                            lines.add(line.toString()); line.setLength(0);
+                        }
+                        line.append(part);
+                        offset += Character.charCount(codePoint);
+                    }
+                    continue;
+                }
                 String test = line.isEmpty() ? word : line + " " + word;
                 if (font.getStringWidth(test) / 1000f * size > maxWidth && !line.isEmpty()) {
                     lines.add(line.toString());
@@ -411,8 +434,26 @@ class PdfDocumentRenderer implements DocumentRenderer {
         return lines;
     }
 
-    private static String sanitize(String text) {
+    private static String sanitize(String text, PDFont font) throws IOException {
         if (text == null) return "";
+        if (font instanceof PDType0Font unicode) {
+            StringBuilder supported = new StringBuilder();
+            String normalized = text.replace("\r\n", "\n").replace('\r', '\n').replace('\t', ' ')
+                .replace('–', '-').replace('—', '-').replace('‑', '-').replace(' ', ' ');
+            for (int codePoint : normalized.codePoints().toArray()) {
+                if (codePoint == '\n') supported.append('\n');
+                else if (!Character.isISOControl(codePoint)) {
+                    String character = new String(Character.toChars(codePoint));
+                    try {
+                        unicode.encode(character);
+                        supported.append(character);
+                    } catch (IllegalArgumentException unsupported) {
+                        supported.append('?');
+                    }
+                }
+            }
+            return supported.toString();
+        }
         return text
             .replace('’', '\'').replace('‘', '\'')
             .replace('“', '"').replace('”', '"')
@@ -427,7 +468,7 @@ class PdfDocumentRenderer implements DocumentRenderer {
     // ── Page context ──────────────────────────────────────────────────
 
     private static class Fonts {
-        final PDType1Font bold, regular, italic, serifBold;
+        final PDFont bold, regular, italic, serifBold;
 
         Fonts() {
             bold      = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
@@ -436,17 +477,37 @@ class PdfDocumentRenderer implements DocumentRenderer {
             serifBold = new PDType1Font(Standard14Fonts.FontName.TIMES_BOLD);
             new PDType1Font(Standard14Fonts.FontName.TIMES_ROMAN);
         }
+
+        Fonts(PDDocument document) throws IOException {
+            regular = load(document, "DejaVuSans.ttf");
+            bold = load(document, "DejaVuSans-Bold.ttf");
+            italic = regular;
+            serifBold = bold;
+        }
+
+        private static PDFont load(PDDocument document, String name) throws IOException {
+            try (InputStream stream = PdfDocumentRenderer.class.getResourceAsStream("/documents/fonts/" + name)) {
+                if (stream == null) throw new IOException("Missing document font: " + name);
+                return PDType0Font.load(document, stream);
+            }
+        }
     }
 
     private static class Ctx {
         final PDDocument doc;
         final Fonts f;
+        final ExportSectionsModel model;
         PDPageContentStream cs;
         float y;
 
         Ctx(PDDocument doc, Fonts fonts) {
+            this(doc, fonts, null);
+        }
+
+        Ctx(PDDocument doc, Fonts fonts, ExportSectionsModel model) {
             this.doc = doc;
             this.f = fonts;
+            this.model = model;
         }
 
         void newPage() throws IOException {
@@ -455,18 +516,36 @@ class PdfDocumentRenderer implements DocumentRenderer {
             doc.addPage(page);
             cs = new PDPageContentStream(doc, page);
             y = H - MT;
+            if (model != null) {
+                text("Eventorch", f.bold, 8.5f, C_INK3, ML, H - 35);
+                String reference = model.eventCode() == null ? "" : model.eventCode();
+                float width = f.regular.getStringWidth(sanitize(reference, f.regular)) / 1000f * 8.5f;
+                text(reference, f.regular, 8.5f, C_INK3, W - MR - width, H - 35);
+                y = H - 78;
+            }
         }
 
         void finish() throws IOException {
             if (cs != null) { cs.close(); cs = null; }
+            if (model != null) {
+                for (int index = 0; index < doc.getNumberOfPages(); index++) {
+                    cs = new PDPageContentStream(doc, doc.getPage(index), PDPageContentStream.AppendMode.APPEND, true, true);
+                    text(model.documentTitle(), f.regular, 8.5f, C_INK3, ML, 35);
+                    String page = "Page " + (index + 1) + " of " + doc.getNumberOfPages();
+                    float width = f.regular.getStringWidth(page) / 1000f * 8.5f;
+                    text(page, f.regular, 8.5f, C_INK3, W - MR - width, 35);
+                    cs.close();
+                }
+                cs = null;
+            }
         }
 
         void ensureSpace(float height) throws IOException {
             if (y - height < MB + 24) newPage();
         }
 
-        void text(String raw, PDType1Font font, float size, Color color, float x, float textY) throws IOException {
-            String s = sanitize(raw);
+        void text(String raw, PDFont font, float size, Color color, float x, float textY) throws IOException {
+            String s = sanitize(raw, font);
             if (s.isEmpty()) return;
             cs.beginText();
             cs.setFont(font, size);
@@ -490,15 +569,5 @@ class PdfDocumentRenderer implements DocumentRenderer {
             cs.fill();
         }
 
-        private static String sanitize(String text) {
-            if (text == null) return "";
-            return text
-                .replace('’', '\'').replace('‘', '\'')
-                .replace('“', '"').replace('”', '"')
-                .replace('–', '-').replace('—', '-')
-                .replace(' ', ' ')
-                .replace("…", "...")
-                .replaceAll("[^\\x00-\\xFF]", "?");
-        }
     }
 }

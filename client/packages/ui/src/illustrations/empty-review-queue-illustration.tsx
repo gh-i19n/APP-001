@@ -4,13 +4,15 @@ import {
 } from "./illustration-colours";
 
 /**
- * A completed checklist, for work queues with nothing waiting. Adapted from
- * GitLab SVGs `empty-todos-all-done-md` (MIT; licence in
- * `illustration-colours.ts`), with the decorative sparkles removed.
+ * A checklist for a review queue with nothing waiting. The completed variant
+ * checks each item to signal that everything is clear. Adapted from GitLab
+ * `empty-todos-all-done-md.svg` (MIT; licence in `illustration-colours.ts`).
  */
 export function EmptyReviewQueueIllustration({
+  completed = false,
   className,
 }: {
+  completed?: boolean;
   className?: string;
 }) {
   return (
@@ -46,9 +48,19 @@ export function EmptyReviewQueueIllustration({
       />
       <path
         d="M61 58v-8h8v8h-8zm0 14v-8h8v8h-8zm0 14v-8h8v8h-8z"
-        fill={ILLUSTRATION_COLOURS.accentStrong}
+        fill={
+          completed
+            ? ILLUSTRATION_COLOURS.accentSubtle
+            : ILLUSTRATION_COLOURS.accentStrong
+        }
         {...ILLUSTRATION_STROKE}
       />
+      {completed && (
+        <path
+          d="M62.5 54l2 2 4-4m-6 16l2 2 4-4m-6 16l2 2 4-4"
+          {...ILLUSTRATION_STROKE}
+        />
+      )}
     </svg>
   );
 }

@@ -134,7 +134,8 @@ public class BriefIngestionService {
             if (document.getAuthoringSnapshot() != null) {
                 var snapshot = generatedBriefs.snapshot(document.getAuthoringSnapshot());
                 org.i19n.eventorch.modules.briefauthoring.domain.BriefContent.Field field = snapshot.content().fields().stream()
-                    .filter(f -> org.i19n.eventorch.modules.briefauthoring.domain.BriefField.fromKey(f.key()).planningPath.equals(m.getFieldPath()))
+                    .filter(f -> org.i19n.eventorch.modules.briefauthoring.domain.BriefField.fromKey(f.key()).planningPath != null
+                        && org.i19n.eventorch.modules.briefauthoring.domain.BriefField.fromKey(f.key()).planningPath.equals(m.getFieldPath()))
                     .findFirst().orElse(null);
                 m.setSource(org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata.ValueSource.IMPORTED);
                 m.setConfirmationStatus(org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata.ConfirmationStatus.PROVISIONAL);

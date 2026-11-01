@@ -33,21 +33,54 @@ function getSupportedTimezones(): string[] {
   return intlWithTimezones.supportedValuesOf?.("timeZone") ?? COMMON_TIMEZONES;
 }
 
-function offsetFor(timezone: string): { minutes: number; label: string } {
-  return formatTimeZoneOffset(timezone);
+// Display modern city names even when a runtime lists an older IANA identifier.
+// Values remain unchanged for existing events. Source: https://data.iana.org/time-zones/tzdb/backward
+const CITY_NAMES: Readonly<Record<string, string>> = {
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Rangoon": "Yangon",
+  "America/Godthab": "Nuuk",
+  "Europe/Kiev": "Kyiv",
+};
+
+const referenceDate = new Date();
+
+function zoneName(timezone: string): string {
+  if (timezone === "UTC") return "Coordinated Universal Time";
+  try {
+    return (
+      new Intl.DateTimeFormat("en", {
+        timeZone: timezone,
+        timeZoneName: "longGeneric",
+      })
+        .formatToParts(referenceDate)
+        .find((part) => part.type === "timeZoneName")?.value ?? timezone
+    );
+  } catch {
+    return timezone.replaceAll("_", " ");
+  }
 }
 
 const TIMEZONES = [...new Set([...getSupportedTimezones(), "UTC"])].map(
   (timezone) => ({
     timezone,
-    ...offsetFor(timezone),
+    city:
+      CITY_NAMES[timezone] ?? timezone.split("/").at(-1)!.replaceAll("_", " "),
+    name: zoneName(timezone),
+    ...formatTimeZoneOffset(timezone, referenceDate),
   }),
 );
 
 export const EVENT_TIMEZONE_OPTIONS: Option[] = TIMEZONES.sort(
   (left, right) =>
-    left.minutes - right.minutes || left.timezone.localeCompare(right.timezone),
-).map(({ timezone, label }) => ({
+    left.minutes - right.minutes || left.city.localeCompare(right.city),
+).map(({ timezone, city, name, label }) => ({
   value: timezone,
-  label: `${label} ${timezone.replaceAll("_", " ")}`,
+  label: `${label.replace("GMT ", "GMT")} ${city}`,
+  description: name,
+  keywords: [
+    timezone,
+    timezone.replaceAll("_", " ").replaceAll("/", " "),
+    label,
+  ],
 }));

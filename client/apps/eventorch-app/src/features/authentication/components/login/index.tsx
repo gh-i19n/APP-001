@@ -82,7 +82,6 @@ export function Login() {
               <FormControlGroup className="gap-5">
                 {rootError ? (
                   <InlineNotice tone="danger" role="alert">
-                    <Icon name="AlertTriangle" size={16} />
                     <InlineNoticeTitle>Could not sign in</InlineNoticeTitle>
                     <InlineNoticeDescription>{rootError}</InlineNoticeDescription>
                   </InlineNotice>

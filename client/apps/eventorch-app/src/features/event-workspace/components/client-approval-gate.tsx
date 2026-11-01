@@ -28,6 +28,7 @@ import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { ConfirmDialog } from "@eventorch/ui/components/confirm-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
+import { DocumentHandoffIllustration } from "@eventorch/ui/illustrations/document-handoff-illustration";
 import {
   InlineNotice,
   InlineNoticeDescription,
@@ -377,7 +378,7 @@ export function ClientApprovalGate({
               </InlineNotice>
             ) : canRequest ? (
               <EmptyState
-                icon={<Icon name="Send2" size={10} />}
+                illustration={<DocumentHandoffIllustration />}
                 title="Ready for the client decision"
                 description="Choose every required approver, review the frozen package, and confirm exactly who will receive it."
                 actions={

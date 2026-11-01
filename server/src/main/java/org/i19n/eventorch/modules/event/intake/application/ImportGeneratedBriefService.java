@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.intake.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.briefauthoring.application.*;
 import org.i19n.eventorch.modules.briefauthoring.application.port.BriefDraftStore;
+import org.i19n.eventorch.modules.briefauthoring.application.port.BriefDraftExportPort;
 import org.i19n.eventorch.modules.briefauthoring.domain.BriefField;
 import org.i19n.eventorch.modules.event.intake.application.port.BriefAttemptStore;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefIngestionService.UploadedFile;
@@ -22,6 +23,7 @@ import static org.i19n.eventorch.modules.briefauthoring.application.BriefDraftPr
 public class ImportGeneratedBriefService {
     private final BriefDraftService drafts;
     private final BriefDraftStore draftStore;
+    private final BriefDraftExportPort exports;
     private final EventService events;
     private final EventPermissions permissions;
     private final BriefAttemptService intake;
@@ -52,7 +54,7 @@ public class ImportGeneratedBriefService {
             null, null, null, null, null, null, null, null, null, null, null, null, true));
         entityManager.flush();
         if (!permissions.canEventAction(event.getId().toString(), "EDIT_CONCEPT")) throw new BriefDraftProblem(FORBIDDEN, "You cannot add a brief to this event.");
-        String text = snapshot.content().readable(snapshot.intent(), revision);
+        String text = new String(exports.export(snapshot, "txt").bytes(), StandardCharsets.UTF_8);
         var receipt = intake.submit(event.getId().toString(), key, "", new UploadedFile("generated-event-brief.txt", "text/plain", text.getBytes(StandardCharsets.UTF_8)));
         sources.attachAuthoringSnapshot(receipt.documentId(), mapper.serialize(snapshot), revision, text);
         draftStore.convert(new BriefDraftStore.Conversion(id, revision, tenant.getOrganizationId(), tenant.getUserId(), key,

@@ -174,9 +174,7 @@ export function BriefBuilder({
       const blob = await service.export(draft.id, draft.revision, format);
       if (copy) {
         await navigator.clipboard.writeText(await blob.text());
-        setStatus(
-          "The saved brief was copied, including its source labels and open decisions.",
-        );
+        setStatus("The saved brief was copied.");
       } else {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
@@ -555,7 +553,7 @@ export function BriefBuilder({
               />
             ) : null}
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-              <ContentPanel className="min-w-0">
+              <ContentPanel className="min-w-0 overflow-visible">
                 <ContentPanelBody className="p-5 sm:p-7">
                   {draft.content ? (
                     <BriefDocumentEditor
@@ -614,7 +612,7 @@ export function BriefBuilder({
                           ? "Make the programme more interactive…"
                           : "Describe any extra detail, or ask to retry…"
                       }
-                      hint="You will review changes before they replace saved text."
+                      hint="Name the field when changing a supplied or adopted detail. Review proposed changes before applying them."
                       isDisabled={unsaved || update.isPending}
                       isPending={active}
                       onCancel={

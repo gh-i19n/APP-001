@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "@eventorch/icons/glyphs";
+import { SidebarCollapse, SidebarExpand } from "@eventorch/icons/glyphs";
 import { Slot } from "@radix-ui/react-slot";
 import {
   TooltipProvider,
@@ -288,11 +288,7 @@ function SidebarTrigger({
       }}
       {...properties}
     >
-      {open ? (
-        <ChevronLeft size={16} className={cn("stroke-3")} />
-      ) : (
-        <ChevronRight size={16} className={cn("stroke-3")} />
-      )}
+      {open ? <SidebarCollapse size={16} /> : <SidebarExpand size={16} />}
       <span className={cn("sr-only")}>Toggle Sidebar</span>
     </ActionButton>
   );

@@ -21,10 +21,29 @@ import { useSession } from "@/infrastructure/session/index";
 import { canEventAction } from "@eventorch/api/access/event-authorization";
 import type { ApprovalResponse } from "@eventorch/api/contracts/approval";
 import { Icon } from "@eventorch/icons";
+import { ActionBanner } from "@eventorch/ui/components/action-banner";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { cn } from "@eventorch/ui/lib/utils";
 import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
+import { BriefContradictionsIllustration } from "@eventorch/ui/illustrations/brief-contradictions-illustration";
+import { BriefUnderstandingIllustration } from "@eventorch/ui/illustrations/brief-understanding-illustration";
+import { BudgetBoundaryIllustration } from "@eventorch/ui/illustrations/budget-boundary-illustration";
+import { ConceptDirectionIllustration } from "@eventorch/ui/illustrations/concept-direction-illustration";
+import { DocumentHandoffIllustration } from "@eventorch/ui/illustrations/document-handoff-illustration";
+import { InternalReviewIllustration } from "@eventorch/ui/illustrations/internal-review-illustration";
+import { LaunchIllustration } from "@eventorch/ui/illustrations/launch-illustration";
+import { PlanningChecklistIllustration } from "@eventorch/ui/illustrations/planning-checklist-illustration";
+
+type NextDecisionIllustration =
+  | "coordination"
+  | "readiness"
+  | "team-review"
+  | "client-approval"
+  | "brief-understanding"
+  | "concept-direction"
+  | "budget-boundary"
+  | "brief-contradictions";
 
 interface ConceptApprovalPipelineProps {
   readonly eventId: string;
@@ -36,6 +55,8 @@ interface NextDecision {
   readonly detail: string;
   readonly action: string;
   readonly href: string | null;
+  readonly illustration: NextDecisionIllustration;
+  readonly presentation?: "notice";
 }
 
 /** Corrects legacy readiness routes that point back to this gate. */
@@ -82,6 +103,7 @@ function resolveNextDecision(input: {
           "The approved Concept is locked. Retry the handoff to finish setting up Coordination.",
         action: "Retry Coordination setup",
         href: null,
+        illustration: "coordination",
       };
     }
     return {
@@ -91,6 +113,7 @@ function resolveNextDecision(input: {
         "The client-approved package is locked. Delivery planning can now work from one agreed direction.",
       action: "Open Coordination",
       href: `/events/${input.eventId}/coordination/master-plan`,
+      illustration: "coordination",
     };
   }
   if (input.firstBlocker) {
@@ -102,6 +125,7 @@ function resolveNextDecision(input: {
         "Resolve this required Concept decision before team review can begin.",
       action: "Resolve this next",
       href: readinessHref(input.eventId, input.firstBlocker),
+      illustration: readinessIllustrationFor(input.firstBlocker.code),
     };
   }
   if (!input.review || !input.review.current) {
@@ -113,6 +137,7 @@ function resolveNextDecision(input: {
           "An event planner with Concept editing access must choose a second reviewer.",
         action: "Reviewer assignment required",
         href: null,
+        illustration: "team-review",
       };
     }
     if (!input.hasEligibleReviewer) {
@@ -122,6 +147,7 @@ function resolveNextDecision(input: {
         detail: "The reviewer must be a different event teammate.",
         action: "Manage event team",
         href: `/events/${input.eventId}/people?tab=team`,
+        illustration: "team-review",
       };
     }
     return {
@@ -131,6 +157,7 @@ function resolveNextDecision(input: {
         "They review the version you assign. If the Concept changes later, it must be reviewed again.",
       action: "Assign reviewer",
       href: "#internal-review",
+      illustration: "team-review",
     };
   }
   if (input.review.status === "PENDING") {
@@ -141,6 +168,8 @@ function resolveNextDecision(input: {
         "A teammate must approve this Concept before you can send it to the client.",
       action: "View team review",
       href: "#internal-review",
+      illustration: "team-review",
+      presentation: "notice",
     };
   }
   if (input.review.status === "CHANGES_REQUESTED") {
@@ -151,6 +180,7 @@ function resolveNextDecision(input: {
         "The reviewer feedback is preserved below. A changed package needs its own sign-off.",
       action: "Review feedback",
       href: "#internal-review",
+      illustration: "team-review",
     };
   }
   if (!input.hasContacts) {
@@ -161,6 +191,7 @@ function resolveNextDecision(input: {
         "The approval journey will let you add a contact and return with them selected.",
       action: "Choose client approvers",
       href: "#client-approval",
+      illustration: "client-approval",
     };
   }
   if (input.clientStatus === "SENT") {
@@ -171,6 +202,8 @@ function resolveNextDecision(input: {
         "Track each recipient below. Every named approver must accept the package before it settles.",
       action: "View client progress",
       href: "#client-approval",
+      illustration: "client-approval",
+      presentation: "notice",
     };
   }
   if (input.clientStatus === "DRAFT") {
@@ -181,6 +214,7 @@ function resolveNextDecision(input: {
         "Review the client-approval step and discard the unsent draft before preparing a new request.",
       action: "Review unfinished draft",
       href: "#client-approval",
+      illustration: "client-approval",
     };
   }
   if (["CHANGES_REQUESTED", "REJECTED"].includes(input.clientStatus ?? "")) {
@@ -191,6 +225,7 @@ function resolveNextDecision(input: {
         "The previous decision remains in the audit trail. Amend the package and send a fresh request when ready.",
       action: "Review client decision",
       href: "#client-approval",
+      illustration: "client-approval",
     };
   }
   return {
@@ -200,7 +235,44 @@ function resolveNextDecision(input: {
       "Choose every required decision-maker, preview exactly what they will see, and confirm the request.",
     action: "Choose client approvers",
     href: "#client-approval",
+    illustration: "client-approval",
   };
+}
+
+function readinessIllustrationFor(code: string): NextDecisionIllustration {
+  switch (code) {
+    case "BRIEF_UNDERSTANDING_CONFIRMED":
+      return "brief-understanding";
+    case "EVENT_VISION_APPROVED":
+      return "concept-direction";
+    case "COMMERCIAL_GUARDRAIL_CONFIRMED":
+      return "budget-boundary";
+    case "OPEN_QUESTIONS_RESOLVED":
+      return "brief-contradictions";
+    default:
+      return "readiness";
+  }
+}
+
+function illustrationForNextDecision(illustration: NextDecisionIllustration) {
+  switch (illustration) {
+    case "coordination":
+      return <LaunchIllustration />;
+    case "readiness":
+      return <PlanningChecklistIllustration />;
+    case "team-review":
+      return <InternalReviewIllustration />;
+    case "client-approval":
+      return <DocumentHandoffIllustration />;
+    case "brief-understanding":
+      return <BriefUnderstandingIllustration />;
+    case "concept-direction":
+      return <ConceptDirectionIllustration />;
+    case "budget-boundary":
+      return <BudgetBoundaryIllustration />;
+    case "brief-contradictions":
+      return <BriefContradictionsIllustration />;
+  }
 }
 
 /**
@@ -405,72 +477,62 @@ export function ConceptApprovalPipeline({
 
   return (
     <>
-      <section
-        className={cn(
-          "overflow-hidden rounded-xl bg-primary-subtle border border-border",
-        )}
-      >
-        <div className={cn("grid lg:grid-cols-3 p-2")}>
-          <div className={cn("p-6 sm:p-8 lg:col-span-2")}>
-            {/* Hero eyebrow: capitalize, matching the Concept overview hero —
-                all-caps is reserved for the page eyebrow above the h1. */}
-            <p className={cn("m-0 text-xs text-primary")}>
-              {nextDecision.eyebrow}
-            </p>
-            <h2
-              className={cn(
-                "m-0 mt-3 max-w-2xl text-2xl font-semibold tracking-tight text-foreground",
-              )}
-            >
-              {nextDecision.title}
-            </h2>
-            <p
-              className={cn(
-                "m-0 mt-1 max-w-2xl text-sm leading-relaxed text-foreground-muted",
-              )}
-            >
-              {nextDecision.detail}
-            </p>
-            <ActionButton
-              aria-haspopup={canPrepareClientApproval ? "dialog" : undefined}
-              aria-controls={
-                canOpenReviewerPicker
-                  ? "internal-review-reviewer-trigger"
-                  : undefined
-              }
-              className={cn("mt-6")}
-              href={
-                canOpenReviewerPicker ||
-                canPrepareClientApproval ||
-                (conceptLocked && !coordinationReady)
-                  ? undefined
-                  : (nextDecision.href ?? undefined)
-              }
-              onClick={
-                canOpenReviewerPicker
-                  ? openReviewerPicker
-                  : canPrepareClientApproval
-                    ? openClientApprovalRequest
-                    : conceptLocked && !coordinationReady
-                      ? retryCoordinationHandover
-                      : undefined
-              }
-              isDisabled={
-                retryHandover.isPending ||
-                (nextDecision.href === null &&
-                  !canOpenReviewerPicker &&
-                  !(conceptLocked && !coordinationReady))
-              }
-              size="sm"
-              type="button"
-            >
-              {retryHandover.isPending
-                ? "Setting up Coordination…"
-                : nextDecision.action}
-            </ActionButton>
-          </div>
-        </div>
-      </section>
+      {nextDecision.presentation === "notice" ? (
+        <InlineNotice role="status" title={nextDecision.title} tone="info">
+          {nextDecision.detail}
+        </InlineNotice>
+      ) : (
+        <section aria-labelledby="concept-approval-next-decision">
+          <ActionBanner
+            eyebrow={nextDecision.eyebrow}
+            title={nextDecision.title}
+            titleId="concept-approval-next-decision"
+            description={nextDecision.detail}
+            illustration={illustrationForNextDecision(
+              nextDecision.illustration,
+            )}
+            actions={
+              <ActionButton
+                aria-haspopup={canPrepareClientApproval ? "dialog" : undefined}
+                aria-controls={
+                  canOpenReviewerPicker
+                    ? "internal-review-reviewer-trigger"
+                    : undefined
+                }
+                href={
+                  canOpenReviewerPicker ||
+                  canPrepareClientApproval ||
+                  (conceptLocked && !coordinationReady)
+                    ? undefined
+                    : (nextDecision.href ?? undefined)
+                }
+                onClick={
+                  canOpenReviewerPicker
+                    ? openReviewerPicker
+                    : canPrepareClientApproval
+                      ? openClientApprovalRequest
+                      : conceptLocked && !coordinationReady
+                        ? retryCoordinationHandover
+                        : undefined
+                }
+                isDisabled={
+                  retryHandover.isPending ||
+                  (nextDecision.href === null &&
+                    !canOpenReviewerPicker &&
+                    !(conceptLocked && !coordinationReady))
+                }
+                isLoading={retryHandover.isPending}
+                size="sm"
+                type="button"
+              >
+                {retryHandover.isPending
+                  ? "Setting up Coordination…"
+                  : nextDecision.action}
+              </ActionButton>
+            }
+          />
+        </section>
+      )}
 
       <div className={cn("mt-10 grid items-start gap-8 lg:grid-cols-3")}>
         <section

@@ -7,30 +7,98 @@ import org.i19n.eventorch.modules.briefauthoring.domain.*;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.*;
 import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Component
 @RequiredArgsConstructor
 public class BriefDraftDocumentGateway implements BriefDraftExportPort {
     private final SectionDocumentExportService renderer;
+    private static final Set<BriefField> LIST_FIELDS = EnumSet.of(BriefField.SUCCESS, BriefField.CORE_MESSAGES,
+        BriefField.PROGRAMME, BriefField.SPEAKERS, BriefField.DELIVERABLES, BriefField.BUDGET_BREAKDOWN,
+        BriefField.DEADLINES, BriefField.RISKS, BriefField.CONTINGENCIES, BriefField.ASSUMPTIONS,
+        BriefField.OPEN_DECISIONS, BriefField.CONFLICTS);
+
     public Document export(Snapshot snapshot, String format) {
-        if (format.equals("txt")) return new Document(snapshot.content().readable(snapshot.intent(), snapshot.revision()).getBytes(StandardCharsets.UTF_8), "text/plain;charset=UTF-8", "txt");
+        BriefContent content = snapshot.content().upgraded();
         List<ExportSectionsModel.Section> sections = new ArrayList<>();
-        for (int chapter = 1; chapter <= 4; chapter++) {
+        for (BriefSection section : BriefSection.values()) {
             List<ExportSectionsModel.Item> items = new ArrayList<>();
-            for (BriefField key : BriefField.values()) if (key.chapter == chapter) {
-                var field = snapshot.content().field(key).orElseThrow();
-                items.add(ExportSectionsModel.Item.field(key.label,
-                    (field.value() == null ? (field.disposition() == BriefContent.Disposition.NOT_APPLICABLE ? "Not applicable" : "Not decided yet") : field.value())
-                        + " [" + field.disposition() + "; " + field.origin() + "]"));
+            List<String> undecided = new ArrayList<>();
+            for (BriefField key : section.fields) {
+                var field = content.field(key).orElseThrow();
+                if (key == BriefField.CONFLICTS && field.value() == null) continue;
+                if (field.disposition() == BriefContent.Disposition.NOT_APPLICABLE) continue;
+                String label = documentLabel(key);
+                if (field.value() == null || field.value().isBlank()) {
+                    undecided.add(label);
+                    continue;
+                }
+                String value = documentValue(content, key, field.value());
+                List<String> lines = value.lines().filter(line -> !line.isBlank())
+                    .map(line -> line.replaceFirst("^\\s*(?:[-*•]\\s+|\\d+[.)]\\s+)", "")).toList();
+                items.add(LIST_FIELDS.contains(key) && lines.size() > 1
+                    ? ExportSectionsModel.Item.bullets(label, lines) : ExportSectionsModel.Item.field(label, value));
             }
-            sections.add(new ExportSectionsModel.Section(BriefField.chapterTitle(chapter), items));
+            if (!undecided.isEmpty()) items.add(ExportSectionsModel.Item.field("Details to confirm", String.join("; ", undecided) + "."));
+            if (!items.isEmpty()) sections.add(new ExportSectionsModel.Section(section.title, items));
         }
-        sections.add(new ExportSectionsModel.Section("Sources, suggestions and open decisions", List.of(
-            ExportSectionsModel.Item.field("Original description", snapshot.intent()),
-            ExportSectionsModel.Item.paragraph("AI-assisted draft, revision " + snapshot.revision() + ". Suggestions require author adoption. Unknown details remain undecided. Author adoption does not mean client approval, spending authority or a confirmed booking."))));
-        var model = new ExportSectionsModel("Draft event brief", snapshot.content().title(), "Revision " + snapshot.revision(), null, null, "Draft", sections);
+        // Saved exports are reader-facing documents. The canonical snapshot retains provenance for planning.
+        var model = new ExportSectionsModel("Event brief", content.title(), "Revision " + snapshot.revision(),
+            null, null, "Working brief", sections);
+        if (format.equals("txt")) return new Document(plainText(model).getBytes(StandardCharsets.UTF_8), "text/plain;charset=UTF-8", "txt");
         var document = renderer.render(model, format);
         return new Document(document.bytes(), document.contentType(), document.extension());
+    }
+
+    private static String documentLabel(BriefField key) {
+        return switch (key) {
+            case EVENT_NAME -> "Event name";
+            case START_DATE -> "Start date";
+            case END_DATE -> "End date";
+            case TIMEZONE -> "Timezone";
+            case VENUE -> "Venue";
+            case ONSITE_COUNT -> "Expected onsite attendees";
+            case ONLINE_COUNT -> "Expected online attendees";
+            case BUDGET -> "Planning budget";
+            case CURRENCY -> "Budget currency";
+            default -> key.label;
+        };
+    }
+
+    private static String documentValue(BriefContent content, BriefField key, String value) {
+        try {
+            if (key == BriefField.START_DATE || key == BriefField.END_DATE)
+                return LocalDate.parse(value).format(DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.UK));
+            if (key == BriefField.BUDGET) {
+                BigDecimal amount = new BigDecimal(value);
+                NumberFormat number = NumberFormat.getNumberInstance(Locale.UK);
+                number.setMaximumFractionDigits(Math.max(2, amount.scale()));
+                String currency = content.supplied(BriefField.CURRENCY);
+                return (currency == null ? "" : currency + " ") + number.format(amount);
+            }
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException ignored) {
+            // Preserve non-normalized historical values rather than changing their meaning.
+        }
+        return value;
+    }
+
+    private static String plainText(ExportSectionsModel model) {
+        StringBuilder text = new StringBuilder(model.eventName()).append("\n")
+            .append(model.documentTitle()).append(" | ").append(model.eventCode()).append(" | ").append(model.statusChip()).append("\n");
+        int number = 0;
+        for (var section : model.sections()) {
+            text.append("\n").append(++number).append(". ").append(section.title()).append("\n\n");
+            for (var item : section.items()) {
+                if (item.label() != null) text.append(item.label()).append("\n");
+                if (item.bullets() != null) item.bullets().forEach(line -> text.append("- ").append(line).append("\n"));
+                else text.append(item.text()).append("\n");
+                text.append("\n");
+            }
+        }
+        return text.toString();
     }
 }

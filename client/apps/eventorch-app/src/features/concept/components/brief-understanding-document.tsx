@@ -3,7 +3,7 @@
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 
 import { ActionButton } from "@eventorch/ui/components/action-button";
-
+import { ActionBanner } from "@eventorch/ui/components/action-banner";
 
 import { cn } from "@eventorch/ui/lib/utils";
 
@@ -21,6 +21,7 @@ import { useConfirmUnderstandingChapterMutation } from "@/features/concept/hooks
 import { UnderstandingActionCard } from "@/features/concept/components/understanding-action-card";
 
 import { ShareForReviewFlow } from "@/features/concept/components/share-for-review-flow";
+import { DocumentHandoffIllustration } from "@eventorch/ui/illustrations/document-handoff-illustration";
 import {
   BriefUnderstandingDocument as SharedBriefUnderstandingDocument,
   type BriefUnderstandingDocumentProperties,
@@ -32,6 +33,7 @@ export function BriefUnderstandingReviewPanel({
   planId,
   latestVersionNumber,
   allChaptersConfirmed = true,
+  awaitingClientReview = false,
   alreadyConfirmed = false,
 }: {
   readonly clientContacts: readonly ClientContact[];
@@ -39,6 +41,8 @@ export function BriefUnderstandingReviewPanel({
   readonly planId: string;
   readonly latestVersionNumber: number;
   readonly allChaptersConfirmed?: boolean;
+  /** True while the current brief version is awaiting a client decision. */
+  readonly awaitingClientReview?: boolean;
   /** True when the current Understanding has already been confirmed. */
   readonly alreadyConfirmed?: boolean;
 }) {
@@ -103,6 +107,20 @@ export function BriefUnderstandingReviewPanel({
     return changesNotice;
   }
 
+  if (awaitingClientReview) {
+    return (
+      <InlineNotice
+        id="client-review-status"
+        role="status"
+        title="Brief sent for client review"
+        tone="info"
+      >
+        The current brief is with the client. Their approval or requested
+        changes will appear here.
+      </InlineNotice>
+    );
+  }
+
   // Keep the review action out of the way until each chapter has been checked.
   // A client's requested changes remain visible while the planner works.
   if (!allChaptersConfirmed) return changesNotice;
@@ -110,53 +128,48 @@ export function BriefUnderstandingReviewPanel({
   return (
     <div className={cn("space-y-3")}>
       {changesNotice}
-      <section
-        aria-labelledby="client-confirmation-heading"
-        className={cn("rounded-xl bg-surface-subtle p-5 sm:p-6")}
-      >
-        <h2
-          className={cn("m-0 text-lg font-semibold text-foreground")}
-          id="client-confirmation-heading"
-        >
-          Ready for client review
-        </h2>
-        <p className={cn("mt-1 max-w-2xl text-sm text-foreground-muted")}>
-          All chapters are confirmed. Ask the client to check that the brief
-          reflects their request.
-        </p>
-        <ShareForReviewFlow
-          clientContacts={clientContacts}
-          eventId={eventId}
-          isSending={sendReview.isPending}
-          onSend={async (emails) => {
-            const result = await sendReview.mutateAsync([...emails]);
-            const failedCount = result.failedRecipients.length;
-            const sentCount = result.sentCount;
-            if (failedCount === 0) {
-              feedback.success(
-                "Brief sent for client confirmation",
-                `Sent to ${sentCount} ${sentCount === 1 ? "client" : "clients"}.`,
-              );
-            } else if (sentCount > 0) {
-              feedback.warning(
-                "Brief sent to some clients",
-                `${sentCount} sent; ${failedCount} could not be sent.`,
-              );
-            } else {
-              feedback.errorMessage(
-                "Brief could not be sent",
-                `${failedCount} ${failedCount === 1 ? "client could" : "clients could"} not be sent the review link.`,
-              );
-            }
-            return result;
-          }}
-          subjectDescription="Choose who should receive a secure link to confirm this brief or request changes."
-          triggerClassName={cn("mt-4")}
-          triggerLabel={
-            latestVersionNumber > 0
-              ? "Send revised brief for confirmation"
-              : "Send brief for confirmation"
+      <section aria-labelledby="client-confirmation-heading">
+        <ActionBanner
+          actions={
+            <ShareForReviewFlow
+              clientContacts={clientContacts}
+              eventId={eventId}
+              isSending={sendReview.isPending}
+              onSend={async (emails) => {
+                const result = await sendReview.mutateAsync([...emails]);
+                const failedCount = result.failedRecipients.length;
+                const sentCount = result.sentCount;
+                if (failedCount === 0) {
+                  feedback.success(
+                    "Brief sent for client confirmation",
+                    `Sent to ${sentCount} ${sentCount === 1 ? "client" : "clients"}.`,
+                  );
+                } else if (sentCount > 0) {
+                  feedback.warning(
+                    "Brief sent to some clients",
+                    `${sentCount} sent; ${failedCount} could not be sent.`,
+                  );
+                } else {
+                  feedback.errorMessage(
+                    "Brief could not be sent",
+                    `${failedCount} ${failedCount === 1 ? "client could" : "clients could"} not be sent the review link.`,
+                  );
+                }
+                return result;
+              }}
+              subjectDescription="Choose who should receive a secure link to confirm this brief or request changes."
+              triggerLabel={
+                latestVersionNumber > 0
+                  ? "Send revised brief for confirmation"
+                  : "Send brief for confirmation"
+              }
+            />
           }
+          description="All chapters are confirmed. Ask the client to check that the brief reflects their request."
+          eyebrow="Next step"
+          illustration={<DocumentHandoffIllustration />}
+          title="Ready for client review"
+          titleId="client-confirmation-heading"
         />
       </section>
     </div>

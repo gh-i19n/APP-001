@@ -30,14 +30,21 @@ function PopoverTrigger({
   );
 }
 
+interface PopoverContentProperties extends React.ComponentProps<
+  typeof PopoverPrimitive.Content
+> {
+  portalContainer?: HTMLElement | null;
+}
+
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  portalContainer,
   ...properties
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: PopoverContentProperties) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={portalContainer ?? undefined}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

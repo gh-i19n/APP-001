@@ -3,7 +3,7 @@ package org.i19n.eventorch.modules.event.planning.application.extraction.export;
 import java.util.List;
 
 /**
- * Renderer-agnostic document: a branded cover followed by titled sections of
+ * Renderer-agnostic document: a compact title block followed by titled sections of
  * field rows, paragraphs, and bullet lists. Both renderers consume this with
  * the same primitives they use for the Big Idea blueprint, so every exported
  * document shares one rendering engine.

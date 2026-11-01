@@ -17,7 +17,6 @@ import {
 import { feedback } from "@/infrastructure/services/feedback";
 import { useSession } from "@/infrastructure/session/index";
 import { canEventAction } from "@eventorch/api/access/event-authorization";
-import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
 import { EmptyState } from "@eventorch/ui/components/empty-state";
@@ -36,6 +35,7 @@ import {
 } from "@eventorch/ui/components/select-control";
 import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { TextAreaInput } from "@eventorch/ui/components/form-controls";
+import { TeamMemberAddIllustration } from "@eventorch/ui/illustrations/team-member-add-illustration";
 import { useState } from "react";
 
 interface InternalReviewStepProps {
@@ -366,7 +366,7 @@ export function InternalReviewStep({
                 <EmptyState
                   align="center"
                   className="border-0 p-0 text-foreground-muted md:p-0"
-                  icon={<Icon name="People" size={20} />}
+                  illustration={<TeamMemberAddIllustration />}
                   title="Add a teammate to review"
                   description="A different event team member must review this package before it goes to the client. Add them to this event to continue."
                   actions={

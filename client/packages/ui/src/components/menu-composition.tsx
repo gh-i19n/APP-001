@@ -50,26 +50,55 @@ export function ActionMenuContent({
   );
 }
 
-/** Menu action with an optional icon and a standard destructive treatment. */
+type ActionMenuItemProperties = Omit<
+  React.ComponentProps<typeof DropdownMenuItem>,
+  "asChild" | "children"
+> &
+  (
+    | {
+        readonly asChild: true;
+        readonly children: React.ReactElement;
+        readonly icon?: never;
+        readonly destructive?: boolean;
+      }
+    | {
+        readonly asChild?: false;
+        readonly children?: ReactNode;
+        readonly icon?: ReactNode;
+        readonly destructive?: boolean;
+      }
+  );
+
+/**
+ * Menu action with an optional icon and a standard destructive treatment.
+ * In `asChild` mode, the caller supplies one complete interactive element.
+ */
 export function ActionMenuItem({
   className,
   children,
   icon,
   destructive = false,
   variant,
+  asChild = false,
   ...properties
-}: React.ComponentProps<typeof DropdownMenuItem> & {
-  readonly icon?: ReactNode;
-  readonly destructive?: boolean;
-}) {
+}: ActionMenuItemProperties) {
+  const content = asChild ? (
+    children
+  ) : (
+    <>
+      {icon ? <span aria-hidden="true">{icon}</span> : null}
+      {children}
+    </>
+  );
+
   return (
     <DropdownMenuItem
       className={cn("min-h-9 gap-2", className)}
+      asChild={asChild}
       {...properties}
       variant={destructive ? "destructive" : variant}
     >
-      {icon ? <span aria-hidden="true">{icon}</span> : null}
-      {children}
+      {content}
     </DropdownMenuItem>
   );
 }

@@ -4,6 +4,8 @@ Date: 31 October 2026. Branch: `vendor-portal`.
 
 ## Delivered journey
 
+Home page update (31 October 2026): `/` now serves the existing public Brief Builder page and its metadata. `/brief-builder` remains available. This supersedes the review's initial decision to keep `/` pointing to the event catalog.
+
 `/brief-builder` accepts an event description without authentication. The author can generate a draft or start from a manual template, edit four chapters, adopt suggestions, request refinements, compare and apply or dismiss proposals, restore a saved revision, cancel generation, delete a draft, and copy or export TXT/PDF/DOCX. Saved revisions survive refresh in the same browser.
 
 Supported corporate briefs can continue through login or registration, select an authorized planner workspace, and explicitly create an event from the selected saved revision. No event is created by a GET or by generation. Other event types remain editable and exportable. Structured import retains the generated source, origin/disposition metadata, assumptions, and ordinary planner/client confirmation requirements.

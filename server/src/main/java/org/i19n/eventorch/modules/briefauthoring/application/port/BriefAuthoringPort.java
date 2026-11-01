@@ -8,5 +8,5 @@ public interface BriefAuthoringPort {
     boolean available();
     String provider();
     String model();
-    List<Proposal> generate(String intent, String instruction, BriefContent current);
+    List<Proposal> generate(String intent, String instruction, BriefContent current, boolean initial);
 }

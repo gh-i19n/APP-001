@@ -29,7 +29,7 @@ public class BriefDraftService {
     private final JsonMapper mapper = JsonMapper.builder().build();
     @Value("${eventorch.brief-builder.session-daily-limit:10}") private int sessionLimit;
     @Value("${eventorch.brief-builder.global-daily-limit:100}") private int globalLimit;
-    public record Definition(String key, int chapter, String label) {}
+    public record Definition(String key, int chapter, String label, String guidance) {}
     public record AttemptView(UUID id, String status, boolean active, boolean applied, String errorCode, String message, BriefContent proposal) {}
     public record RevisionView(int revision, Instant createdAt) {}
     public record View(UUID id, String intent, String lifecycle, int revision, Instant expiresAt,
@@ -169,7 +169,7 @@ public class BriefDraftService {
     private void requireRevision(BriefDraftStore.Draft draft, int revision) {
         if (draft.revision() != revision) throw new BriefDraftProblem(CONFLICT, "A newer revision is saved. Reload before applying your changes.");
     }
-    public BriefContent read(String json) { return mapper.readValue(json, BriefContent.class); }
+    public BriefContent read(String json) { return mapper.readValue(json, BriefContent.class).upgraded(); }
     public String json(BriefContent content) { return mapper.writeValueAsString(content); }
     private BriefContent current(BriefDraftStore.Draft draft) {
         return store.revision(draft.id(), draft.revision()).map(r -> read(r.contentJson())).orElse(BriefContent.blank(draft.intent()));
@@ -180,7 +180,7 @@ public class BriefDraftService {
             a.status().equals("SUCCEEDED") && !a.applied() && a.candidateJson() != null ? read(a.candidateJson()) : null)).orElse(null);
         return new View(draft.id(), draft.intent(), draft.lifecycle(), draft.revision(), draft.expiresAt(), content,
             BriefPlanningEligibility.evaluate(content == null ? BriefContent.blank(draft.intent()) : content, draft.intent()), attempt,
-            Arrays.stream(BriefField.values()).map(f -> new Definition(f.key, f.chapter, f.label)).toList(),
+            Arrays.stream(BriefField.values()).map(f -> new Definition(f.key, f.chapter, f.label, f.guidance)).toList(),
             store.revisions(draft.id()).stream().map(r -> new RevisionView(r.revision(), r.createdAt())).toList(), generator.available());
     }
     private BriefContent applyEdits(BriefContent current, List<Edit> edits) {
@@ -202,10 +202,10 @@ public class BriefDraftService {
                 fields.put(edit.key(), new Field(edit.key(), value, disposition == Disposition.PROPOSED ? disposition : Disposition.ADOPTED, prior.origin(), prior.evidence()));
             } else fields.put(edit.key(), prior);
         }
-        return new BriefContent("event-brief-v1", List.copyOf(fields.values()));
+        return new BriefContent(CURRENT_SCHEMA, List.copyOf(fields.values()));
     }
     public void validate(BriefContent content) {
-        if (!"event-brief-v1".equals(content.schemaVersion()) || content.fields().size() != BriefField.values().length)
+        if (!CURRENT_SCHEMA.equals(content.schemaVersion()) || content.fields().size() != BriefField.values().length)
             throw new BriefDraftProblem(INVALID_INPUT, "The generated brief did not match the standard format. Retry or edit a manual template.");
         Set<String> keys = new HashSet<>();
         for (Field field : content.fields()) {
@@ -252,7 +252,8 @@ public class BriefDraftService {
             }
             if (!generator.available()) throw new BriefDraftProblem(UNAVAILABLE, "Brief generation is unavailable. Your description is saved. Try again later or start with a manual template.");
             BriefContent base = current(draft);
-            List<BriefAuthoringPort.Proposal> proposals = generator.generate(draft.intent(), attempt.instruction(), base);
+            boolean initial = attempt.baseRevision() == 0;
+            List<BriefAuthoringPort.Proposal> proposals = generator.generate(draft.intent(), attempt.instruction(), base, initial);
             store.stage(attempt.id(), generator.provider(), generator.model());
             Map<String, BriefAuthoringPort.Proposal> changes = new HashMap<>();
             for (var p : proposals) {
@@ -260,23 +261,36 @@ public class BriefDraftService {
                 if (changes.put(p.key(), p) != null || (p.value() != null && p.value().length() > 2000)) throw new BriefDraftProblem(INVALID_INPUT, "Generation returned invalid fields. Your saved brief is unchanged.");
             }
             if (changes.isEmpty()) throw new BriefDraftProblem(INVALID_INPUT, "No usable brief content was generated. Try again or edit a manual template.");
+            if (initial && changes.size() != BriefField.values().length)
+                throw new BriefDraftProblem(INVALID_INPUT, "The provider returned an incomplete brief outline. Try again or use a manual template; your description is saved.");
             String supplied = draft.intent() + "\n" + attempt.instruction();
             List<Field> fields = base.fields().stream().map(prior -> {
                 var p = changes.get(prior.key());
-                if (p == null || p.value() == null || p.value().isBlank() || Objects.equals(prior.value(), p.value())) return prior;
-                boolean explicit = p.evidence() != null && !p.evidence().isBlank() && supplied.contains(p.evidence()) && p.evidence().toLowerCase(Locale.ROOT).contains(p.value().toLowerCase(Locale.ROOT));
-                Field field = new Field(p.key(), p.value().strip(), explicit ? Disposition.PROVIDED : Disposition.PROPOSED,
+                if (p == null) return prior;
+                String value = p.value() == null || p.value().isBlank() ? null : p.value().strip();
+                if (Objects.equals(prior.value(), value)) return prior;
+                BriefField key = BriefField.fromKey(prior.key());
+                if (!initial && (prior.usable() || prior.disposition() == Disposition.NOT_APPLICABLE)
+                    && !key.referencedBy(attempt.instruction())) return prior;
+                if (value == null) return new Field(p.key(), null, Disposition.UNKNOWN, Origin.AI_SUGGESTION, null);
+                boolean explicit = BriefSourceEvidence.supports(key, value, p.evidence(), supplied);
+                if (key.requiresSourceEvidence() && !explicit)
+                    return new Field(p.key(), null, Disposition.UNKNOWN, Origin.AI_SUGGESTION, null);
+                Field field = new Field(p.key(), value, explicit ? Disposition.PROVIDED : Disposition.PROPOSED,
                     explicit ? Origin.USER_INPUT : Origin.AI_SUGGESTION, explicit ? p.evidence() : null);
                 try { validateField(BriefField.fromKey(field.key()), field); return field; }
-                catch (BriefDraftProblem invalid) { return new Field(field.key(), null, Disposition.UNKNOWN, field.origin(), "Generated value could not be validated; refer to the original description."); }
+                catch (BriefDraftProblem invalid) { return new Field(field.key(), null, Disposition.UNKNOWN, field.origin(), null); }
             }).toList();
-            BriefContent prepared = new BriefContent("event-brief-v1", fields);
-            String start = prepared.supplied(BriefField.START_DATE), end = prepared.supplied(BriefField.END_DATE);
-            if (start != null && end != null && LocalDate.parse(end).isBefore(LocalDate.parse(start))) {
-                fields = fields.stream().map(f -> f.key().equals(BriefField.END_DATE.key) ? new Field(f.key(), null, Disposition.UNKNOWN, f.origin(), "The proposed end date preceded the start date.") : f).toList();
-            }
-            final BriefContent candidate = new BriefContent("event-brief-v1", fields);
+            final BriefContent candidate = new BriefContent(CURRENT_SCHEMA, fields);
             validate(candidate);
+            if (!initial && candidate.fields().equals(base.fields()))
+                throw new BriefDraftProblem(INVALID_INPUT, "No changes were proposed. Name the field you want to change, or supply a new detail. Your saved revision is unchanged.");
+            if (initial) {
+                var incomplete = BriefGenerationRequirements.incomplete(candidate);
+                if (!incomplete.isEmpty()) throw new BriefDraftProblem(INVALID_INPUT,
+                    "The draft needs more detail in " + String.join(", ", incomplete.stream().limit(3).toList())
+                        + ". Try generation again or continue with a manual template. Your saved description is safe.");
+            }
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 var currentDraft = store.find(attempt.draftId(), true).orElse(null);
                 var currentAttempt = store.attempt(attempt.draftId(), attempt.id()).orElse(null);
@@ -284,7 +298,6 @@ public class BriefDraftService {
                 if (currentDraft == null || !currentDraft.lifecycle().equals("ACTIVE") || !currentDraft.expiresAt().isAfter(Instant.now()) || currentDraft.revision() != attempt.baseRevision()) {
                     store.finish(attempt.id(), "SUPERSEDED", null, "REVISION_CHANGED", "The brief changed during generation. Your latest saved revision is unchanged.", false); return;
                 }
-                boolean initial = attempt.baseRevision() == 0;
                 if (initial) store.saveRevision(attempt.draftId(), 0, json(candidate));
                 store.finish(attempt.id(), "SUCCEEDED", initial ? null : json(candidate), null,
                     initial ? "Your draft brief is ready to review." : "Review the suggested changes before applying them.", initial);

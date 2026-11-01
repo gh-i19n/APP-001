@@ -32,6 +32,7 @@ public class BriefAttemptProcessor {
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public void process(Attempt attempt) {
+        String step = "reading the saved source";
         try {
             if (!store.actorCanPublish(attempt)) throw new BriefAnalysisFailure("FORBIDDEN", "Your access changed. Ask a lead planner to retry this brief.", false);
             var source = store.source(attempt.documentId(),attempt.eventId()).orElseThrow();
@@ -48,12 +49,16 @@ public class BriefAttemptProcessor {
             publisher.requireResolvedIdentity(attempt.documentId(),attempt.identityChoice());
             var authored = store.authoringSnapshot(attempt.documentId());
             if (authored.isEmpty()) store.stage(attempt.id(),"ANALYZING",provider.providerName(),provider.modelName());
+            step = authored.isPresent() ? "mapping the authored brief" : "analyzing the brief";
             BriefAnalysisPipeline.BriefAnalysisResult result = authored.isPresent()
                 ? generatedBriefs.map(authored.get())
                 : pipeline.analyze(new BriefAnalysisPipeline.BriefAnalysisRequest(text,source.fileId()==null?"PASTED":"UPLOADED"));
             store.candidate(attempt.id(),mapper.writeValueAsString(result));
-            store.stage(attempt.id(),"VALIDATING",authored.isPresent()?"structured-authoring":provider.providerName(),authored.isPresent()?"event-brief-v1":provider.modelName());
+            store.stage(attempt.id(),"VALIDATING",authored.isPresent()?"structured-authoring":provider.providerName(),
+                authored.isPresent()?generatedBriefs.snapshot(authored.get()).content().schemaVersion():provider.modelName());
+            step = "validating the event details";
             var compiled = authored.isPresent() ? compiler.compileAuthored(result,text) : compiler.compile(result,text);
+            step = "saving the planning details";
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 store.lockEvent(attempt.eventId(),attempt.organizationId());
                 var current = store.find(attempt.id()).orElseThrow();
@@ -84,8 +89,12 @@ public class BriefAttemptProcessor {
         } catch (BriefFileExtractionService.UnsupportedBriefFileException e) {
             store.finish(attempt.id(),"NEEDS_INPUT","UNREADABLE_SOURCE",e.getMessage());
         } catch (Exception e) {
-            log.warn("brief_attempt_failed attempt={} exception={}",attempt.id(),e.getClass().getSimpleName());
-            store.finish(attempt.id(),"FAILED_RETRYABLE","PROCESSING_FAILED","We could not finish processing this brief. Your source is saved; retry to continue.");
+            // Log locations without exception messages that may contain private brief data.
+            log.warn("brief_attempt_failed attempt={} step={} exception={} locations={}",
+                attempt.id(),step,e.getClass().getSimpleName(),java.util.Arrays.toString(e.getStackTrace()));
+            store.finish(attempt.id(),"FAILED_RETRYABLE","PROCESSING_FAILED",
+                "A server error occurred while " + step + ". Your source is saved, but the Brief Understanding was not updated. "
+                    + "Retry the saved source; you do not need to upload it again. If it fails again, contact support with reference " + attempt.id() + ".");
         }
     }
     private boolean hasSavedText(Attempt a) {

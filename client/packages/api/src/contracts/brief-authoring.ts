@@ -14,7 +14,7 @@ export interface AuthoredBriefField {
   readonly evidence: string | null;
 }
 export interface AuthoredBriefContent {
-  readonly schemaVersion: "event-brief-v1";
+  readonly schemaVersion: "event-brief-v1" | "event-brief-v2";
   readonly fields: readonly AuthoredBriefField[];
 }
 export interface BriefDraftView {
@@ -49,6 +49,7 @@ export interface BriefDraftView {
     readonly key: string;
     readonly chapter: number;
     readonly label: string;
+    readonly guidance?: string;
   }[];
   readonly history: readonly {
     readonly revision: number;

@@ -21,6 +21,7 @@ import {
 } from "../../primitives/select";
 import { Textarea } from "../../primitives/textarea";
 import { PasswordInput } from "../password-input";
+import { ComboboxControl } from "../combobox-control";
 import { DatePicker } from "./date-picker/index";
 
 interface FormFieldProps {
@@ -141,6 +142,27 @@ export function FormField({
 
           const fieldContent = (() => {
             switch (type) {
+              case "combobox":
+                return (
+                  <ComboboxControl
+                    id={name}
+                    name={field.name}
+                    label={label ?? name}
+                    value={field.value == null ? "" : String(field.value)}
+                    options={options}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    triggerRef={field.ref}
+                    placeholder={placeholder}
+                    disabled={disabled}
+                    readOnly={readOnly}
+                    required={required}
+                    invalid={Boolean(error)}
+                    describedBy={describedBy}
+                    clearable={!required}
+                  />
+                );
+
               case "textarea":
                 return (
                   <Textarea

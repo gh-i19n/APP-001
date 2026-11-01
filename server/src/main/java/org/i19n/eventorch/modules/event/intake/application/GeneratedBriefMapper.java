@@ -15,7 +15,10 @@ import java.util.*;
 @Component
 public class GeneratedBriefMapper {
     private final JsonMapper mapper = JsonMapper.builder().build();
-    public Snapshot snapshot(String json) { return mapper.readValue(json, Snapshot.class); }
+    public Snapshot snapshot(String json) {
+        Snapshot stored = mapper.readValue(json, Snapshot.class);
+        return new Snapshot(stored.id(), stored.revision(), stored.intent(), stored.content().upgraded());
+    }
     public String serialize(Snapshot snapshot) { return mapper.writeValueAsString(snapshot); }
     public BriefAnalysisResult map(String json) {
         Snapshot snapshot = snapshot(json);
@@ -30,6 +33,11 @@ public class GeneratedBriefMapper {
                 continue;
             }
             String value = field.value();
+            if (key.planningPath == null) {
+                assumptions.add(new CorporateEventNormalization.AssumptionItem(key.label + ": " + value,
+                    "Additional authored brief context (" + BriefContent.sourceLabel(field) + "); retained for planner review alongside the full source document."));
+                continue;
+            }
             if (key == BriefField.END_DATE && snapshot.content().supplied(BriefField.START_DATE) == null) {
                 assumptions.add(new CorporateEventNormalization.AssumptionItem("End date supplied by author: " + value, "No start date has been decided. The end date has not been projected as an event start date."));
                 continue;
@@ -39,7 +47,7 @@ public class GeneratedBriefMapper {
             Object typed = switch (key) {
                 case ONSITE_COUNT, ONLINE_COUNT -> Integer.valueOf(value);
                 case BUDGET -> new BigDecimal(value);
-                case EXPERIENCE, INCLUSIONS, EXCLUSIONS, DELIVERABLES -> value.lines().filter(s -> !s.isBlank()).toList();
+                case BRANDING, INCLUSIONS, EXCLUSIONS, DELIVERABLES -> value.lines().filter(s -> !s.isBlank()).toList();
                 default -> value;
             };
             if (key == BriefField.START_DATE || key == BriefField.END_DATE) dates.add(value);

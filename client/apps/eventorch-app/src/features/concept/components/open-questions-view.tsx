@@ -19,6 +19,7 @@ import { EmptyState } from "@eventorch/ui/components/empty-state";
 import { NumericText } from "@eventorch/ui/components/numeric-text";
 import { PageContainer } from "@eventorch/ui/components/page-container";
 import { PageHeader } from "@eventorch/ui/components/page-header";
+import { EmptyReviewQueueIllustration } from "@eventorch/ui/illustrations/empty-review-queue-illustration";
 import { cn } from "@eventorch/ui/lib/utils";
 import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { useParams } from "next/navigation";
@@ -273,7 +274,7 @@ export function OpenQuestionsView() {
           ) : questions.length === 0 ? (
             <EmptyState
               className={cn("min-h-96 bg-surface border border-border")}
-              icon={<Icon name="TickCircle" size={20} />}
+              illustration={<EmptyReviewQueueIllustration completed />}
               title="No brief contradictions"
               description="When a newly uploaded brief conflicts with the current event understanding, the difference will appear here with its source context."
               actions={

@@ -53,7 +53,7 @@ export function BriefDocumentEditor({
       label="Event brief chapters"
       className="flex flex-col gap-6"
     >
-      <WorkspaceTabList className="grid h-auto w-full grid-cols-2 justify-start sm:flex">
+      <WorkspaceTabList className="sticky top-0 z-20 -mx-5 grid h-auto w-auto max-w-none grid-cols-2 self-stretch bg-surface/95 px-5 py-2 backdrop-blur-sm sm:-mx-7 sm:grid-cols-4 sm:px-7">
         {BRIEF_CHAPTERS.map((chapter) => (
           <WorkspaceTab key={chapter.id} value={String(chapter.id)}>
             {chapter.shortTitle}
@@ -82,6 +82,11 @@ export function BriefDocumentEditor({
                     key={field.key}
                     label={definition.label}
                     htmlFor={id}
+                    description={
+                      definition.guidance ? (
+                        <span id={`${id}-guidance`}>{definition.guidance}</span>
+                      ) : undefined
+                    }
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill
@@ -112,7 +117,14 @@ export function BriefDocumentEditor({
                             : "UNKNOWN",
                         })
                       }
-                      rows={field.value && field.value.length > 100 ? 3 : 2}
+                      rows={Math.min(
+                        12,
+                        Math.max(
+                          3,
+                          field.value?.split("\n").length ?? 0,
+                          Math.ceil((field.value?.length ?? 0) / 90),
+                        ),
+                      )}
                       maxLength={2000}
                       disabled={disabled}
                       placeholder={
@@ -120,7 +132,11 @@ export function BriefDocumentEditor({
                           ? "Not applicable"
                           : "Not decided yet — add a detail when you know it"
                       }
-                      aria-describedby={`${id}-origin`}
+                      aria-describedby={
+                        definition.guidance
+                          ? `${id}-guidance ${id}-origin`
+                          : `${id}-origin`
+                      }
                     />
                     <div
                       id={`${id}-origin`}

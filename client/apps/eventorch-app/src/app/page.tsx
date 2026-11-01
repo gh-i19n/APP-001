@@ -1,5 +1,1 @@
-import { redirect } from "next/navigation";
-
-export default function RootPage() {
-  redirect("/events");
-}
+export { default, metadata } from "./brief-builder/page";

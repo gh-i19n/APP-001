@@ -188,6 +188,9 @@ export function BriefView() {
         >
           <BriefUnderstandingReviewPanel
             allChaptersConfirmed={readyToShare}
+            awaitingClientReview={
+              understandingQuery.data.status === "UNDER_REVIEW"
+            }
             clientContacts={snapshotQuery.data?.overview.clientContacts ?? []}
             alreadyConfirmed={understandingQuery.data.status === "CONFIRMED"}
             eventId={eventId}

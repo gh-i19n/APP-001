@@ -82,6 +82,8 @@ export {
   IconInfoCircle as InfoCircle,
   IconInfoCircle as InfoIcon,
   IconLayoutDashboard as LayoutDashboard,
+  IconLayoutSidebarLeftCollapse as SidebarCollapse,
+  IconLayoutSidebarLeftExpand as SidebarExpand,
   IconLoader2 as Loader,
   IconLoader2 as Loader2,
   IconMapPin as Location,
