@@ -14,7 +14,7 @@ import org.i19n.eventorch.modules.identity.infrastructure.OrganizationRepository
 import org.i19n.eventorch.shared.TenantContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.nio.charset.StandardCharsets;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.*;
 import static org.i19n.eventorch.modules.briefauthoring.application.BriefDraftProblem.Code.*;
 
@@ -28,10 +28,10 @@ public class ImportGeneratedBriefService {
     private final EventPermissions permissions;
     private final BriefAttemptService intake;
     private final BriefAttemptStore sources;
-    private final GeneratedBriefMapper mapper;
     private final OrganizationRepository organizations;
     private final TenantContext tenant;
     private final jakarta.persistence.EntityManager entityManager;
+    private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Transactional
     public BriefAttemptService.Status importDraft(String capability, UUID id, int revision, UUID key) {
@@ -49,14 +49,17 @@ public class ImportGeneratedBriefService {
         if (!"PLANNER_ORG".equals(organization.getOrgType()))
             throw new BriefDraftProblem(FORBIDDEN, "Choose a planner workspace to create this event. You can still edit and download the brief.");
         var snapshot = drafts.handoff(capability, id, revision);
+        // Hand off the same saved document the author can download. The ordinary intake
+        // worker owns file reading, analysis, compilation and publication for every source.
+        var document = exports.export(snapshot, "docx");
         String name = Optional.ofNullable(snapshot.content().supplied(BriefField.EVENT_NAME)).orElse("New event");
         var event = events.createEvent(new CreateEventCommand(name, null, EventType.CORPORATE_EVENT,
             null, null, null, null, null, null, null, null, null, null, null, null, true));
         entityManager.flush();
         if (!permissions.canEventAction(event.getId().toString(), "EDIT_CONCEPT")) throw new BriefDraftProblem(FORBIDDEN, "You cannot add a brief to this event.");
-        String text = new String(exports.export(snapshot, "txt").bytes(), StandardCharsets.UTF_8);
-        var receipt = intake.submit(event.getId().toString(), key, "", new UploadedFile("generated-event-brief.txt", "text/plain", text.getBytes(StandardCharsets.UTF_8)));
-        sources.attachAuthoringSnapshot(receipt.documentId(), mapper.serialize(snapshot), revision, text);
+        var receipt = intake.submit(event.getId().toString(), key, "", new UploadedFile(
+            "event-brief-r" + revision + "." + document.extension(), document.contentType(), document.bytes()));
+        sources.attachAuthoringSnapshot(receipt.documentId(), mapper.writeValueAsString(snapshot), revision);
         draftStore.convert(new BriefDraftStore.Conversion(id, revision, tenant.getOrganizationId(), tenant.getUserId(), key,
             event.getId(), receipt.documentId(), receipt.id()));
         return receipt;

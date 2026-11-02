@@ -20,7 +20,8 @@ public class BriefDraftController {
     private final BriefDraftService service;
     private final BriefDraftExportPort exports;
     public record Create(@NotBlank @Size(min=10,max=4000) String intent, boolean manual) {}
-    public record Generate(@Min(0) int revision, @NotBlank @Size(max=4000) String instruction) {}
+    // Empty instructions retry a failed first generation; the service guards that state.
+    public record Generate(@Min(0) int revision, @NotNull @Size(max=4000) String instruction) {}
     public record Edit(@NotBlank String key, @Size(max=2000) String value, Disposition disposition) {}
     public record Save(@Min(0) int revision, @Size(max=64) List<@Valid Edit> edits, Integer restoreRevision, UUID proposalId) {}
 

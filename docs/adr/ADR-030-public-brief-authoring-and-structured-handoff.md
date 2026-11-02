@@ -4,6 +4,8 @@
 
 Implemented on 31 October 2026 following the user's instruction to proceed. This records an implementation decision, not production release approval.
 
+The direct structured handoff mechanism is superseded by [ADR-033](ADR-033-unified-brief-understanding-intake.md) on 1 November 2026. Generated documents now use the complete upload/analysis engine.
+
 ## Context
 
 Eventorch previously required an authenticated planner to bring an existing brief into an event. Authors also need a way to describe an event, draft a standard brief, resolve unknown details, and export it before they have a planner account. The authoring scope includes social events; the existing planning product supports corporate events.
@@ -18,7 +20,7 @@ Eventorch previously required an authenticated planner to bring an existing brie
 - Reuse shared UI compositions, with a product-neutral `PromptComposer` for multiline prompt entry. Keep eligibility, document editing, and workspace decisions in the feature.
 - Require authentication, a planner organization, and existing event creation permission at handoff. The server decides corporate eligibility from author-supplied/adopted content, conservatively refusing ambiguous or social briefs.
 - Create the event, source-document record, durable intake attempt, and conversion binding in one database transaction. The generated text is downloadable and its canonical snapshot is retained. Replays resolve the same event for the authorized actor and organization.
-- Map accepted structured fields directly into the existing fact compiler and publication path. Do not run a second AI extraction over the generated document. Preserve proposals as assumptions, retain source provenance, and leave unknown values unknown. Normal planner chapter confirmation and client review still apply.
+- Original handoff decision (superseded by ADR-033): map accepted structured fields directly into the existing fact compiler and publication path without provider extraction. The current flow submits the saved exported DOCX to ordinary file reading, extraction/classification/normalization, compilation and publication. Source snapshots remain audit evidence; normal planner chapter confirmation and client review still apply.
 - Reuse the existing PDF and DOCX section renderers through one export service; do not introduce competing document renderers.
 
 ## Consequences

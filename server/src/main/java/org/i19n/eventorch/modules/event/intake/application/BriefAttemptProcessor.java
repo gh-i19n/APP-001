@@ -24,7 +24,6 @@ public class BriefAttemptProcessor {
     private final BriefAnalysisPipeline pipeline;
     private final CorporateEventAIPort provider;
     private final BriefFactCompiler compiler;
-    private final GeneratedBriefMapper generatedBriefs;
     private final BriefTitleResolver titles;
     private final BriefIngestionService publisher;
     private final EventCollaborationPort events;
@@ -47,17 +46,14 @@ public class BriefAttemptProcessor {
                 throw new BriefAnalysisFailure("UNREADABLE_SOURCE","No readable brief was found. Upload a text-based file or paste the brief (up to 150,000 characters).",false);
             store.saveText(source.id(),text,titles.fromText(text).orElse(null));
             publisher.requireResolvedIdentity(attempt.documentId(),attempt.identityChoice());
-            var authored = store.authoringSnapshot(attempt.documentId());
-            if (authored.isEmpty()) store.stage(attempt.id(),"ANALYZING",provider.providerName(),provider.modelName());
-            step = authored.isPresent() ? "mapping the authored brief" : "analyzing the brief";
-            BriefAnalysisPipeline.BriefAnalysisResult result = authored.isPresent()
-                ? generatedBriefs.map(authored.get())
-                : pipeline.analyze(new BriefAnalysisPipeline.BriefAnalysisRequest(text,source.fileId()==null?"PASTED":"UPLOADED"));
+            store.stage(attempt.id(),"ANALYZING",provider.providerName(),provider.modelName());
+            step = "analyzing the brief";
+            var result = pipeline.analyze(new BriefAnalysisPipeline.BriefAnalysisRequest(
+                text,source.fileId()==null?"PASTED":"UPLOADED"));
             store.candidate(attempt.id(),mapper.writeValueAsString(result));
-            store.stage(attempt.id(),"VALIDATING",authored.isPresent()?"structured-authoring":provider.providerName(),
-                authored.isPresent()?generatedBriefs.snapshot(authored.get()).content().schemaVersion():provider.modelName());
+            store.stage(attempt.id(),"VALIDATING",provider.providerName(),provider.modelName());
             step = "validating the event details";
-            var compiled = authored.isPresent() ? compiler.compileAuthored(result,text) : compiler.compile(result,text);
+            var compiled = compiler.compile(result,text);
             step = "saving the planning details";
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 store.lockEvent(attempt.eventId(),attempt.organizationId());

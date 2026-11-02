@@ -58,7 +58,8 @@ API_BASE="${API_BASE:-http://localhost:8080}"
 DB_USER="${DB_USER:-eventorch}"
 DB_NAME="${DB_NAME:-eventorch}"
 DB_CONTAINER="${DB_CONTAINER:-}"
-COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(basename "${REPO_ROOT}" | tr '[:upper:]' '[:lower:]')}"
+# Matches the explicit project name in compose.yml, regardless of checkout folder.
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-eventorch}"
 OWNER_EMAIL="${OWNER_EMAIL:-kinxly@gmail.com}"
 REVIEWER_EMAIL="${REVIEWER_EMAIL:-binaryart1.0@gmail.com}"
 CLIENT_APPROVER_EMAIL="${CLIENT_APPROVER_EMAIL:-seed.client.approver@example.com}"
@@ -181,7 +182,7 @@ run_psql() {
         PGPASSWORD="${PGPASSWORD:-eventorch_dev}" \
             psql -h localhost -p 5433 -U "${DB_USER}" -d "${DB_NAME}" "${psql_args[@]}"
     else
-        echo "error: no running postgres:16-alpine container and no psql on PATH." >&2
+        echo "error: no running Compose postgres service found for project '${COMPOSE_PROJECT_NAME}', and host psql is unavailable. Start the project database or set DB_CONTAINER to its running container name." >&2
         exit 1
     fi
 }

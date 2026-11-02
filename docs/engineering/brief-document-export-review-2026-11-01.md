@@ -1,31 +1,36 @@
-# Brief document export review
+# Brief document export redesign review
 
 1 November 2026
 
-## Delivered changes
+## Research basis
 
-Saved PDF, DOCX and copied text now use a clean document projection. Field origin and adoption labels, raw authoring prompts and authoring instructions are omitted. Actual assumptions, conflicts and unresolved information remain visible. Canonical revision JSON and structured planning snapshots retain their provenance and assertions.
+No universal corporate event brief or board-paper template was identified. The redesign follows shared guidance from institutional sources: state the event purpose and outcomes, audience, programme, success measures, resources, ownership and risks; make the opening useful to an executive reader; and clearly distinguish background, recommendations, financial implications, risk and decisions requiring approval.
 
-The existing section renderers now use a compact opening with content on the first page, neutral typography, numbered headings, consistent margins and running headers and page counts. PDF labels and long tokens wrap; long field values continue across pages. Short lists stay together where practical. Word uses native title/heading styles, native bullets, widow control and page fields. The generated text attached during planner handoff uses the same reader-facing projection.
+- [Simon Fraser University event brief guidance](https://www.sfu.ca/ceremonies/toolkit/conceptualization/event-brief.html)
+- [Institute of Directors Ireland board-paper preparation guidance](https://www.iodireland.ie/resources-media/media-hub/blog/template-board-paper-preparation)
 
-Dates and budgets receive readable formatting. Missing fields are grouped within each section as `Details to confirm`; fields explicitly marked not applicable are omitted. PDF fonts are bundled with their license for reproducible currency and extended Latin text rendering.
+## Design delivered
 
-See [ADR-032](../adr/ADR-032-professional-brief-document-exports.md).
+PDF and DOCX exports now use one structured projection of the saved brief. The first page identifies the organization and event, gives a purpose summary, flags key undecided facts, states the review focus, and lists the sections. Subsequent numbered sections cover objectives and measures, audience, programme, venue and logistics, scope, communications, production, budget, governance, risks, evaluation, assumptions and open decisions.
 
-## Verification evidence
+Repeated success measures, programme items, deliverables, milestones, risks and decisions render as readable tables with clear headers, alternate row shading and headers repeated after page breaks. Other content remains prose or lists. The Word export uses native headings, lists and tables. Both formats use A4, consistent margins, running page furniture and neutral typography.
+
+Saved content remains a draft for review. Missing facts are labelled for confirmation; proposed values remain identified as proposals; conflicts and unresolved decisions remain visible. Exports contain no AI-origin label or raw prompt. They do not invent board approval, spending authority or settled event details.
+
+## Verification
 
 | Check | Result |
 | --- | --- |
-| Backend main compilation and resources | Gradle `classes` passed using `java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain classes --no-daemon --console=plain`. The pre-existing dirty wrapper script was preserved. |
-| Saved Meridian revision 2 | Read the existing draft snapshot without modifying it and rendered it through `BriefDraftDocumentGateway` and the actual shared renderers. |
-| PDF visual review | All 5 pages rendered with Poppler and inspected. Compact opening, readable labels, neutral headings, lists and page furniture are present. |
-| Word visual review | Rendered the generated DOCX with the bundled `render_docx.py` and LibreOffice. Inspected all 4 final pages after adjusting spacing and short-list pagination. |
-| Content preservation | Compared every populated saved field with normalized PDF extraction, allowing date and number formatting. All matched. |
-| Export labels | PDF, DOCX XML and copied text contain no generated origin/adoption labels or AI suggestion annotations. |
-| PDF layout boundaries | Character bounding boxes stay within page margins for the saved brief, a 7-page long-content sample and a 3-page undecided template. Page counts match every footer. |
-| Long-content and glyph checks | Long titles, wrapped labels, an unbroken URL and multi-page paragraphs/lists retain end markers. Naira, euro and pound symbols, extended Latin names and the greater-than-or-equal symbol render and extract correctly. |
-| Word structure | Native title, heading, numbering and PAGE/NUMPAGES fields are present. |
-| Frontend copy feedback | Targeted ESLint passed for `brief-builder.tsx`. |
-| Diff review | `git diff --check` passed; existing unrelated work was preserved. |
+| Backend compilation | Gradle `classes` passed through `java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain classes --no-daemon --console=plain`. |
+| Saved event brief | Rendered Dangote Industries Limited's saved 2027 annual event brief revision 2 through the actual `BriefDraftDocumentGateway` and shared PDF/DOCX renderers. |
+| PDF visual review | All 16 A4 pages rendered with Poppler and inspected after the final pagination adjustment. Table continuation headers and page numbering were visible; no clipping was found. |
+| DOCX visual review | DOCX was converted to PDF with the bundled LibreOffice and all 15 pages were inspected. Native Word tables repeated their headers on continuation pages; no clipping was found. |
+| Content structure | Key event facts, purpose, review focus, section list, objectives, measures, programme, deliverables, risks and open decisions were present in both rendered formats. |
+| Provenance and approval | Exported files were checked to keep review status and undecided fields without AI-origin labels or invented approval. |
+| Diff hygiene | `git diff --check` passed. The pre-existing seed-script edit was left intact. |
 
-Temporary direct-render checks were used; no repository tests were added. No model generation, outbound message, migration, release or deployment was performed. The browser download flow and a new planner handoff were not exercised live; Eventorch was not listening on its frontend/backend ports during this review. This evidence covers generated document files and main-source compilation.
+The exact downloaded file was not overwritten. The two reviewed export artifacts were saved separately in the user's Downloads folder. No repository tests were added. The local browser download control was not re-run; generation was verified through the real document gateway and the resulting PDF and DOCX were independently rendered and inspected.
+
+## Mapping failure found during review
+
+The current authored brief failed while mapping its free-text accommodation requirements into a preferred-hotel field. The resulting partial object lacked the required room-count value. The accommodation text now remains planner-review context unless a specific hotel is supplied. A focused harness reproduced the saved snapshot failure before the change and passed after it; the saved source was then retried in Eventorch and reached `READY_FOR_REVIEW`. The four brief chapters remain unconfirmed.

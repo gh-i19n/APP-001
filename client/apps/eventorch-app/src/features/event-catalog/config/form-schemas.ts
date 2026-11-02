@@ -4,23 +4,13 @@ import type {
   FormSchemaGroup,
 } from "@/features/authentication/index";
 import { EVENT_TIMEZONE_OPTIONS } from "@/shared/timezone/timezone-options";
+import { EVENT_CURRENCY_OPTIONS } from "@/shared/currency/currency-options";
 import type { FieldType, Option } from "@eventorch/ui/types/form-field";
 
 export type { FieldSource, FormSchemaGroup };
+export { EVENT_CURRENCY_OPTIONS };
 
 type TextareaFieldNames = string;
-
-export const EVENT_CURRENCY_OPTIONS = [
-  { value: "GBP", label: "GBP — Pound sterling" },
-  { value: "USD", label: "USD — US dollar" },
-  { value: "EUR", label: "EUR — Euro" },
-  { value: "AED", label: "AED — UAE dirham" },
-  { value: "NGN", label: "NGN — Nigerian naira" },
-  { value: "KES", label: "KES — Kenyan shilling" },
-  { value: "SGD", label: "SGD — Singapore dollar" },
-  { value: "AUD", label: "AUD — Australian dollar" },
-  { value: "CAD", label: "CAD — Canadian dollar" },
-] as const;
 
 const TEXTAREA_FIELD_NAMES: ReadonlySet<TextareaFieldNames> = new Set([
   "description",

@@ -31,6 +31,6 @@ public interface BriefAttemptStore {
     void saveText(UUID documentId, String text, String documentTitle);
     boolean actorCanPublish(Attempt attempt);
     Optional<UUID> latestSource(UUID eventId);
-    default Optional<String> authoringSnapshot(UUID documentId) { return Optional.empty(); }
-    default void attachAuthoringSnapshot(UUID documentId, String json, int revision, String text) { throw new UnsupportedOperationException(); }
+    /** Retain authoring evidence without changing the saved file's reading/analysis state. */
+    void attachAuthoringSnapshot(UUID documentId, String json, int revision);
 }

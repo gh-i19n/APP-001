@@ -6,7 +6,6 @@ import { useSession } from "@/infrastructure/session/index";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
-import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
   ActionMenuRoot,
   ActionMenuContent,
@@ -20,15 +19,28 @@ import { toast } from "sonner";
 
 interface OrgSwitcherProps {
   /**
-   * Rendering surface. "bar" (default) is the light top-bar chip; "sidebar"
+   * Rendering surface. "bar" (default) is the top-bar organization identity; "sidebar"
    * is the full-width dark-panel trigger used in the event sidebar rail.
    */
   readonly variant?: "bar" | "sidebar";
 }
 
+function OrganizationIdentity({ name }: { readonly name: string }) {
+  return (
+    <>
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-surface-subtle text-foreground-muted">
+        <Icon name="Building2" size={15} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+        {name}
+      </span>
+    </>
+  );
+}
+
 /**
- * Switches the active organization. Hidden unless the identity belongs to more
- * than one org. On switch, the backend re-mints an org-pinned token pair; we
+ * Shows the active organization and allows switching when multiple memberships
+ * exist. On switch, the backend re-mints an org-pinned token pair; we
  * refresh the session and clear the react-query cache (queries are keyed on the
  * active org) before returning to the events list.
  */
@@ -77,14 +89,14 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
       );
     }
     return (
-      <StatusPill
-        variant="outline"
-        className="max-w-40 gap-1.5 px-2.5 py-1.5 text-foreground-muted"
+      <div
+        role="group"
         aria-label={`Active organization: ${activeName}`}
+        title={`Active organization: ${activeName}`}
+        className="flex h-10 max-w-56 min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5"
       >
-        <Icon name="Building2" size={14} className="shrink-0" />
-        <span className="truncate">{activeName}</span>
-      </StatusPill>
+        <OrganizationIdentity name={activeName} />
+      </div>
     );
   }
 
@@ -139,16 +151,11 @@ export function OrgSwitcher({ variant = "bar" }: OrgSwitcherProps = {}) {
             type="button"
             ariaLabel={`Active organization: ${activeName}. Switch organization`}
             isDisabled={switching}
-            className="max-w-40 gap-1.5 bg-surface-subtle px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-surface-hover"
+            className="h-10 max-w-56 min-w-0 justify-start gap-2 border-border bg-surface px-2.5 text-left text-foreground shadow-none hover:bg-surface-hover"
             size="sm"
-            variant="ghost"
+            variant="outline"
           >
-            <Icon
-              name="Building2"
-              size={14}
-              className="shrink-0 text-foreground-muted"
-            />
-            <span className="truncate">{activeName}</span>
+            <OrganizationIdentity name={activeName} />
             <Icon
               name={switching ? "Loader2" : "ChevronsUpDown"}
               size={14}

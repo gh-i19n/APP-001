@@ -77,7 +77,7 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
         return jdbc.query("""
             WITH next AS (SELECT id FROM eventorch.brief_intake_attempts WHERE status='RECEIVED'
               ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-            UPDATE eventorch.brief_intake_attempts a SET status=CASE WHEN EXISTS(SELECT 1 FROM eventorch.brief_documents d WHERE d.id=a.document_id AND d.source='GENERATED') THEN 'VALIDATING' ELSE 'READING' END,lease_until=now()+interval '25 minutes',updated_at=now()
+            UPDATE eventorch.brief_intake_attempts a SET status='READING',lease_until=now()+interval '25 minutes',updated_at=now()
             FROM next WHERE a.id=next.id RETURNING a.*
             """,ROW).stream().findFirst();
     }
@@ -86,12 +86,8 @@ public class BriefAttemptPersistence implements BriefAttemptStore {
     public void finish(UUID id,String status,String code,String message) { jdbc.update("UPDATE eventorch.brief_intake_attempts SET status=?,error_code=?,message=?,lease_until=null,updated_at=now() WHERE id=? AND status IN ('READING','ANALYZING','VALIDATING')",status,code,message,id); }
     public boolean textReady(UUID id) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT text_ready FROM eventorch.brief_documents WHERE id=?",Boolean.class,id)); }
     public void saveText(UUID doc,String text,String title) { jdbc.update("UPDATE eventorch.brief_documents SET raw_text=?,document_title=?,text_ready=true,updated_at=now() WHERE id=?",text,title,doc); }
-    public Optional<String> authoringSnapshot(UUID doc) {
-        return jdbc.query("SELECT authoring_snapshot FROM eventorch.brief_documents WHERE id=? AND source='GENERATED'",
-            (r,n) -> r.getString("authoring_snapshot"), doc).stream().filter(Objects::nonNull).findFirst();
-    }
-    public void attachAuthoringSnapshot(UUID doc, String json, int revision, String text) {
-        jdbc.update("UPDATE eventorch.brief_documents SET source='GENERATED',authoring_snapshot=?,authoring_revision=?,raw_text=?,text_ready=true WHERE id=?", json, revision, text, doc);
+    public void attachAuthoringSnapshot(UUID doc, String json, int revision) {
+        jdbc.update("UPDATE eventorch.brief_documents SET source='GENERATED',authoring_snapshot=?,authoring_revision=? WHERE id=?", json, revision, doc);
     }
     public boolean actorCanPublish(Attempt a) {
         if (!memberships.isMember(a.actorId(),a.organizationId())) return false;

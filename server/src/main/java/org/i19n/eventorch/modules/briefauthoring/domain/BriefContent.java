@@ -31,7 +31,19 @@ public record BriefContent(String schemaVersion, List<Field> fields) {
     }
     public Optional<Field> field(BriefField key) { return fields.stream().filter(f -> f.key().equals(key.key)).findFirst(); }
     public String supplied(BriefField key) { return field(key).filter(Field::usable).map(Field::value).orElse(null); }
-    public String title() { return field(BriefField.EVENT_NAME).map(Field::value).filter(v -> v != null && !v.isBlank()).orElse("Draft event brief"); }
+    public static String cleanTitle(String value) {
+        if (value == null) return null;
+        String name = value.replaceFirst("(?i)\\s*\\(working title\\)\\s*$", "").strip();
+        return name.isBlank() ? null : name;
+    }
+    /** Remove a legacy presentation suffix without rewriting stored revision history. */
+    public BriefContent withCleanTitle() {
+        return new BriefContent(schemaVersion, fields.stream().map(field ->
+            field.key().equals(BriefField.EVENT_NAME.key)
+                ? new Field(field.key(), cleanTitle(field.value()), field.disposition(), field.origin(), field.evidence())
+                : field).toList());
+    }
+    public String title() { return field(BriefField.EVENT_NAME).map(Field::value).map(BriefContent::cleanTitle).orElse("Draft event brief"); }
     public static BriefContent blank(String intent) {
         return new BriefContent(CURRENT_SCHEMA, Arrays.stream(BriefField.values()).map(key ->
             key == BriefField.PURPOSE && intent.length() <= 2000

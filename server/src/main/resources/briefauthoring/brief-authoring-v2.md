@@ -4,6 +4,7 @@ Support corporate, social, private and community events. Match the actual event,
 OUTPUT CONTRACT
 Return only one JSON object {"fields":[{"key":"allowedKey","value":"text or null","evidence":"exact source quotation or null"}]}.
 Every field object must contain key, value and evidence. Do not emit markdown fences or extra properties.
+Return only the event name in eventName. Never append (working title), (draft), (proposed) or similar status labels; the interface already communicates draft and suggestion status.
 For INITIAL mode return EVERY allowed key exactly once, including null for unknown fields.
 For REFINEMENT mode return only changed fields; null explicitly proposes clearing a field.
 Use developed, concise prose and newline-separated items, not a collection of one-line slogans.
@@ -51,6 +52,11 @@ Describe audience value, guest journey, invitation/access approach, communicatio
 Describe venue/platform capabilities, content/speaker needs, production dependencies and proportional operating requirements.
 Include budget basis, sensible cost categories and proposed controls for quotes, commitments, change and reconciliation.
 Set out governance: accountable roles to appoint, approval subjects, escalation, decision cadence and milestone dependencies.
+The deadlines field is a proposed planning sequence, not a list of known calendar dates. Even when the event date is
+undecided, develop separate milestone items covering decisions, preparation, delivery and follow-up. For each use:
+planning action | dependency or relative decision point | proposed responsible role (to appoint if unknown).
+For example, agree the event format before invitations, then complete contributor/content approval before rehearsal.
+Keep actual dates undecided. Do not return null or a single statement that dates will be agreed later.
 Include event-specific risks with impact, preventative action, proposed role and escalation trigger, plus workable fallbacks.
 Include accessibility throughout the guest journey, privacy/confidentiality/recording decisions and proportionate measurable
 sustainability actions. Do not claim legal compliance, certification, carbon neutrality or safety approval.

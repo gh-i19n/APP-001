@@ -4,6 +4,8 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDFont;
@@ -69,7 +71,8 @@ class PdfDocumentRenderer implements DocumentRenderer {
             Fonts fonts = new Fonts(doc);
             Ctx ctx = new Ctx(doc, fonts, model);
             ctx.newPage();
-            writeSectionsCover(ctx, model);
+            if (model.overview() == null) writeSectionsCover(ctx, model);
+            else { writeOverview(ctx, model); ctx.newPage(); }
             if (model.sections() != null && !model.sections().isEmpty()) {
                 writeSectionsBody(ctx, model);
             }
@@ -95,45 +98,167 @@ class PdfDocumentRenderer implements DocumentRenderer {
         ctx.y -= 8;
     }
 
+    private void writeOverview(Ctx ctx, ExportSectionsModel model) throws IOException {
+        var overview = model.overview();
+        sectionLines(ctx, wrap(overview.organization() == null ? "Event planning" : overview.organization(), ctx.f.bold, 11, CW), ctx.f.bold, 11, 16, C_INK, ML);
+        ctx.y -= 20;
+        ctx.text("EVENT BRIEF", ctx.f.regular, 10, C_INK3, ML, ctx.y);
+        ctx.y -= 24;
+        sectionLines(ctx, wrap(overview.title(), ctx.f.bold, 26, CW), ctx.f.bold, 26, 33, C_INK, ML);
+        ctx.y -= 3;
+        sectionLines(ctx, wrap(model.eventCode() + "  /  " + model.statusChip(), ctx.f.regular, 10, CW), ctx.f.regular, 10, 15, C_INK3, ML);
+        ctx.y -= 20;
+        ctx.text("Purpose", ctx.f.bold, 11, C_INK, ML, ctx.y); ctx.y -= 20;
+        sectionLines(ctx, wrap(overview.purpose(), ctx.f.regular, 11, CW), ctx.f.regular, 11, 16, C_INK3, ML);
+        ctx.y -= 18;
+        for (int i = 0; i < overview.facts().size(); i += 2) {
+            float height = 0;
+            for (int j = i; j < Math.min(i + 2, overview.facts().size()); j++)
+                height = Math.max(height, 38 + wrap(overview.facts().get(j).value(), ctx.f.bold, 10, CW / 2 - 30).size() * 14);
+            ctx.ensureSpace(height);
+            ctx.rect(ML, ctx.y - height + 12, CW, height, new Color(0xF1, 0xF3, 0xF4));
+            for (int j = i; j < Math.min(i + 2, overview.facts().size()); j++) {
+                var fact = overview.facts().get(j); float x = ML + 14 + (j - i) * CW / 2;
+                ctx.text(fact.label(), ctx.f.regular, 9, C_INK3, x, ctx.y - 5);
+                float y = ctx.y - 25;
+                for (String line : wrap(fact.value(), ctx.f.bold, 10, CW / 2 - 30)) { ctx.text(line, ctx.f.bold, 10, C_INK, x, y); y -= 14; }
+            }
+            ctx.y -= height;
+        }
+        ctx.y -= 24;
+        ctx.ensureSpace(70);
+        ctx.text("Review focus", ctx.f.bold, 11, C_INK, ML, ctx.y); ctx.y -= 19;
+        sectionLines(ctx, wrap(overview.reviewFocus(), ctx.f.regular, 10.5f, CW), ctx.f.regular, 10.5f, 15, C_INK3, ML);
+        ctx.y -= 20;
+        ctx.ensureSpace(135);
+        ctx.text("In this brief", ctx.f.bold, 11, C_INK, ML, ctx.y); ctx.y -= 20;
+        int half = (model.sections().size() + 1) / 2;
+        float top = ctx.y;
+        for (int i = 0; i < model.sections().size(); i++) {
+            if (i == half) ctx.y = top;
+            float x = ML + (i >= half ? CW / 2 + 8 : 0);
+            float y = ctx.y;
+            ctx.text(String.format("%02d", i + 1), ctx.f.bold, 8, C_INK, x, y);
+            for (String line : wrap(model.sections().get(i).title(), ctx.f.regular, 8.5f, CW / 2 - 32)) {
+                ctx.text(line, ctx.f.regular, 8.5f, C_INK3, x + 20, y); y -= 11;
+            }
+            ctx.y = y - 6;
+        }
+    }
+
     private void writeSectionsBody(Ctx ctx, ExportSectionsModel model) throws IOException {
+        PDDocumentOutline outline = new PDDocumentOutline();
+        ctx.doc.getDocumentCatalog().setDocumentOutline(outline);
         int number = 0;
         for (ExportSectionsModel.Section section : model.sections()) {
             if (section.items() == null || section.items().isEmpty()) continue;
-            List<String> heading = wrap(section.title(), ctx.f.bold, 14, CW - 30);
-            ctx.ensureSpace(28 + heading.size() * 20 + sectionKeepHeight(ctx, section.items().getFirst()));
-            ctx.y -= 18;
-            ctx.text(String.format("%02d", ++number), ctx.f.regular, 10, C_INK3, ML, ctx.y);
-            sectionLines(ctx, heading, ctx.f.bold, 14, 20, C_INK, ML + 30);
-            ctx.y -= 10;
-            for (ExportSectionsModel.Item item : section.items()) {
-                List<String> label = wrap(item.label(), ctx.f.bold, 10.5f, CW);
-                // Keep short lists together, and longer items with at least their opening lines.
-                ctx.ensureSpace(sectionKeepHeight(ctx, item));
-                sectionLines(ctx, label, ctx.f.bold, 10.5f, 15, C_INK, ML);
-                if (item.bullets() != null && !item.bullets().isEmpty()) {
+            List<String> heading = wrap(section.title(), ctx.f.bold, 15, CW - 34);
+            float opening = sectionKeepHeight(ctx, section.items().getFirst());
+            if (section.items().size() > 1 && section.items().get(1).table() != null)
+                opening += sectionKeepHeight(ctx, section.items().get(1));
+            ctx.sectionTitle = section.title();
+            ctx.ensureSpace(32 + heading.size() * 20 + opening);
+            PDOutlineItem bookmark = new PDOutlineItem();
+            bookmark.setTitle(String.format("%02d  %s", ++number, section.title()));
+            bookmark.setDestination(ctx.doc.getPage(ctx.doc.getNumberOfPages() - 1));
+            outline.addLast(bookmark);
+            ctx.y -= 16;
+            ctx.text(String.format("%02d", number), ctx.f.bold, 11, C_INK3, ML, ctx.y);
+            sectionLines(ctx, heading, ctx.f.bold, 15, 20, C_INK, ML + 34);
+            ctx.y -= 12;
+            for (int itemIndex = 0; itemIndex < section.items().size(); itemIndex++) {
+                var item = section.items().get(itemIndex);
+                float keep = sectionKeepHeight(ctx, item);
+                if (itemIndex + 1 < section.items().size() && section.items().get(itemIndex + 1).table() != null)
+                    keep += sectionKeepHeight(ctx, section.items().get(itemIndex + 1));
+                ctx.ensureSpace(keep);
+                if (item.label() != null) {
+                    ctx.y -= 4;
+                    sectionLines(ctx, wrap(item.label(), ctx.f.bold, 10.5f, CW), ctx.f.bold, 10.5f, 15, C_INK, ML);
+                    ctx.y -= 3;
+                }
+                if (item.table() != null) writeTable(ctx, item.table());
+                else if (item.bullets() != null && !item.bullets().isEmpty()) {
                     for (String bullet : item.bullets()) {
-                        List<String> lines = wrap(bullet, ctx.f.regular, 11, CW - 15);
-                        ctx.ensureSpace(Math.min(2, lines.size()) * 16);
-                        ctx.text("•", ctx.f.regular, 11, C_INK3, ML, ctx.y);
-                        sectionLines(ctx, lines, ctx.f.regular, 11, 16, C_INK3, ML + 15);
+                        List<String> lines = wrap(bullet, ctx.f.regular, 10.5f, CW - 15);
+                        ctx.ensureSpace(Math.min(2, lines.size()) * 15);
+                        ctx.text("•", ctx.f.regular, 10.5f, C_INK3, ML + 2, ctx.y);
+                        sectionLines(ctx, lines, ctx.f.regular, 10.5f, 15, C_INK3, ML + 15);
                         ctx.y -= 4;
                     }
-                } else {
-                    sectionLines(ctx, wrap(item.text(), ctx.f.regular, 11, CW), ctx.f.regular, 11, 16, C_INK3, ML);
-                }
-                ctx.y -= 12;
+                } else sectionLines(ctx, wrap(item.text(), ctx.f.regular, 10.5f, CW), ctx.f.regular, 10.5f, 15, C_INK3, ML);
+                ctx.y -= 8;
             }
         }
+        outline.openNode();
     }
 
     private float sectionKeepHeight(Ctx ctx, ExportSectionsModel.Item item) throws IOException {
         float label = wrap(item.label(), ctx.f.bold, 10.5f, CW).size() * 15;
-        if (item.bullets() != null && item.bullets().size() <= 8) {
-            float height = 0;
-            for (String bullet : item.bullets()) height += wrap(bullet, ctx.f.regular, 11, CW - 15).size() * 16 + 4;
-            if (height <= 180) return label + height;
+        if (item.table() == null) return label + 45;
+        var table = item.table();
+        float[] widths = tableWidths(table);
+        int header = tableLines(ctx, table.columns(), widths, true).stream().mapToInt(List::size).max().orElse(1);
+        int first = table.rows().isEmpty() ? 1 : tableLines(ctx, table.rows().getFirst(), widths, false).stream().mapToInt(List::size).max().orElse(1);
+        return label + header * 13 + 18 + Math.min(220, first * 13 + 18);
+    }
+
+    private float[] tableWidths(ExportSectionsModel.Table table) {
+        float total = table.widths().stream().mapToInt(Integer::intValue).sum();
+        float[] widths = new float[table.columns().size()];
+        for (int i = 0; i < widths.length; i++) widths[i] = CW * table.widths().get(i) / total;
+        return widths;
+    }
+
+    private void writeTable(Ctx ctx, ExportSectionsModel.Table table) throws IOException {
+        float[] widths = tableWidths(table);
+        var header = tableLines(ctx, table.columns(), widths, true);
+        int headerLines = header.stream().mapToInt(List::size).max().orElse(1);
+        float headerHeight = headerLines * 13 + 18;
+        int firstLines = table.rows().isEmpty() ? 1 : tableLines(ctx, table.rows().getFirst(), widths, false).stream().mapToInt(List::size).max().orElse(1);
+        ctx.ensureSpace(headerHeight + Math.min(220, firstLines * 13 + 18));
+        tableSlice(ctx, header, widths, 0, headerLines, true, false);
+        int rowIndex = 0;
+        for (var row : table.rows()) {
+            var lines = tableLines(ctx, row, widths, false);
+            int max = lines.stream().mapToInt(List::size).max().orElse(1);
+            float height = max * 13 + 18;
+            if (ctx.y - height < MB + 24 && height <= H - 78 - MB - 24 - headerHeight) {
+                ctx.newPage(); tableSlice(ctx, header, widths, 0, headerLines, true, false);
+            }
+            int offset = 0;
+            while (offset < max) {
+                int available = (int) ((ctx.y - MB - 24 - 18) / 13);
+                if (available < 2) { ctx.newPage(); tableSlice(ctx, header, widths, 0, headerLines, true, false); continue; }
+                int count = Math.min(max - offset, available);
+                tableSlice(ctx, lines, widths, offset, count, false, rowIndex % 2 == 0);
+                offset += count;
+                if (offset < max) { ctx.newPage(); tableSlice(ctx, header, widths, 0, headerLines, true, false); }
+            }
+            rowIndex++;
         }
-        return label + 36;
+        ctx.y -= 8;
+    }
+
+    private List<List<String>> tableLines(Ctx ctx, List<String> row, float[] widths, boolean header) throws IOException {
+        List<List<String>> lines = new ArrayList<>();
+        for (int i = 0; i < row.size(); i++) lines.add(wrap(row.get(i), header ? ctx.f.bold : ctx.f.regular, 9, widths[i] - 20));
+        return lines;
+    }
+
+    private void tableSlice(Ctx ctx, List<List<String>> cells, float[] widths, int offset, int count, boolean header, boolean shaded) throws IOException {
+        float height = count * 13 + 18;
+        if (header || shaded) ctx.rect(ML, ctx.y - height + 10, CW, height,
+            header ? new Color(0x30, 0x39, 0x41) : new Color(0xF1, 0xF3, 0xF4));
+        float x = ML;
+        for (int col = 0; col < cells.size(); col++) {
+            var lines = cells.get(col);
+            for (int i = offset; i < Math.min(offset + count, lines.size()); i++)
+                ctx.text(lines.get(i), header ? ctx.f.bold : ctx.f.regular, 9,
+                    header ? Color.WHITE : C_INK, x + 10, ctx.y - 6 - (i - offset) * 13);
+            x += widths[col];
+        }
+        ctx.y -= height;
     }
 
     private void sectionLines(Ctx ctx, List<String> lines, PDFont font, float size, float leading, Color color, float x) throws IOException {
@@ -499,6 +624,7 @@ class PdfDocumentRenderer implements DocumentRenderer {
         final ExportSectionsModel model;
         PDPageContentStream cs;
         float y;
+        String sectionTitle;
 
         Ctx(PDDocument doc, Fonts fonts) {
             this(doc, fonts, null);
@@ -517,7 +643,10 @@ class PdfDocumentRenderer implements DocumentRenderer {
             cs = new PDPageContentStream(doc, page);
             y = H - MT;
             if (model != null) {
-                text("Eventorch", f.bold, 8.5f, C_INK3, ML, H - 35);
+                String running = model.overview() == null ? "Eventorch" : (sectionTitle == null ? model.documentTitle() : sectionTitle);
+                while (f.bold.getStringWidth(sanitize(running, f.bold)) / 1000f * 8.5f > CW - 90 && running.length() > 4)
+                    running = running.substring(0, running.length() - 4) + "…";
+                text(running, f.bold, 8.5f, C_INK3, ML, H - 35);
                 String reference = model.eventCode() == null ? "" : model.eventCode();
                 float width = f.regular.getStringWidth(sanitize(reference, f.regular)) / 1000f * 8.5f;
                 text(reference, f.regular, 8.5f, C_INK3, W - MR - width, H - 35);
@@ -530,7 +659,7 @@ class PdfDocumentRenderer implements DocumentRenderer {
             if (model != null) {
                 for (int index = 0; index < doc.getNumberOfPages(); index++) {
                     cs = new PDPageContentStream(doc, doc.getPage(index), PDPageContentStream.AppendMode.APPEND, true, true);
-                    text(model.documentTitle(), f.regular, 8.5f, C_INK3, ML, 35);
+                    text(model.documentTitle() + (model.overview() == null ? "" : "  /  " + model.statusChip()), f.regular, 8.5f, C_INK3, ML, 35);
                     String page = "Page " + (index + 1) + " of " + doc.getNumberOfPages();
                     float width = f.regular.getStringWidth(page) / 1000f * 8.5f;
                     text(page, f.regular, 8.5f, C_INK3, W - MR - width, 35);

@@ -13,10 +13,12 @@ import {
 
 interface PlanGenerationLoaderProperties {
   readonly phase: PlanGenerationPhase;
+  readonly compact?: boolean;
 }
 
 export function PlanGenerationLoader({
   phase,
+  compact = false,
 }: PlanGenerationLoaderProperties) {
   const isComplete = phase === "done";
   const activeIndex = isComplete
@@ -40,8 +42,22 @@ export function PlanGenerationLoader({
         <div className="absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-primary/4 blur-3xl" />
       </div>
 
-      <div className="relative grid gap-6 px-6 py-8 sm:px-8 lg:flex lg:items-center lg:gap-10">
-        <div className="flex flex-col items-center gap-4 text-center lg:items-start lg:text-left">
+      <div
+        className={cn(
+          "relative grid",
+          compact
+            ? "gap-4 p-4"
+            : "gap-6 px-6 py-8 sm:px-8 lg:flex lg:items-center lg:gap-10",
+        )}
+      >
+        <div
+          className={cn(
+            "flex flex-col gap-4",
+            compact
+              ? "items-start text-left"
+              : "items-center text-center lg:items-start lg:text-left",
+          )}
+        >
           <span className="inline-flex size-14 items-center justify-center rounded-full border border-primary/30 bg-primary-subtle text-primary">
             {isComplete ? (
               <Icon name="TickCircle" size={28} />
@@ -64,7 +80,12 @@ export function PlanGenerationLoader({
             >
               {isComplete ? "Brief understanding ready" : activeMeta?.label}
             </p>
-            <h2 className="text-2xl font-medium tracking-tight text-foreground">
+            <h2
+              className={cn(
+                "font-medium tracking-tight text-foreground",
+                compact ? "text-base" : "text-2xl",
+              )}
+            >
               {isComplete
                 ? "Your understanding of the brief is ready."
                 : phase === "creating-event"

@@ -81,7 +81,11 @@ public class BriefDraftService {
     public View generate(String capability, UUID id, int revision, UUID key, String text) {
         var draft = owned(capability, id, true, true);
         text = instruction(text);
-        if (text.isBlank()) throw new BriefDraftProblem(INVALID_INPUT, "Describe the change you want to make.");
+        boolean retryingInitialGeneration = revision == 0 && store.latestAttempt(id)
+            .filter(attempt -> Set.of("FAILED_RETRYABLE", "FAILED_FINAL", "CANCELLED", "SUPERSEDED").contains(attempt.status()))
+            .isPresent();
+        if (text.isBlank() && !retryingInitialGeneration)
+            throw new BriefDraftProblem(INVALID_INPUT, "Describe the change you want to make.");
         String requestHash = hash(revision + "\n" + text);
         var repeated = store.byKey(id, key);
         if (repeated.isPresent()) {
@@ -169,7 +173,7 @@ public class BriefDraftService {
     private void requireRevision(BriefDraftStore.Draft draft, int revision) {
         if (draft.revision() != revision) throw new BriefDraftProblem(CONFLICT, "A newer revision is saved. Reload before applying your changes.");
     }
-    public BriefContent read(String json) { return mapper.readValue(json, BriefContent.class).upgraded(); }
+    public BriefContent read(String json) { return mapper.readValue(json, BriefContent.class).upgraded().withCleanTitle(); }
     public String json(BriefContent content) { return mapper.writeValueAsString(content); }
     private BriefContent current(BriefDraftStore.Draft draft) {
         return store.revision(draft.id(), draft.revision()).map(r -> read(r.contentJson())).orElse(BriefContent.blank(draft.intent()));
@@ -192,6 +196,7 @@ public class BriefDraftService {
             if (!seen.add(edit.key())) throw new BriefDraftProblem(INVALID_INPUT, "A field can only be edited once per save.");
             Field prior = fields.get(edit.key());
             String value = edit.value() == null || edit.value().isBlank() ? null : edit.value().strip();
+            if (edit.key().equals(BriefField.EVENT_NAME.key)) value = cleanTitle(value);
             if (value != null && value.length() > 2000) throw new BriefDraftProblem(INVALID_INPUT, "Keep each brief field under 2,000 characters.");
             Disposition disposition = edit.disposition() == null ? Disposition.PROVIDED : edit.disposition();
             if (disposition == Disposition.NOT_APPLICABLE || disposition == Disposition.UNKNOWN || value == null) {
@@ -268,6 +273,7 @@ public class BriefDraftService {
                 var p = changes.get(prior.key());
                 if (p == null) return prior;
                 String value = p.value() == null || p.value().isBlank() ? null : p.value().strip();
+                if (p.key().equals(BriefField.EVENT_NAME.key)) value = cleanTitle(value);
                 if (Objects.equals(prior.value(), value)) return prior;
                 BriefField key = BriefField.fromKey(prior.key());
                 if (!initial && (prior.usable() || prior.disposition() == Disposition.NOT_APPLICABLE)
@@ -287,9 +293,15 @@ public class BriefDraftService {
                 throw new BriefDraftProblem(INVALID_INPUT, "No changes were proposed. Name the field you want to change, or supply a new detail. Your saved revision is unchanged.");
             if (initial) {
                 var incomplete = BriefGenerationRequirements.incomplete(candidate);
-                if (!incomplete.isEmpty()) throw new BriefDraftProblem(INVALID_INPUT,
-                    "The draft needs more detail in " + String.join(", ", incomplete.stream().limit(3).toList())
-                        + ". Try generation again or continue with a manual template. Your saved description is safe.");
+                if (!incomplete.isEmpty()) {
+                    var sections = String.join(", ", incomplete.stream().limit(3).toList());
+                    String nextStep = incomplete.contains(BriefField.DEADLINES.label)
+                        ? " Planning milestones can be proposed while event dates remain undecided."
+                        : " These sections need developed planning content.";
+                    throw new BriefDraftProblem(INVALID_INPUT,
+                        "The generation provider left required content incomplete in " + sections + "."
+                            + nextStep + " Your saved description is safe. Retry generation or use a manual template.");
+                }
             }
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 var currentDraft = store.find(attempt.draftId(), true).orElse(null);

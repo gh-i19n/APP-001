@@ -1,6 +1,7 @@
 "use client";
 
 import { useCompleteOnboardingMutation } from "@/features/onboarding/services/onboarding.service";
+import { PlanGenerationLoader } from "@/features/concept/components/plan-generation-loader";
 import { bffClient } from "@/infrastructure/http/bff-client";
 import { tokenManager } from "@/infrastructure/http/token-manager";
 import { useSession } from "@/infrastructure/session/index";
@@ -58,6 +59,7 @@ export function BriefHandoff({
     refetchInterval: (query) => (query.state.data?.active ? 1500 : false),
   });
   const create = useMutation({
+    mutationKey: ["brief-builder", "import", draft.id],
     mutationFn: async (): Promise<BriefDraftImportReceipt> => {
       if (selectedWorkspace !== session?.user.organizationId) {
         await bffClient.post("auth/switch-org", {
@@ -83,8 +85,16 @@ export function BriefHandoff({
     },
     onSuccess: (data) => {
       cache.setQueryData(queryKey, data);
+      cache.setQueryData<BriefDraftView>(
+        ["brief-builder", "draft", draft.id],
+        (current) =>
+          current ? { ...current, lifecycle: "CONVERTED" } : current,
+      );
       void cache.invalidateQueries({
         queryKey: ["brief-builder", "import", draft.id],
+      });
+      void cache.invalidateQueries({
+        queryKey: ["brief-builder", "draft", draft.id],
       });
     },
   });
@@ -109,7 +119,7 @@ export function BriefHandoff({
           await completeOnboarding({ userType: "PLANNER" });
           await refresh();
         }
-        router.replace(`/events/${result.eventSlug}/overview`);
+        router.replace(`/events/${result.eventSlug}/concept/brief`);
       } catch {
         setNavigationError(
           "Your event and brief are saved. Setup could not finish; open the event to continue.",
@@ -136,34 +146,51 @@ export function BriefHandoff({
   const active = Boolean(draft.attempt?.active);
   if (receipt.data)
     return (
-      <InlineNotice
-        tone={
-          receipt.data.active
-            ? "info"
-            : receipt.data.status === "READY_FOR_REVIEW"
-              ? "success"
-              : "warning"
-        }
-        title={
-          receipt.data.active
-            ? "Preparing your Brief Understanding"
-            : receipt.data.status === "READY_FOR_REVIEW"
-              ? "Your event is ready"
-              : "Your event is saved"
-        }
-        actions={
-          <ActionButton
-            size="sm"
-            href={`/events/${receipt.data.eventSlug}/${receipt.data.status === "READY_FOR_REVIEW" ? "overview" : "concept/brief"}`}
+      <div className="flex flex-col gap-3">
+        {receipt.error ? (
+          <InlineNotice
+            tone="warning"
+            title="Could not check analysis progress"
+            actions={
+              <ActionButton
+                size="sm"
+                variant="outline"
+                onClick={() => void receipt.refetch()}
+                isLoading={receipt.isFetching}
+              >
+                Refresh progress
+              </ActionButton>
+            }
           >
-            {receipt.data.active ? "View progress" : "Open event"}
-          </ActionButton>
-        }
-      >
-        {navigationError ??
-          receipt.data.message ??
-          "Your source brief is saved in the selected workspace."}
-      </InlineNotice>
+            Your event and source brief are saved. Analysis may still be
+            running. Refresh its status or open the saved event.
+          </InlineNotice>
+        ) : receipt.data.active ? (
+          <PlanGenerationLoader phase="analyzing" compact />
+        ) : (
+          <InlineNotice
+            tone={
+              receipt.data.status === "READY_FOR_REVIEW" ? "success" : "warning"
+            }
+            title={
+              receipt.data.status === "READY_FOR_REVIEW"
+                ? "Your Brief Understanding is ready to review"
+                : "Your source is saved; analysis needs attention"
+            }
+          >
+            {navigationError ??
+              receipt.data.message ??
+              "Your source brief is saved in the selected workspace."}
+          </InlineNotice>
+        )}
+        <ActionButton
+          size="sm"
+          variant="outline"
+          href={`/events/${receipt.data.eventSlug}/concept/brief`}
+        >
+          {receipt.data.active ? "View analysis in event" : "Open Brief review"}
+        </ActionButton>
+      </div>
     );
   if (draft.eligibility.status !== "SUPPORTED")
     return (
@@ -178,8 +205,8 @@ export function BriefHandoff({
     return (
       <div className="flex flex-col gap-3">
         <p className="m-0 text-sm text-foreground-muted">
-          Ready to plan this event? Use this saved revision to create its
-          workspace event.
+          Ready to plan this event? We will upload this saved brief and analyze
+          it to prepare your Brief Understanding.
         </p>
         <ActionButton
           href={target}
@@ -242,8 +269,9 @@ export function BriefHandoff({
     <div className="flex flex-col gap-4">
       <h2 className="m-0 text-lg font-semibold">Create the event</h2>
       <p className="m-0 text-sm text-foreground-muted">
-        The chosen workspace will receive revision {draft.revision} of this
-        brief. Planner and client review follow in the event.
+        Revision {draft.revision} will be uploaded as a Word document and
+        analyzed through the brief upload workflow. You will continue to Brief
+        review when the analysis is ready.
       </p>
       <SelectField
         id="brief-workspace"
@@ -285,7 +313,7 @@ export function BriefHandoff({
         icon={<Icon name="ArrowRight" size={16} />}
         isRightIconVisible
       >
-        Create event in workspace
+        Create event and analyze brief
       </ActionButton>
     </div>
   );

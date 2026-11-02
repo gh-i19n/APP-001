@@ -199,3 +199,41 @@ Research reviewed on 1 November 2026:
 - [EIC Sustainable Event Standards](https://insights.eventscouncil.org/Sustainability/Sustainability-Events-Standards): supports measurable environmental/social objectives, accessibility, supply-chain responsibilities and locally appropriate adaptation. A brief must never claim certification by following a checklist.
 
 User reference files: `Access_Bank_SME_Growth_and_Innovation_Forum_2027.docx`, `Alibaba_Global_Partner_Leadership_Retreat_2027.docx`, `Deloitte_Leadership_Summit_2027_Event_Brief.docx`, and `NVIDIA_Enterprise_AI_Innovation_Launch_2027.docx`, read from `/home/i19n/Documents/test-briefs/`. Raw documents and personal contact details are not added to the prompt corpus or repository.
+
+## 13. Generation recovery correction — 1 November 2026
+
+A saved Dangote annual-event draft failed the milestones content gate. Its description explicitly left dates and other event choices open; this does not prevent proposing relative planning milestones. The original rejected provider response was not retained, so its exact wording cannot be reconstructed. A new provider call using the same description produced a valid sequence. Replaying that response with missing milestones or the whole list in one paragraph reproduced rejection by the existing gate.
+
+The retry journey also had a separate deterministic defect: the interface permitted an empty retry instruction and the application service supported it for a failed first attempt, but the controller's `@NotBlank` constraint rejected the request before it reached that service. The controller now requires a non-null string of at most 4,000 characters; the service still decides which states permit an empty retry. Blank refinements remain invalid.
+
+The provider receives explicit minimum-content requirements generated from the publication gate's own rules, including separate milestone items when dates are unknown. Initial generation can request one correction of missing or incomplete fields. The correction shares the original 90-second deadline, response-size and token bounds, and durable attempt/quota charge. It can add one provider call; it cannot repeatedly retry or replace unrelated fields. Duplicate, unknown, oversized or unsolicited correction fields fail safely. Source evidence checks and the final content gate remain authoritative. A completed attempt no longer leaves the UI's queued progress message visible.
+
+Verification for this correction:
+
+- Backend Gradle `classes` passed via `GradleWrapperMain`; the checked-in shell launcher independently fails before Gradle starts and was preserved.
+- A temporary local HTTP replay exercised the real provider adapter with complete output, missing milestones, a single-paragraph milestone list, a missing optional field, an unsolicited correction, an ineffective correction and duplicate keys. Complete output used one call; correction cases used at most two. Unrelated fields were preserved and invalid output remained rejected by the ordinary gate.
+- Request validation accepted an empty instruction and rejected null and oversized instructions.
+- The affected saved draft was retried unchanged through the browser with an empty instruction. It reached `SUCCEEDED` and saved revision 1 with all 51 fields. Calendar dates, venue, attendance counts and exact budget remained undecided; milestones were populated. The browser displayed the editable brief and export controls.
+- The backend was restarted after the development watcher loaded an incomplete class set during recompilation. The restarted public endpoint returned its expected JSON error for an invalid capability, and the owned draft completed through the normal worker.
+- Focused Brief Builder ESLint and `git diff --check` passed. Reloading the saved brief showed revision 1, no failure banner, no stale progress message and no captured browser warnings/errors.
+- Planner-wide typecheck still fails in the existing collaboration test imports/types, a delivery-package dialog status comparison and a delivery-package fixture's `healthReason` type. No diagnostic points to this correction; the same failures are recorded in the earlier implementation checks above.
+
+No database records, quotas or failure states were manually rewritten to produce that successful generation. No repository tests were added or changed.
+
+## 14. Editor control selection — 1 November 2026
+
+Brief Builder now selects shared controls by the field's data: single-line text for title, host and locations; the shared calendar picker for exact dates; non-negative integer inputs for attendance counts; a decimal input for the planning amount; and searchable, clearable timezone and currency controls. Narrative sections retain multiline inputs, including event-kind prose that cannot be losslessly reduced to an enum. Related dates, counts, city/country and amount/currency use paired columns on larger screens and one column on small screens. All values retain the existing string/null API and disposition workflow. Currency choices are shared with event setup rather than duplicated. The shared calendar opens on the selected date's month.
+
+Focused ESLint, shared UI typecheck and diff checks passed. Browser checks exercised date selection and clearing, persistence across chapter changes, attendee counts, decimal budget entry, timezone/currency search and keyboard selection, currency clearing, and a narrow viewport without horizontal overflow. The author's existing unsaved edits were preserved; verification edits were made only in a separate tab and were not saved. Planner-wide typecheck remains blocked by the previously recorded collaboration/delivery diagnostics.
+
+## 15. Plain event titles — 2 November 2026
+
+Event names no longer contain the generated `(working title)` suffix. Generation guidance requests only the event name, and the application normalizes the known suffix on generation, editing and historical-revision reads. Historical JSON is not rewritten; field disposition, origin and evidence are preserved in the read projection. The editor and heading also normalize the suffix for existing in-memory edits, allowing the author's unsaved work to remain intact. The field is labelled `Event title`; draft/suggestion status stays in the existing metadata. Exports reuse the canonical clean title rather than a separate cover-only replacement.
+
+Backend `classes`, focused Brief Builder ESLint and diff checks passed. The open author's heading and title input displayed the clean Dangote event name while retaining unsaved edits.
+
+## 16. Field review hierarchy — 2 November 2026
+
+Field labels and values lead the editor. A single quiet status sits beside each label; repeated badges, `AI origin retained` rows and generic optional-field hints are removed from the default view. Guidance, provenance and the not-applicable/undecided action remain available in a field-specific Details disclosure. The adopt action appears only for an unreviewed suggestion. One chapter-level sentence explains that unknown information can stay undecided. The existing shared `DetailDisclosure` gains an optional compact header layout; feature-specific review decisions remain in Brief Builder.
+
+Focused editor/shared-component lint, shared UI typecheck and diff checks passed. Browser verification covered keyboard disclosure, adoption, marking not applicable, restoring an undecided value, editing, and a narrow viewport without horizontal overflow. The original author's values and unsaved changes were preserved; disposable verification edits were not saved. The verification tab had no captured console warnings/errors. Planner typecheck still reports only the previously recorded collaboration/delivery failures.

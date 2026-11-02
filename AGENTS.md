@@ -4,6 +4,7 @@
 
 - Read `README.md`, architecture documentation, ADRs, and package manifests before changing code.
 - Preserve the repository's established boundaries and vocabulary. Record consequential changes as an ADR.
+- Brief Understanding has one intake engine for every source, including Brief Builder output. Generated briefs must submit their saved exported document through ordinary receipt, reading, analysis, fact compilation and guarded publication. Authoring snapshots are audit evidence, never a second interpretation or publication path. See `docs/adr/ADR-033-unified-brief-understanding-intake.md`.
 - Keep this file focused on durable repository facts. Put repeatable procedures in skills or scripts.
 
 ## Design system

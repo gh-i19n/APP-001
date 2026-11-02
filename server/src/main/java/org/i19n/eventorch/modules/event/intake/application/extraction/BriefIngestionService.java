@@ -48,7 +48,6 @@ public class BriefIngestionService {
     private final BriefUnderstandingService briefUnderstandingService;
     private final BriefTitleResolver titles;
     private final BriefVersionReconciler versionReconciler;
-    private final org.i19n.eventorch.modules.event.intake.application.GeneratedBriefMapper generatedBriefs;
     private final org.i19n.eventorch.modules.event.intake.infrastructure.repository.EventFieldMetadataRepository metadataRepository;
     private final EventProjectionService eventProjectionService;
     private final PlanningIssueRepository planningIssueRepository;
@@ -129,23 +128,7 @@ public class BriefIngestionService {
                 firstIngest
                     ? EventProjectionService.ProjectionContext.FIRST_INGEST
                     : EventProjectionService.ProjectionContext.RE_INGEST_DRIFT);
-        projection.updatedMetadata().forEach(m->{
-            m.setSourceBriefId(documentId);
-            if (document.getAuthoringSnapshot() != null) {
-                var snapshot = generatedBriefs.snapshot(document.getAuthoringSnapshot());
-                org.i19n.eventorch.modules.briefauthoring.domain.BriefContent.Field field = snapshot.content().fields().stream()
-                    .filter(f -> org.i19n.eventorch.modules.briefauthoring.domain.BriefField.fromKey(f.key()).planningPath != null
-                        && org.i19n.eventorch.modules.briefauthoring.domain.BriefField.fromKey(f.key()).planningPath.equals(m.getFieldPath()))
-                    .findFirst().orElse(null);
-                m.setSource(org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata.ValueSource.IMPORTED);
-                m.setConfirmationStatus(org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata.ConfirmationStatus.PROVISIONAL);
-                if (field != null) {
-                    m.setAuthoringOrigin(field.origin().name());
-                    m.setAuthoringDisposition(field.disposition().name());
-                    m.setSourceEvidence("Generated source brief: " + field.disposition() + " / " + field.origin() + ". " + m.getSourceEvidence());
-                }
-            }
-        });
+        projection.updatedMetadata().forEach(m -> m.setSourceBriefId(documentId));
         metadataRepository.saveAll(projection.updatedMetadata());
         briefUnderstandingService.createOrReplaceDraft(
             plan.getId(), eventId, documentId, revision.understanding(), userId, replaceBrief, sameBriefIdentity);

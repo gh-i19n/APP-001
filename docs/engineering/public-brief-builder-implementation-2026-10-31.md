@@ -2,6 +2,8 @@
 
 Date: 31 October 2026. Branch: `vendor-portal`.
 
+Handoff correction (1 November 2026): direct structured mapping and its special inference/provenance policy below are historical. The current handoff exports the chosen revision as DOCX, submits it to ordinary durable file intake, uses the same extraction/classification/normalization/compiler/publication path as manual uploads, and opens Concept / Brief after ready analysis. Legacy saved sources use that engine on explicit retry; published Understanding is not silently replaced. See [ADR-033](../adr/ADR-033-unified-brief-understanding-intake.md) and [the correction review](brief-builder-intake-subsystem-review-2026-11-01.md). This correction has static verification only; the older runtime evidence below does not validate the corrected flow.
+
 ## Delivered journey
 
 Home page update (31 October 2026): `/` now serves the existing public Brief Builder page and its metadata. `/brief-builder` remains available. This supersedes the review's initial decision to keep `/` pointing to the event catalog.

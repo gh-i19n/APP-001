@@ -116,6 +116,7 @@ export function DatePicker({
       <PopoverContent align="start" className="w-auto p-0" sideOffset={4}>
         <Calendar
           mode="single"
+          defaultMonth={selected}
           selected={selected}
           disabled={disabledDates.length > 0 ? disabledDates : undefined}
           onSelect={(date) => onChange(toString(date))}

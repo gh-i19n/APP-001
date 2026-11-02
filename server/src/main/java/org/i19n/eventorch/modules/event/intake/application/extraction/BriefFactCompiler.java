@@ -28,12 +28,6 @@ public class BriefFactCompiler {
         Map.entry("venueName", "venueAndSpaces.venueName"), Map.entry("venueAddress", "venueAndSpaces.venueAddress"));
 
     public BriefAnalysisResult compile(BriefAnalysisResult result, String source) {
-        return compile(result, source, true);
-    }
-    public BriefAnalysisResult compileAuthored(BriefAnalysisResult result, String source) {
-        return compile(result, source, false);
-    }
-    private BriefAnalysisResult compile(BriefAnalysisResult result, String source, boolean inferTimezone) {
         if (result == null || result.classification() == null)
             throw failure("Analysis returned no usable brief.");
         if (!result.classification().isCorporateEvent())
@@ -95,7 +89,7 @@ public class BriefFactCompiler {
         }
         disputed.forEach(values::remove);
 
-        String inferredTimezone = inferTimezone ? inferTimezoneFromCountry(candidate, source, values) : null;
+        String inferredTimezone = inferTimezoneFromCountry(candidate, source, values);
         if (inferredTimezone != null) {
             values.put("eventIdentity.timezone", inferredTimezone);
             String country = candidate.venueAndSpaces().country().strip();

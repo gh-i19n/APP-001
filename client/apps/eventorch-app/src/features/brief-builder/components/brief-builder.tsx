@@ -17,11 +17,17 @@ import { SelectField } from "@eventorch/ui/components/form-controls";
 import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { LoadingSkeleton } from "@eventorch/ui/components/loading-placeholder";
 import { PromptComposer } from "@eventorch/ui/components/prompt-composer";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { briefBuilderService as service } from "../services/brief-builder.service";
+import { cleanBriefTitle } from "../utilities/brief-title";
 import { BriefDocumentEditor } from "./brief-document-editor";
 import { BriefHandoff } from "./brief-handoff";
 
@@ -38,6 +44,9 @@ export function BriefBuilder({
 }: Properties) {
   const router = useRouter();
   const cache = useQueryClient();
+  const handoffsPending = useIsMutating({
+    mutationKey: ["brief-builder", "import", draftId],
+  });
   const [intent, setIntent] = useState("");
   const [instruction, setInstruction] = useState("");
   const [edits, setEdits] = useState<ReadonlyMap<string, BriefFieldEdit>>(
@@ -97,9 +106,7 @@ export function BriefBuilder({
       setEdits(new Map());
       setError(null);
       setStatus(
-        data.attempt?.active
-          ? "Your request is saved. Generation is in progress."
-          : `Revision ${data.revision} is saved.`,
+        data.attempt?.active ? "" : `Revision ${data.revision} is saved.`,
       );
     },
     onError: (failure) => setError(failure.message),
@@ -116,7 +123,11 @@ export function BriefBuilder({
     },
   });
   const active = Boolean(draft?.attempt?.active);
-  const busy = active || update.isPending || draft?.lifecycle === "CONVERTED";
+  const busy =
+    active ||
+    update.isPending ||
+    handoffsPending > 0 ||
+    draft?.lifecycle === "CONVERTED";
   const unsaved = edits.size > 0;
   useEffect(() => {
     if (draft?.content && !focused.current) {
@@ -195,14 +206,27 @@ export function BriefBuilder({
     }
   }
   const workingTitle =
-    draft?.content?.fields.find((field) => field.key === "eventName")?.value ??
-    "Draft event brief";
+    cleanBriefTitle(
+      draft?.content?.fields.find((field) => field.key === "eventName")?.value,
+    ) ?? "Draft event brief";
   const failed =
     draft?.attempt &&
     !draft.attempt.active &&
     ["FAILED_RETRYABLE", "FAILED_FINAL", "CANCELLED", "SUPERSEDED"].includes(
       draft.attempt.status,
     );
+  const retryingInitialGeneration = Boolean(failed && !draft?.content);
+  const attemptStatus = draft?.attempt?.status;
+  useEffect(() => {
+    if (
+      attemptStatus &&
+      ["FAILED_RETRYABLE", "FAILED_FINAL", "CANCELLED", "SUPERSEDED"].includes(
+        attemptStatus,
+      )
+    ) {
+      generateKey.current = null;
+    }
+  }, [attemptStatus]);
   const proposal = draft?.attempt?.proposal;
   const changed =
     proposal?.fields.filter(
@@ -604,16 +628,31 @@ export function BriefBuilder({
                       }}
                       onSubmit={generate}
                       submitLabel={
-                        draft.content ? "Suggest changes" : "Generate brief"
+                        draft.content
+                          ? "Suggest changes"
+                          : retryingInitialGeneration
+                            ? "Retry generation"
+                            : "Generate brief"
                       }
                       pendingLabel="Generating…"
                       placeholder={
                         draft.content
                           ? "Make the programme more interactive…"
-                          : "Describe any extra detail, or ask to retry…"
+                          : retryingInitialGeneration
+                            ? "Optional: add detail for this attempt…"
+                            : "Describe any extra detail, or ask to retry…"
                       }
-                      hint="Name the field when changing a supplied or adopted detail. Review proposed changes before applying them."
-                      isDisabled={unsaved || update.isPending}
+                      hint={
+                        draft.content
+                          ? "Name the field when changing a supplied or adopted detail. Review proposed changes before applying them."
+                          : retryingInitialGeneration
+                            ? "Leave this blank to retry the saved event description."
+                            : "Add any extra detail to guide the first generation."
+                      }
+                      minLength={retryingInitialGeneration ? 0 : 1}
+                      isDisabled={
+                        unsaved || update.isPending || handoffsPending > 0
+                      }
                       isPending={active}
                       onCancel={
                         draft.attempt
@@ -701,7 +740,11 @@ export function BriefBuilder({
                     <ActionButton
                       variant="ghost"
                       size="sm"
-                      isDisabled={update.isPending || remove.isPending}
+                      isDisabled={
+                        update.isPending ||
+                        remove.isPending ||
+                        handoffsPending > 0
+                      }
                       onClick={() => setConfirmation("delete")}
                     >
                       Delete this draft
