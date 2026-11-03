@@ -10,7 +10,7 @@
 #      every supported category.
 #   5. Use the real guardrail, internal-review, client-approval, stage, budget,
 #      Coordination, package-task, and procurement endpoints to prepare and
-#      submit ten useful package plans for review before the event.
+#      submit and approve ten useful package plans before the event.
 #
 # Usage:
 #   ./server/scripts/seed-concept-ready-event.sh
@@ -19,8 +19,8 @@
 # Requires the local API and Postgres to be running. The script does not flush
 # the database. It creates a new event unless SEED_EVENT_ID is set, and fills
 # supplier categories to at least ten registered profiles each. Package plans
-# are submitted for Lead Planner review. RFPs remain in draft; no supplier
-# invitations are sent.
+# are submitted by their leads and approved by the Lead Planner. RFPs remain
+# in draft; no supplier invitations are sent.
 #
 # All seeded planning-team accounts are forced back to password 0000000000 on
 # every run. These are local lifecycle-demo identities, not production users:
@@ -33,8 +33,8 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
     cat <<'USAGE'
 Usage: ./server/scripts/seed-concept-ready-event.sh [event-name]
 
-Creates a local demo event from Concept through Coordination, submits its ten
-package plans for Lead Planner review, ensures at least ten registered
+Creates a local demo event from Concept through Coordination, submits and
+approves its ten package plans as Lead Planner, ensures at least ten registered
 suppliers in each category, and prepares one unissued draft RFP. It never
 flushes the database or removes unrelated data. Each run creates a new event
 unless SEED_EVENT_ID is set. Requires the local backend and Postgres, plus
@@ -71,6 +71,7 @@ SEED_STEP="preflight"
 trap 'echo "error: seed stopped during ${SEED_STEP}${EVENT_ID:+ for event ${EVENT_ID}}; the event is incomplete." >&2' ERR
 TASKS_SEEDED=0
 PACKAGES_SUBMITTED_FOR_REVIEW=0
+PACKAGES_APPROVED_FOR_PLAN=0
 SEEDED_PACKAGE_IDS=()
 AUDIO_VISUAL_PACKAGE_ID=""
 AUDIO_VISUAL_ENGAGEMENT_ID=""
@@ -792,13 +793,13 @@ create_delivery_package() {
 
     # Schedule and service changes are correctly locked once a package plan is
     # confirmed. Reopen only this seeded package through the lifecycle API;
-    # leave it in PLANNED so the revised details still need review.
+    # resubmit the refreshed draft and approve it after all setup is complete.
     local package_status
     package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
     if [[ "${package_status}" == "READY" ]]; then
         api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
-            "$(jq -n '{status:"PLANNED",note:"Reopened by the local seed to refresh the package readiness plan; review the updated plan before confirming it again."}')" >/dev/null
-        package_status="PLANNED"
+            "$(jq -n '{status:"DRAFT",note:"Reopened by the local seed to refresh the package readiness plan before resubmission and Lead Planner approval."}')" >/dev/null
+        package_status="DRAFT"
     fi
 
     package_workspace="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
@@ -1103,8 +1104,6 @@ if [[ "$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.rfp_candidates WHERE rfp_
         "$(jq -n --arg providerId "${PROVIDER_ID}" '{providerId:$providerId}')" >/dev/null
 fi
 
-WORKSPACE_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
-SNAPSHOT_SUMMARY="$(api_json GET "/api/v1/planning/plans/events/${EVENT_ID}/dashboard-snapshot" "${OWNER_TOKEN}")"
 PACKAGE_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.delivery_packages WHERE event_id = '${EVENT_ID}' AND lifecycle_status NOT IN ('CANCELLED', 'CLOSED')")"
 SERVICE_COVERAGE_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.service_engagements s JOIN eventorch.delivery_packages p ON p.id = s.delivery_package_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND s.active = true AND s.schedule_window IS NOT NULL AND s.target_delivery_date >= p.target_start_date AND s.target_delivery_date <= p.target_end_date")"
 PACKAGE_INVALID_WINDOW_COUNT="$(run_psql -Atc "SELECT COUNT(*) FROM eventorch.delivery_packages p JOIN eventorch.events e ON e.id = p.event_id WHERE p.event_id = '${EVENT_ID}' AND p.lifecycle_status NOT IN ('CANCELLED', 'CLOSED') AND (p.target_start_date IS NULL OR p.target_end_date IS NULL OR p.target_end_date < p.target_start_date OR p.target_end_date >= e.start_date)")"
@@ -1121,13 +1120,6 @@ if [[ "${PACKAGES_SUBMITTED_FOR_REVIEW}" -ne 10 ]]; then
     echo "error: expected ten seeded package plans submitted for Lead Planner review; found ${PACKAGES_SUBMITTED_FOR_REVIEW}." >&2
     exit 1
 fi
-for package_id in "${SEEDED_PACKAGE_IDS[@]}"; do
-    package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}'")"
-    if [[ "${package_status}" != "PLANNED" ]]; then
-        echo "error: seeded package ${package_id} is ${package_status}; expected PLANNED for review." >&2
-        exit 1
-    fi
-done
 if [[ "${PACKAGE_INVALID_WINDOW_COUNT}" -ne 0 || "${PACKAGE_COVERAGE_MISMATCH_COUNT}" -ne 0 || "${SERVICE_INVALID_WINDOW_COUNT}" -ne 0 || "${READINESS_WORK_WINDOW_MISMATCH_COUNT}" -ne 0 ]]; then
     echo "error: every package readiness window must end before the event, and all service, task, and output dates must fit inside that window." >&2
     exit 1
@@ -1137,6 +1129,33 @@ if [[ -z "${RFP_STATUS}" || "${RFP_SHORTLISTED_COUNT}" -lt 1 ]]; then
     exit 1
 fi
 
+# Approve only the packages prepared by this seed, after their planning records
+# and draft procurement setup are complete. Use the Lead Planner endpoint so
+# permissions, readiness checks, activity history and confirmation alerts apply.
+# READY approves the package plan; it does not accept completed delivery or
+# complete Coordination, and does not issue supplier invitations.
+SEED_STEP="Lead Planner package approvals"
+for package_id in "${SEEDED_PACKAGE_IDS[@]}"; do
+    package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}' AND event_id = '${EVENT_ID}'")"
+    if [[ "${package_status}" == "PLANNED" ]]; then
+        api_json PATCH "/api/v1/events/${EVENT_ID}/coordination/packages/${package_id}/status" "${OWNER_TOKEN}" \
+            "$(jq -n '{status:"READY",note:"Approved for the plan by the Lead Planner for the local seeded event."}')" >/dev/null
+        package_status="$(run_psql -Atc "SELECT lifecycle_status FROM eventorch.delivery_packages WHERE id = '${package_id}' AND event_id = '${EVENT_ID}'")"
+    fi
+    if [[ "${package_status}" != "READY" ]]; then
+        echo "error: seeded package ${package_id} is ${package_status}; expected READY after Lead Planner approval." >&2
+        exit 1
+    fi
+    PACKAGES_APPROVED_FOR_PLAN=$((PACKAGES_APPROVED_FOR_PLAN + 1))
+done
+if [[ "${PACKAGES_APPROVED_FOR_PLAN}" -ne 10 ]]; then
+    echo "error: expected ten seeded package plans approved by the Lead Planner; found ${PACKAGES_APPROVED_FOR_PLAN}." >&2
+    exit 1
+fi
+
+WORKSPACE_SUMMARY="$(api_json GET "/api/v1/events/${EVENT_ID}/coordination/workspace" "${OWNER_TOKEN}")"
+SNAPSHOT_SUMMARY="$(api_json GET "/api/v1/planning/plans/events/${EVENT_ID}/dashboard-snapshot" "${OWNER_TOKEN}")"
+
 echo
 echo "Seeded real lifecycle event:"
 echo "  Event:      ${EVENT_NAME}"
@@ -1144,7 +1163,7 @@ echo "  Event ID:   ${EVENT_ID}"
 echo "  Event slug: ${EVENT_SLUG}"
 echo "  Plan ID:    ${PLAN_ID}"
 echo "  Active packages: ${PACKAGE_COUNT}, with all readiness work due before the event"
-echo "  Package review: ${PACKAGES_SUBMITTED_FOR_REVIEW} seeded plans submitted to the Lead Planner"
+echo "  Package review: ${PACKAGES_APPROVED_FOR_PLAN} seeded plans approved by the Lead Planner"
 echo "  Owner:      ${OWNER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Reviewer:   ${REVIEWER_EMAIL} / ${DEFAULT_PASSWORD}"
 echo "  Planners:   ${#PLANNER_EMAILS[@]} seeded accounts; all use the same password"

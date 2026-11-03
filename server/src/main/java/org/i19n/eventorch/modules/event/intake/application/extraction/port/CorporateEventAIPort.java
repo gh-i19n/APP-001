@@ -70,8 +70,16 @@ public interface CorporateEventAIPort {
         List<DependencyServiceCandidate> services,
         List<ExistingDependencyCandidate> existingDependencies,
         boolean requirePackageCoverage,
-        boolean packageCoverageRetry
-    ) {}
+        boolean packageCoverageRetry,
+        String eventStartDate, String eventEndDate, String scheduleBasis
+    ) {
+        public CoordinationDependencyPrompt(List<DependencyPackageCandidate> packages,
+            List<DependencyServiceCandidate> services, List<ExistingDependencyCandidate> existingDependencies,
+            boolean requirePackageCoverage, boolean packageCoverageRetry) {
+            this(packages, services, existingDependencies, requirePackageCoverage, packageCoverageRetry,
+                null, null, "PRE_EVENT_PREPARATION");
+        }
+    }
 
     /** The package facts relevant to sequencing work. */
     record DependencyPackageCandidate(
@@ -80,8 +88,14 @@ public interface CorporateEventAIPort {
         String outcome,
         String scope,
         String targetStartDate,
-        String targetEndDate
-    ) {}
+        String targetEndDate,
+        String eventCoverage, List<DependencyReadinessOutput> readinessOutputs
+    ) {
+        public DependencyPackageCandidate(String id, String name, String outcome, String scope,
+            String targetStartDate, String targetEndDate) {
+            this(id, name, outcome, scope, targetStartDate, targetEndDate, null, List.of());
+        }
+    }
 
     /** The service facts relevant to provider handoffs. */
     record DependencyServiceCandidate(
@@ -90,8 +104,20 @@ public interface CorporateEventAIPort {
         String description,
         String packageId,
         String packageName,
-        String targetDeliveryDate
-    ) {}
+        String targetDeliveryDate,
+        String eventCoverage, String completionCheck, List<DependencyReadinessOutput> readinessOutputs
+    ) {
+        public DependencyServiceCandidate(String id, String name, String description, String packageId,
+            String packageName, String targetDeliveryDate) {
+            this(id, name, description, packageId, packageName, targetDeliveryDate, null, null, List.of());
+        }
+    }
+
+    record DependencyReadinessOutput(String id, String name, String description,
+        String acceptanceCriteria, String readyByDate) {}
+
+    record DependencyHandoffEvidence(String scope, String prerequisite, String waitingWork,
+        String predecessorEvidence, String successorEvidence) {}
 
     /** A saved link the provider may flag for reviewed reclassification. */
     record ExistingDependencyCandidate(
@@ -114,8 +140,14 @@ public interface CorporateEventAIPort {
         Boolean blocking,
         String reason,
         String rationale,
-        String confidence
-    ) {}
+        String confidence,
+        DependencyHandoffEvidence handoff
+    ) {
+        public CoordinationDependencySuggestion(String kind, String predecessorId, String successorId,
+            String relationship, Boolean blocking, String reason, String rationale, String confidence) {
+            this(kind, predecessorId, successorId, relationship, blocking, reason, rationale, confidence, null);
+        }
+    }
 
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 

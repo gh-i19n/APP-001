@@ -1547,7 +1547,7 @@ export function DeliveryPackageWorkspaceDialog({
                           ? "danger"
                           : "warning"
                       }
-                     role={deliveryPackage.health === "status"
+                      role={deliveryPackage.health === "BLOCKED"
                           ? "alert"
                           : "status"}>
                       <Icon

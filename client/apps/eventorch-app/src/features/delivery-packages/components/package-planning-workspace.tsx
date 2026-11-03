@@ -1059,7 +1059,8 @@ function PackagePlanningCanvas({
       .filter((item) => item.status !== "WAIVED")
       .map((item) => {
         const critical = model.criticalDependencyIds.has(item.id);
-        const plannedPrerequisite = item.blocking && item.status === "ACTIVE";
+        const plannedPrerequisite =
+          Boolean(item.handoff) && item.blocking && item.status === "ACTIVE";
         const selectionHit =
           !!selectedPackageId &&
           (item.predecessorPackageId === selectedPackageId ||
@@ -1081,10 +1082,14 @@ function PackagePlanningCanvas({
           source: item.predecessorPackageId,
           target: item.successorPackageId,
           type: "smoothstep",
-          animated: item.status === "ACTIVE" && item.blocking,
+          animated: plannedPrerequisite,
           interactionWidth: 20,
           data: {
-            description: `${dependencyTypeLabel(item.dependencyType)}${lagDescription}.`,
+            description: !item.handoff
+              ? `Saved link needs scope review. ${item.reason ?? ""}`
+              : item.handoff.scope === "HANDOFF"
+                ? `${item.handoff.prerequisite} is needed for ${item.handoff.waitingWork}. Other preparation can continue.`
+                : `${dependencyTypeLabel(item.dependencyType)}${lagDescription}. ${item.reason ?? ""}`,
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
@@ -1098,7 +1103,7 @@ function PackagePlanningCanvas({
             strokeWidth: emphasizePrerequisite ? 3 : critical ? 2 : 1.5,
             opacity: dimmed
               ? 0.2
-              : highlightingPrerequisites && !plannedPrerequisite
+              : !highlightingPrerequisites
                 ? 0.18
                 : item.status === "SATISFIED"
                   ? 0.6
@@ -1138,7 +1143,7 @@ function PackagePlanningCanvas({
               animated: false,
               interactionWidth: 20,
               data: {
-                description: `${suggestion.source?.startsWith("RULES_FALLBACK_") ? "Rule-based planning check" : "AI suggestion"}. ${suggestion.blocking ? "Suggested must happen first" : "Suggested coordination link"}. ${suggestion.reason}`,
+                description: `${suggestion.source?.startsWith("RULES_FALLBACK_") ? "Rule-based planning check" : "AI suggestion"}. ${suggestion.blocking ? "Suggested dependency" : "Suggested coordination link"}. ${suggestion.reason}`,
               },
               markerEnd: {
                 type: MarkerType.ArrowClosed,
@@ -1156,13 +1161,15 @@ function PackagePlanningCanvas({
                     : 1.5,
                 opacity: dimmed
                   ? 0.2
-                  : highlightingPrerequisites && !isSuggestedPrerequisite
+                  : !highlightingPrerequisites
                     ? 0.18
-                    : suggestion.confidence === "HIGH"
-                      ? 0.9
-                      : suggestion.confidence === "MEDIUM"
-                        ? 0.75
-                        : 0.55,
+                    : emphasizePrerequisite
+                      ? 1
+                      : suggestion.confidence === "HIGH"
+                        ? 0.9
+                        : suggestion.confidence === "MEDIUM"
+                          ? 0.75
+                          : 0.55,
               },
             };
           })
@@ -1216,9 +1223,11 @@ function PackagePlanningCanvas({
           selectedServiceId === item.predecessorServiceId ||
           selectedServiceId === item.successorServiceId;
         const critical = model.criticalServiceDependencyIds.has(item.id);
-        const plannedPrerequisite = item.status === "ACTIVE" && item.blocking;
+        const plannedPrerequisite =
+          Boolean(item.handoff) && item.status === "ACTIVE" && item.blocking;
+        const highlightingPrerequisites = overlays.includes("blockers");
         const emphasizePrerequisite =
-          overlays.includes("blockers") && plannedPrerequisite;
+          highlightingPrerequisites && plannedPrerequisite;
         const color =
           item.status === "SATISFIED"
             ? "var(--foreground-muted)"
@@ -1230,7 +1239,7 @@ function PackagePlanningCanvas({
           source: `service-${item.predecessorServiceId}`,
           target: `service-${item.successorServiceId}`,
           type: "smoothstep",
-          animated: item.status === "ACTIVE" && item.blocking,
+          animated: plannedPrerequisite,
           interactionWidth: 20,
           data: {
             description: item.reason ?? "Service handoff",
@@ -1254,9 +1263,11 @@ function PackagePlanningCanvas({
             opacity:
               selectedServiceId && !selected
                 ? 0.2
-                : item.status === "SATISFIED"
-                  ? 0.45
-                  : 1,
+                : !highlightingPrerequisites
+                  ? 0.18
+                  : item.status === "SATISFIED"
+                    ? 0.45
+                    : 1,
           },
         };
       });
@@ -1691,10 +1702,10 @@ function PackagePlanningCanvas({
                       <>
                         <div className="flex items-center gap-2">
                           <span className="inline-block h-0.5 w-5 rounded-full bg-warning" />
-                          Must happen first
+                          Dependencies
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="inline-block h-0.5 w-5 rounded-full bg-foreground-muted" />
+                          <span className="inline-block h-0.5 w-5 rounded-full bg-primary" />
                           Other links
                         </div>
                       </>
@@ -1709,7 +1720,7 @@ function PackagePlanningCanvas({
                         {blockingSuggestionCount > 0 ? (
                           <div className="flex items-center gap-2">
                             <span className="inline-block h-0.5 w-5 border-t-2 border-dashed border-warning" />
-                            Suggested must happen first
+                            Suggested dependency
                           </div>
                         ) : null}
                         {visibleSuggestions.some((item) => !item.blocking) ? (
@@ -2048,11 +2059,13 @@ function PackageInspector({
                       key={dependency.id}
                     >
                       <p className="break-words text-xs font-medium">
-                        {dependency.blocking
-                          ? outgoing
-                            ? "Enables"
-                            : "Waiting on"
-                          : "Coordinates with"}{" "}
+                        {!dependency.handoff
+                          ? "Unconfirmed dependency:"
+                          : dependency.blocking
+                            ? outgoing
+                              ? "Enables"
+                              : "Waiting on"
+                            : "Coordinates with"}{" "}
                         {serviceName(
                           outgoing
                             ? dependency.successorServiceId
@@ -2060,8 +2073,7 @@ function PackageInspector({
                         )}
                       </p>
                       <p className="mt-1 break-words text-xs text-foreground-muted">
-                        {dependency.reason ??
-                          "No handoff description recorded."}
+                        {dependency.reason ?? "No description recorded."}
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <StatusPill
@@ -2100,7 +2112,7 @@ function PackageInspector({
               )}
             </InspectorSection>
             <InspectorSection
-              title={`Suggested handoffs (${relatedSuggestions.length})`}
+              title={`Suggested dependencys (${relatedSuggestions.length})`}
             >
               {relatedSuggestions.length ? (
                 relatedSuggestions.map((suggestion) => (
@@ -2121,7 +2133,7 @@ function PackageInspector({
                 ))
               ) : (
                 <p className="text-xs text-foreground-muted">
-                  No suggested handoffs for this service.
+                  No suggested dependencies for this service.
                 </p>
               )}
             </InspectorSection>
@@ -2144,11 +2156,13 @@ function PackageInspector({
               <InspectorDetail
                 onClose={onClose}
                 title="Package dependency"
-                description={`${dependencyTypeLabel(selectedDependency.dependencyType)}${
-                  selectedDependency.lagDays
-                    ? `, with a ${selectedDependency.lagDays}-day delay`
-                    : ""
-                }.`}
+                description={
+                  !selectedDependency.handoff
+                    ? `Unconfirmed dependency. ${selectedDependency.reason ?? ""}`
+                    : selectedDependency.handoff.scope === "HANDOFF"
+                      ? `${selectedDependency.handoff.prerequisite} is needed for ${selectedDependency.handoff.waitingWork}. Other preparation can continue.`
+                      : `${dependencyTypeLabel(selectedDependency.dependencyType)}. ${selectedDependency.reason ?? ""}`
+                }
                 from={packageName(selectedDependency.predecessorPackageId)}
                 status={selectedDependency.status.toLowerCase()}
                 to={packageName(selectedDependency.successorPackageId)}

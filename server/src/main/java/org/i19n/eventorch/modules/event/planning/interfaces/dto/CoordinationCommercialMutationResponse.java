@@ -90,7 +90,8 @@ public final class CoordinationCommercialMutationResponse {
         boolean blocking,
         String criticality,
         String status,
-        String fulfillmentNote
+        String fulfillmentNote,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff
     ) {
         /** Maps one package dependency into the small mutation response. */
         public static Dependency from(PackageDependency item) {
@@ -105,7 +106,7 @@ public final class CoordinationCommercialMutationResponse {
                 item.isBlocking(),
                 item.getCriticality().name(),
                 item.getStatus().name(),
-                item.getFulfillmentNote()
+                item.getFulfillmentNote(), item.getHandoff()
             );
         }
     }
@@ -118,12 +119,13 @@ public final class CoordinationCommercialMutationResponse {
         UUID successorServiceId,
         boolean blocking,
         String status,
-        String reason
+        String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff
     ) {
         public static ServiceDependencyResult from(ServiceDependency item) {
             return new ServiceDependencyResult(
                 item.getId(), item.getVersion(), item.getPredecessorServiceId(),
-                item.getSuccessorServiceId(), item.isBlocking(), item.getStatus().name(), item.getReason());
+                item.getSuccessorServiceId(), item.isBlocking(), item.getStatus().name(), item.getReason(), item.getHandoff());
         }
     }
 

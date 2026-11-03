@@ -4,6 +4,8 @@
 
 Accepted
 
+The mandatory coverage and cross-package service duration rules below are superseded by [ADR-034](ADR-034-evidence-backed-preparation-handoffs.md). Its evidence and scope rules govern new preparation handoffs.
+
 ## Context
 
 The Timeline & Dependencies graph showed saved links but required a separate

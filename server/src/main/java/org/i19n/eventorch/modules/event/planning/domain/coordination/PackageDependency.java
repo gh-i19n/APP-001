@@ -29,6 +29,10 @@ import java.util.UUID;
 @NoArgsConstructor
 public class PackageDependency extends BaseEntity {
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "handoff_details", columnDefinition = "jsonb")
+    private DependencyHandoff handoff;
+
     @Version
     @Column(nullable = false)
     private long version;

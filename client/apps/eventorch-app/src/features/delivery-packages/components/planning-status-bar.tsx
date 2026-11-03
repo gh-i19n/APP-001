@@ -60,7 +60,7 @@ export function PlanningStatusBar({
           ? {
               tone: "info" as const,
               message:
-                "No dependency links yet. Add package links to map the critical path, or service links to coordinate handoffs.",
+                "No dependency links yet. Add package links to map the dependency path, or service links to coordinate handoffs.",
             }
           : null;
 
@@ -87,7 +87,7 @@ export function PlanningStatusBar({
           value={String(serviceDependencyCount)}
         />
         <PlanningStat
-          label="Critical path"
+          label="Dependency path"
           value={`${criticalCount} ${criticalCount === 1 ? "package" : "packages"}`}
           muted={criticalCount === 0}
         />

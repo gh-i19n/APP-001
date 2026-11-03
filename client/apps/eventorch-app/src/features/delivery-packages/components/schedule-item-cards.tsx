@@ -54,7 +54,7 @@ export function ScheduleItemCard({
             </p>
             <p className="mt-1 text-xs text-foreground-muted">
               {formatScheduleDateRange(item.start, item.end, viewerTime)}
-              {item.critical ? " · Critical path" : ""}
+              {item.critical ? " · Dependency path" : ""}
             </p>
             <p className="mt-2 text-xs text-foreground-muted">
               {Math.round(item.progress ?? 0)}% complete

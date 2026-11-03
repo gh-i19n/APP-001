@@ -87,7 +87,7 @@ export function PackagePlanningNodeComponent({
         <div className="flex flex-wrap justify-end gap-1">
           {data.critical ? (
             <span className="font-mono text-xs text-primary">
-              critical path
+              dependency path
             </span>
           ) : null}
         </div>

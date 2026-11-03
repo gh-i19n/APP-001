@@ -203,7 +203,8 @@ public class DeliveryPackageController {
         var command = new DeliveryPackageCommandService.CreateDependencyCommand(
             request.predecessorPackageId(), request.successorPackageId(),
             request.dependencyType(), request.lagDays(), request.blocking(),
-            request.criticality(), request.reason(), request.ownerPackageMemberId());
+            request.criticality(), request.reason(), request.ownerPackageMemberId(),
+            request.handoff() == null ? null : request.handoff().toCommand());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.Dependency.from(
             commandService.createDependency(eventId, command))));
@@ -221,7 +222,8 @@ public class DeliveryPackageController {
             eventId,
             new DeliveryPackageCommandService.CreateServiceDependencyCommand(
                 request.predecessorServiceId(), request.successorServiceId(),
-                request.blocking() == null || request.blocking(), request.reason()));
+                request.blocking() == null || request.blocking(), request.reason(),
+                request.handoff() == null ? null : request.handoff().toCommand()));
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
             CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
     }
@@ -238,6 +240,22 @@ public class DeliveryPackageController {
             eventId, dependencyId, request.status());
         return ResponseEntity.ok(ApiResponse.success(
             CoordinationCommercialMutationResponse.ServiceDependencyResult.from(result)));
+    }
+
+    @PatchMapping("/package-dependencies/{dependencyId}/review")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'MANAGE_DEPENDENCIES')")
+    public ResponseEntity<ApiResponse<Void>> reviewPackageDependency(@PathVariable String eventId,
+        @PathVariable UUID dependencyId, @Valid @RequestBody CoordinationCommercialRequests.ReviewDependency request) {
+        commandService.reviewDependency(eventId, dependencyId, false, request.version(), request.blocking(), request.reason(), request.handoff().toCommand());
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @PatchMapping("/service-dependencies/{dependencyId}/review")
+    @PreAuthorize("@eventPerms.canManageServiceDependency(#eventId, #dependencyId)")
+    public ResponseEntity<ApiResponse<Void>> reviewServiceDependency(@PathVariable String eventId,
+        @PathVariable UUID dependencyId, @Valid @RequestBody CoordinationCommercialRequests.ReviewDependency request) {
+        commandService.reviewDependency(eventId, dependencyId, true, request.version(), request.blocking(), request.reason(), request.handoff().toCommand());
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     /** Reassigns dependency follow-through within its enabling package team. */

@@ -20,12 +20,13 @@ public record CoordinationDependencySuggestionResponse(
     /** One proposed package or service link. */
     public record Suggestion(
         String id, String kind, String predecessorId, String successorId,
-        boolean blocking, String reason, String rationale, String confidence, String source
+        boolean blocking, String reason, String rationale, String confidence, String source,
+        org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort.DependencyHandoffEvidence handoff
     ) {
         /** Copies an application suggestion into the HTTP contract. */
         public static Suggestion from(CoordinationDependencyWorkflowService.Suggestion item) {
             return new Suggestion(item.id(), item.kind(), item.predecessorId(), item.successorId(),
-                item.blocking(), item.reason(), item.rationale(), item.confidence(), item.source());
+                item.blocking(), item.reason(), item.rationale(), item.confidence(), item.source(), item.handoff());
         }
     }
 }

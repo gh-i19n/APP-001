@@ -138,7 +138,8 @@ public final class CoordinationCommercialRequests {
         Boolean blocking,
         Priority criticality,
         @NotBlank String reason,
-        UUID ownerPackageMemberId
+        UUID ownerPackageMemberId,
+        @Valid HandoffInput handoff
     ) {}
 
     /** Connects one service handoff to another service in the same plan. */
@@ -146,7 +147,25 @@ public final class CoordinationCommercialRequests {
         @NotNull UUID predecessorServiceId,
         @NotNull UUID successorServiceId,
         Boolean blocking,
-        @NotBlank String reason
+        @NotBlank String reason,
+        @Valid HandoffInput handoff
+    ) {}
+
+    public record HandoffInput(
+        @NotBlank @jakarta.validation.constraints.Pattern(regexp = "HANDOFF|PACKAGE_SEQUENCE") String scope,
+        @NotBlank @Size(max = 1000) String prerequisite,
+        @NotBlank @Size(max = 1000) String waitingWork
+    ) {
+        public org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService.HandoffInput toCommand() {
+            return new org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService.HandoffInput(scope, prerequisite, waitingWork);
+        }
+    }
+
+    public record ReviewDependency(
+        @NotNull @jakarta.validation.constraints.Min(0) Long version,
+        boolean blocking,
+        @NotBlank @Size(max = 1000) String reason,
+        @NotNull @Valid HandoffInput handoff
     ) {}
 
     /** Sets whether event dependency planning is deferred, underway, or complete. */

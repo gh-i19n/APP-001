@@ -57,6 +57,8 @@ public class EventRiskAnalysisService {
             .toList();
         var linkFacts = workspace.dependencies().stream()
             .filter(item -> item.getStatus() == PackageDependencyStatus.ACTIVE)
+            // This projection has package-level timing, not the readiness of an individual gate.
+            .filter(this::isReviewedPackageSequence)
             .map(item -> new CorporateEventAIPort.ExistingDependencyCandidate(
                 "PACKAGE", item.getPredecessorPackageId().toString(),
                 item.getSuccessorPackageId().toString(), item.isBlocking(), item.getReason()))
@@ -180,6 +182,9 @@ public class EventRiskAnalysisService {
 
         for (PackageDependency link : workspace.dependencies()) {
             if (link.getStatus() != PackageDependencyStatus.ACTIVE || !link.isBlocking()) continue;
+            // An unhealthy package does not establish that a particular handoff is unavailable.
+            // Keep partial and unreviewed gates out of whole-package delay inference.
+            if (!isReviewedPackageSequence(link)) continue;
             DeliveryPackage before = packages.get(link.getPredecessorPackageId());
             DeliveryPackage after = packages.get(link.getSuccessorPackageId());
             if (before == null || after == null || !before.isActive() || !after.isActive()) continue;
@@ -200,16 +205,18 @@ public class EventRiskAnalysisService {
                     link.getCriticality(), "HIGH");
             }
             if (link.getDependencyType() == DependencyType.FS
-                && before.getTargetStartDate() != null && after.getTargetEndDate() != null
-                && before.getTargetStartDate().isAfter(after.getTargetEndDate())) {
+                && before.getTargetEndDate() != null && after.getTargetStartDate() != null
+                && (link.getLagDays() < 0 || !before.getTargetEndDate().plusDays(link.getLagDays())
+                    .isBefore(after.getTargetStartDate()))) {
                 observed.add("HANDOFF_DATES:" + link.getId());
                 signal(plan.getId(), phase, "HANDOFF_DATES:" + link.getId(), "DEPENDENCY_GRAPH",
                     link.getId(), after.getId(),
                     "Planned handoff to " + after.getName() + " cannot fit the target windows",
-                    before.getName() + " starts " + before.getTargetStartDate() + " after "
-                        + after.getName() + " is due " + after.getTargetEndDate()
-                        + ". Confirm the target windows and handoff with the planner.",
-                    "Predecessor work has not started before the successor target ends.",
+                    before.getName() + " is due " + before.getTargetEndDate() + ", with "
+                        + link.getLagDays() + " days of lag, while " + after.getName() + " starts "
+                        + after.getTargetStartDate()
+                        + ". Review the dates or reclassify the gate as a specific handoff if preparation can overlap.",
+                    "The reviewed whole-package sequence conflicts with the preparation windows.",
                     Priority.MEDIUM, link.getCriticality(), "MEDIUM");
             }
         }
@@ -242,6 +249,11 @@ public class EventRiskAnalysisService {
                 item.setConfidence("LOW");
                 risks.save(item);
             });
+    }
+
+    private boolean isReviewedPackageSequence(PackageDependency link) {
+        return link.getHandoff() != null
+            && "PACKAGE_SEQUENCE".equals(link.getHandoff().scope());
     }
 
     private void signal(UUID planId, String phase, String key, String sourceKind, UUID sourceId,

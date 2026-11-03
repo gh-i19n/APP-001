@@ -88,8 +88,8 @@ export const PACKAGE_DEPENDENCY_STATUS_LABELS: Record<
   PackageDependencyStatus,
   string
 > = {
-  ACTIVE: "Awaiting handoff",
-  SATISFIED: "Handoff fulfilled",
+  ACTIVE: "Active",
+  SATISFIED: "Ready",
   WAIVED: "No longer needed",
 };
 

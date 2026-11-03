@@ -10,6 +10,8 @@ import { dependencies } from "@/infrastructure/services/dependencies";
 import type {
   CommercialLedgerEntryType,
   CoordinationDependencySuggestion,
+  DependencyHandoffInput,
+  ReviewDependencyInput,
   CreateDeliveryPackageInput,
   DeliveryPackageStatus,
   DeliveryPackageTemplateContents,
@@ -332,12 +334,27 @@ export function useScheduleDeliveryPackageMutation(eventId?: string) {
 }
 
 /** Creates one package graph edge and refreshes timeline/blocker projections. */
+export function useReviewDependencyMutation(eventId: string) {
+  return useServiceMutation(
+    (service, input: ReviewDependencyInput) =>
+      service.reviewDependency(eventId, input),
+    {
+      invalidateQueries: () => [
+        deliveryPackagesQueryKeys.planning.coordinationCommercialWorkspace(
+          eventId,
+        ),
+      ],
+    },
+  );
+}
+
 export function useCreatePackageDependencyMutation(eventId?: string) {
   return useServiceMutation(
     (
       service,
       input: {
         readonly predecessorPackageId: string;
+        readonly handoff?: DependencyHandoffInput;
         readonly successorPackageId: string;
         readonly dependencyType?: PackageDependencyType;
         readonly lagDays?: number;
@@ -366,6 +383,7 @@ export function useCreateServiceDependencyMutation(eventId?: string) {
       service,
       input: {
         readonly predecessorServiceId: string;
+        readonly handoff?: DependencyHandoffInput;
         readonly successorServiceId: string;
         readonly blocking?: boolean;
         readonly reason: string;

@@ -4,6 +4,8 @@ import type {
   CoordinationCommercialPackageWorkspace,
   CoordinationCommercialWorkspace,
   CoordinationDependencySuggestion,
+  DependencyHandoffInput,
+  ReviewDependencyInput,
   CoordinationDependencySuggestionSet,
   CreateDeliveryPackageInput,
   DeliveryPackageStatus,
@@ -197,6 +199,7 @@ export class DeliveryPackagesPlanningService {
     eventId: string,
     input: {
       readonly predecessorPackageId: string;
+      readonly handoff?: DependencyHandoffInput;
       readonly successorPackageId: string;
       readonly dependencyType?: PackageDependencyType;
       readonly lagDays?: number;
@@ -217,6 +220,7 @@ export class DeliveryPackagesPlanningService {
     eventId: string,
     input: {
       readonly predecessorServiceId: string;
+      readonly handoff?: DependencyHandoffInput;
       readonly successorServiceId: string;
       readonly blocking?: boolean;
       readonly reason: string;
@@ -227,6 +231,22 @@ export class DeliveryPackagesPlanningService {
       input,
     );
     return unwrap(response?.data, "Unable to create the service dependency.");
+  }
+
+  async reviewDependency(
+    eventId: string,
+    input: ReviewDependencyInput,
+  ): Promise<void> {
+    const { kind, dependencyId, ...body } = input;
+    const response = await this.http.patch<ApiResponse<null>>(
+      `/api/v1/events/${eventId}/coordination/${kind === "PACKAGE" ? "package-dependencies" : "service-dependencies"}/${dependencyId}/review`,
+      body,
+    );
+    if (response?.data?.status !== "success") {
+      throw new Error(
+        response?.data?.message ?? "Unable to save the handoff review.",
+      );
+    }
   }
 
   async generateCoordinationDependencySuggestions(

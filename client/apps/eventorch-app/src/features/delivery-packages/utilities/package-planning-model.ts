@@ -94,58 +94,6 @@ export function wouldCreatePackageDependencyCycle(
   );
 }
 
-interface DependencyRule {
-  readonly predecessor: readonly string[];
-  readonly successor: readonly string[];
-  readonly reason: string;
-  readonly confidence: PackageDependencySuggestion["confidence"];
-}
-
-const DEPENDENCY_RULES: readonly DependencyRule[] = [
-  {
-    predecessor: ["brand", "compliance", "readiness", "governance"],
-    successor: ["registration", "delegate", "arrival", "attendee", "guest"],
-    reason:
-      "Delegate-facing journeys usually need approved brand, compliance, and readiness guidance before launch.",
-    confidence: "HIGH",
-  },
-  {
-    predecessor: ["venue", "site", "floor", "hospitality"],
-    successor: ["production", "broadcast", "stage", "av", "media"],
-    reason:
-      "Production planning depends on confirmed site constraints, access, rigging limits, and hospitality operations.",
-    confidence: "HIGH",
-  },
-  {
-    predecessor: ["registration", "delegate", "arrival", "guest"],
-    successor: ["hospitality", "catering", "meal", "accommodation"],
-    reason:
-      "Hospitality quantities and service timings usually depend on confirmed delegate flow and attendance data.",
-    confidence: "MEDIUM",
-  },
-  {
-    predecessor: ["speaker", "plenary", "program", "programme", "content"],
-    successor: ["production", "broadcast", "recording", "stage"],
-    reason:
-      "Production and broadcast teams need the final programme content before technical rehearsals and recording plans.",
-    confidence: "HIGH",
-  },
-  {
-    predecessor: ["venue", "site", "hospitality"],
-    successor: ["security", "access", "credential", "usher"],
-    reason:
-      "Security and access plans depend on the confirmed site layout, entry points, and guest movement model.",
-    confidence: "MEDIUM",
-  },
-  {
-    predecessor: ["production", "broadcast", "recording", "media"],
-    successor: ["closeout", "post", "report", "archive", "content"],
-    reason:
-      "Post-event reporting and content wrap-up depend on production records and media deliverables.",
-    confidence: "HIGH",
-  },
-];
-
 /** Converts a date-only API value to the local calendar date used by the timeline. */
 function parseDate(value: string | null): Date | null {
   return calendarDateToLocalDate(value);
@@ -198,122 +146,9 @@ function isImplausibleSchedule(
   return (end ?? start).getTime() > eventDate.getTime() + 90 * DAY_MS;
 }
 
-/** Normalises package text into one lowercase planning signal string. */
-function packageSignal(deliveryPackage: DeliveryPackage): string {
-  return [
-    deliveryPackage.name,
-    deliveryPackage.outcome,
-    deliveryPackage.scope,
-    deliveryPackage.reportingCategory,
-    ...deliveryPackage.serviceEngagements.flatMap((service) => [
-      service.name,
-      service.brief,
-    ]),
-    ...deliveryPackage.deliverables.flatMap((deliverable) => [
-      deliverable.name,
-      deliverable.description,
-      deliverable.acceptanceCriteria,
-    ]),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-/** Checks whether a package signal contains any keyword from a rule side. */
-function hasAnySignal(signal: string, keywords: readonly string[]): boolean {
-  return keywords.some((keyword) => signal.includes(keyword));
-}
-
-/**
- * Returns true once this inferred relationship has ever been persisted.
- * Satisfied or waived edges still prove that a planner already handled the
- * suggestion, so toggling the inference layer must never propose it again.
- */
-function hasExistingDependency(
-  dependencies: readonly PackageDependency[],
-  predecessorPackageId: string,
-  successorPackageId: string,
-): boolean {
-  return dependencies.some(
-    (dependency) =>
-      dependency.predecessorPackageId === predecessorPackageId &&
-      dependency.successorPackageId === successorPackageId,
-  );
-}
-
-/** Uses preparation dates to reject dependencies that run backwards. */
-function isPlausibleOrder(
-  predecessor: DeliveryPackage,
-  successor: DeliveryPackage,
-): boolean {
-  const predecessorStart = parseDate(predecessor.targetStartDate);
-  const successorStart = parseDate(successor.targetStartDate);
-  if (predecessorStart && successorStart) {
-    return predecessorStart.getTime() <= successorStart.getTime();
-  }
-  // Event coverage describes what the package supports, not when it must be
-  // ready. Without preparation dates, it cannot establish dependency order.
-  return true;
-}
-
-/**
- * Proposes likely prerequisite edges from event-industry sequencing patterns. These
- * are not persisted until a planner accepts them, so the graph can be helpful
- * without silently changing the delivery plan.
- */
-function suggestDependencies(
-  packages: readonly DeliveryPackage[],
-  dependencies: readonly PackageDependency[],
-): readonly PackageDependencySuggestion[] {
-  const signals = new Map(
-    packages.map((item) => [item.id, packageSignal(item)] as const),
-  );
-  const suggestions: PackageDependencySuggestion[] = [];
-  // Tracks unordered package pairs that already produced a suggestion. When two
-  // packages share a start date (or only a schedule window), isPlausibleOrder
-  // accepts both orderings, so the same relationship would otherwise surface
-  // twice — once as "may block" and once as "may be blocked by" — and draw two
-  // opposing edges on the canvas. One inferred edge per pair is the invariant.
-  const suggestedPairs = new Set<string>();
-  for (const predecessor of packages) {
-    for (const successor of packages) {
-      if (predecessor.id === successor.id) continue;
-      if (!isPlausibleOrder(predecessor, successor)) continue;
-      if (hasExistingDependency(dependencies, predecessor.id, successor.id))
-        continue;
-      // A planner who already recorded the reverse edge has settled this
-      // relationship; proposing the mirror image would contradict their plan.
-      if (hasExistingDependency(dependencies, successor.id, predecessor.id))
-        continue;
-      const pairKey = [predecessor.id, successor.id].sort().join("::");
-      if (suggestedPairs.has(pairKey)) continue;
-
-      const predecessorSignal = signals.get(predecessor.id) ?? "";
-      const successorSignal = signals.get(successor.id) ?? "";
-      const rule = DEPENDENCY_RULES.find(
-        (candidate) =>
-          hasAnySignal(predecessorSignal, candidate.predecessor) &&
-          hasAnySignal(successorSignal, candidate.successor),
-      );
-      if (!rule) continue;
-
-      suggestedPairs.add(pairKey);
-      suggestions.push({
-        id: `suggestion-${predecessor.id}-${successor.id}`,
-        predecessorPackageId: predecessor.id,
-        successorPackageId: successor.id,
-        reason: rule.reason,
-        confidence: rule.confidence,
-      });
-    }
-  }
-  return suggestions.slice(0, 8);
-}
-
 /**
  * Builds one deterministic graph/timeline projection from package dates and
- * active blocking package dependencies and cross-package service handoffs. The
+ * reviewed whole-package finish-to-start dependencies. The
  * longest duration-weighted path is a planning signal, not a calendar-aware
  * critical path.
  */
@@ -329,22 +164,16 @@ export function buildPackagePlanningModel(
   eventDate?: string | null,
   serviceDependencies: readonly ServiceDependency[] = [],
 ): PackagePlanningModel {
+  // Kept in the call contract for graph consumers; service handoffs have no package duration.
+  void serviceDependencies;
   const packageById = new Map(packages.map((item) => [item.id, item] as const));
-  const servicePackageById = new Map(
-    packages.flatMap((item) =>
-      item.serviceEngagements
-        .filter(
-          (service) =>
-            !["CLOSED", "CANCELLED"].includes(service.lifecycleStatus),
-        )
-        .map((service) => [service.id, item.id] as const),
-    ),
-  );
   const activePackageEdges: CriticalPathEdge[] = dependencies
     .filter(
       (edge) =>
         edge.status === "ACTIVE" &&
         edge.blocking &&
+        edge.handoff?.scope === "PACKAGE_SEQUENCE" &&
+        edge.dependencyType === "FS" &&
         packageById.has(edge.predecessorPackageId) &&
         packageById.has(edge.successorPackageId),
     )
@@ -355,50 +184,20 @@ export function buildPackagePlanningModel(
       successorPackageId: edge.successorPackageId,
       lagDays: edge.lagDays,
     }));
-  const activeServiceEdges: CriticalPathEdge[] = serviceDependencies.flatMap(
-    (edge) => {
-      if (edge.status !== "ACTIVE" || !edge.blocking) return [];
-      const predecessorPackageId = servicePackageById.get(
-        edge.predecessorServiceId,
-      );
-      const successorPackageId = servicePackageById.get(
-        edge.successorServiceId,
-      );
-      if (
-        !predecessorPackageId ||
-        !successorPackageId ||
-        predecessorPackageId === successorPackageId
-      )
-        return [];
-      return [
-        {
-          id: edge.id,
-          kind: "SERVICE",
-          predecessorPackageId,
-          successorPackageId,
-          lagDays: 0,
-        },
-      ];
-    },
-  );
-  // A service handoff becomes a package-level path segment for this summary.
-  // Keep that projection acyclic: two independent service handoffs can point
-  // in opposite directions between the same packages without the package
-  // plans themselves forming a true cycle.
-  const activeEdges = [...activePackageEdges];
-  activeServiceEdges.forEach((candidate) => {
-    const reachable = new Set<string>();
-    const pending = [candidate.successorPackageId];
-    while (pending.length > 0) {
-      const current = pending.pop()!;
-      if (current === candidate.predecessorPackageId) return;
-      if (reachable.has(current)) continue;
-      reachable.add(current);
-      activeEdges
-        .filter((edge) => edge.predecessorPackageId === current)
-        .forEach((edge) => pending.push(edge.successorPackageId));
-    }
-    activeEdges.push(candidate);
+  // A service or partial readiness handoff has no whole-package duration.
+  // Legacy decisions remain visible in the graph but need scope review before
+  // they can affect this package-sequence summary.
+  const activeEdges = activePackageEdges.filter((edge) => {
+    const from = packageById.get(edge.predecessorPackageId);
+    const to = packageById.get(edge.successorPackageId);
+    const readyBy = parseDate(from?.targetEndDate ?? null);
+    const starts = parseDate(to?.targetStartDate ?? null);
+    return (
+      readyBy &&
+      starts &&
+      edge.lagDays >= 0 &&
+      readyBy.getTime() + edge.lagDays * DAY_MS < starts.getTime()
+    );
   });
   const incoming = new Map<string, CriticalPathEdge[]>();
   activeEdges.forEach((edge) => {
@@ -441,6 +240,31 @@ export function buildPackagePlanningModel(
   }
 
   packages.forEach((item) => visit(item.id));
+  // Preserve readable graph geometry for saved handoffs, including links awaiting
+  // review. Layout depth is not a scheduling constraint or part of path scoring.
+  const layoutDepth = new Map<string, number>();
+  function place(packageId: string, ancestors: ReadonlySet<string>): number {
+    if (ancestors.has(packageId)) return 0;
+    const known = layoutDepth.get(packageId);
+    if (known !== undefined) return known;
+    const next = new Set([...ancestors, packageId]);
+    const parents = dependencies.filter(
+      (link) =>
+        link.status !== "WAIVED" &&
+        link.successorPackageId === packageId &&
+        packageById.has(link.predecessorPackageId),
+    );
+    const depth = parents.reduce(
+      (value, link) =>
+        Math.max(value, place(link.predecessorPackageId, next) + 1),
+      0,
+    );
+    layoutDepth.set(packageId, depth);
+    return depth;
+  }
+  packages.forEach((item) =>
+    depthByPackageId.set(item.id, place(item.id, new Set())),
+  );
   const criticalPackageIds = new Set<string>();
   const criticalDependencyIds = new Set<string>();
   const criticalServiceDependencyIds = new Set<string>();
@@ -506,7 +330,7 @@ export function buildPackagePlanningModel(
     criticalDependencyIds,
     criticalPackageIds,
     criticalServiceDependencyIds,
-    suggestedDependencies: suggestDependencies(packages, dependencies),
+    suggestedDependencies: [],
     range: {
       start: new Date(rangeStart.getTime() - 2 * DAY_MS),
       end: new Date(rangeEnd.getTime() + 2 * DAY_MS),

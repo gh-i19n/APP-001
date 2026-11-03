@@ -785,6 +785,92 @@ public class DeliveryPackageCommandService {
         return saved;
     }
 
+    private org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff reviewedHandoff(HandoffInput input) {
+        return new org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff(
+            input.scope(), input.prerequisite(), input.waitingWork(), null, null, null,
+            "PLANNER_REVIEWED", tenantContext.getUserId(), applicationTime.now());
+    }
+
+    /** A handoff does not constrain whole-package dates. A whole-package FS sequence does. */
+    public static void validateSequence(
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff,
+        DeliveryPackage predecessor, DeliveryPackage successor, DependencyType type, int lag
+    ) {
+        if (!"PACKAGE_SEQUENCE".equals(handoff.scope())) return;
+        if (type != DependencyType.FS || lag < 0 || predecessor.getTargetEndDate() == null
+            || successor.getTargetStartDate() == null
+            || !predecessor.getTargetEndDate().plusDays(lag).isBefore(successor.getTargetStartDate()))
+            throw new IllegalArgumentException("A whole-package sequence needs the first package to finish before the second starts. Use a specific handoff for parallel preparation.");
+    }
+
+    /** Re-reviews one saved decision without replacing its endpoints or erasing its history. */
+    @Transactional
+    public void reviewDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        long version, boolean blocking, String reason, HandoffInput input) {
+        if (input == null) throw new IllegalArgumentException("A prepared dependency is required.");
+        updateReviewedDependency(eventIdOrSlug, dependencyId, serviceLink, version, blocking, reason, reviewedHandoff(input));
+    }
+
+    /** Accepts the server's prepared explanation without asking the planner to rewrite it. */
+    @Transactional
+    public void reviewSuggestedDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        Long version, boolean blocking, String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff) {
+        if (version == null) throw new IllegalStateException("Check dependencies again before accepting this suggestion.");
+        updateReviewedDependency(eventIdOrSlug, dependencyId, serviceLink, version, blocking, reason, handoff);
+    }
+
+    private void updateReviewedDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        long version, boolean blocking, String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff) {
+        Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan plan = requireLockedCoordinationPlan(event);
+        if (reason == null || reason.isBlank() || reason.length() > 1000 || handoff == null)
+            throw new IllegalArgumentException("A prepared dependency and explanation are required.");
+        Object previous;
+        UUID packageId;
+        if (serviceLink) {
+            ServiceDependency link = commercialPort.findServiceDependencyByIdAndEventId(dependencyId, event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+            if (!plan.getId().equals(link.getCoordinationPlanId())) throw new NoSuchElementException("Service dependency not found.");
+            if (link.getVersion() != version) throw new org.springframework.dao.OptimisticLockingFailureException("This link changed. Reload before reviewing it.");
+            if (link.getStatus() == PackageDependencyStatus.WAIVED) throw new IllegalStateException("This link was removed. Restore it before accepting a suggestion.");
+            if (!"HANDOFF".equals(handoff.scope())) throw new IllegalArgumentException("Service links describe specific handoffs.");
+            var from = commercialPort.findEngagementByIdAndEventId(link.getPredecessorServiceId(), event.getId()).orElseThrow();
+            var to = commercialPort.findEngagementByIdAndEventId(link.getSuccessorServiceId(), event.getId()).orElseThrow();
+            requireDependencyPackage(event, from.getDeliveryPackageId());
+            requireDependencyPackage(event, to.getDeliveryPackageId());
+            packageId = from.getDeliveryPackageId();
+            previous = java.util.Map.of("reason", Objects.toString(link.getReason(), ""), "blocking", link.isBlocking(),
+                "status", link.getStatus().name(), "handoff", link.getHandoff() == null ? "UNREVIEWED" : link.getHandoff());
+            link.setHandoff(handoff); link.setReason(reason.strip()); link.setBlocking(blocking);
+            if (link.getStatus() == PackageDependencyStatus.SATISFIED) link.setStatus(PackageDependencyStatus.ACTIVE);
+            commercialPort.saveServiceDependency(link);
+        } else {
+            PackageDependency link = commercialPort.findDependencyByIdAndEventId(dependencyId, event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+            if (!plan.getId().equals(link.getCoordinationPlanId())) throw new NoSuchElementException("Package dependency not found.");
+            if (link.getVersion() != version) throw new org.springframework.dao.OptimisticLockingFailureException("This link changed. Reload before reviewing it.");
+            if (link.getStatus() == PackageDependencyStatus.WAIVED) throw new IllegalStateException("This link was removed. Restore it before accepting a suggestion.");
+            var from = requireDependencyPackage(event, link.getPredecessorPackageId());
+            var to = requireDependencyPackage(event, link.getSuccessorPackageId());
+            validateSequence(handoff, from, to, link.getDependencyType(), link.getLagDays());
+            packageId = from.getId();
+            previous = java.util.Map.of("reason", Objects.toString(link.getReason(), ""), "blocking", link.isBlocking(),
+                "status", link.getStatus().name(), "handoff", link.getHandoff() == null ? "UNREVIEWED" : link.getHandoff());
+            link.setHandoff(handoff); link.setReason(reason.strip()); link.setBlocking(blocking);
+            if (link.getStatus() == PackageDependencyStatus.SATISFIED) {
+                link.setStatus(PackageDependencyStatus.ACTIVE); link.setFulfillmentNote(null);
+            }
+            commercialPort.saveDependency(link);
+        }
+        collaborationService.trackPackageActivity(event.getOrganizationId(), event.getId(), packageId,
+            "DEPENDENCY_REVIEWED", serviceLink ? "SERVICE_DEPENDENCY" : "PACKAGE_DEPENDENCY", dependencyId,
+            tenantContext.getUserId(), "Dependency handoff reviewed",
+            tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(java.util.Map.of(
+                "previous", previous, "review", handoff, "reason", reason.strip(), "blocking", blocking)));
+    }
+
     /** Creates a planner-facing package dependency edge in the Coordination graph. */
     @Transactional
     public PackageDependency createDependency(
@@ -831,6 +917,11 @@ public class DeliveryPackageCommandService {
             ? Priority.MEDIUM
             : command.criticality());
         dependency.setReason(trimToNull(command.reason()));
+        if (command.handoff() != null) {
+            var handoff = reviewedHandoff(command.handoff());
+            validateSequence(handoff, predecessor, successor, dependency.getDependencyType(), dependency.getLagDays());
+            dependency.setHandoff(handoff);
+        }
         PackageDependency saved = commercialPort.saveDependency(dependency);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -840,7 +931,7 @@ public class DeliveryPackageCommandService {
             "PACKAGE_DEPENDENCY",
             saved.getId(),
             tenantContext.getUserId(),
-            predecessor.getName() + (dependency.isBlocking() ? " blocks " : " coordinates with ")
+            predecessor.getName() + (dependency.isBlocking() ? " provides a required handoff to " : " coordinates with ")
                 + successor.getName(),
             null
         );
@@ -848,7 +939,7 @@ public class DeliveryPackageCommandService {
             event.getOrganizationId(), event.getId(), successor.getId(),
             "PACKAGE_DEPENDENCY_CREATED", "PACKAGE_DEPENDENCY", saved.getId(),
             tenantContext.getUserId(), predecessor.getName()
-                + (dependency.isBlocking() ? " blocks " : " coordinates with ")
+                + (dependency.isBlocking() ? " provides a required handoff to " : " coordinates with ")
                 + successor.getName(), null);
         return saved;
     }
@@ -898,6 +989,12 @@ public class DeliveryPackageCommandService {
         dependency.setSuccessorServiceId(successor.getId());
         dependency.setBlocking(command.blocking());
         dependency.setReason(trimToNull(command.reason()));
+        if (command.handoff() != null) {
+            var handoff = reviewedHandoff(command.handoff());
+            if (!org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff.HANDOFF.equals(handoff.scope()))
+                throw new IllegalArgumentException("A service link describes a specific handoff, not a whole-package sequence.");
+            dependency.setHandoff(handoff);
+        }
         ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), predecessorPackage.getId(),
@@ -1854,15 +1951,31 @@ public class DeliveryPackageCommandService {
         Boolean blocking,
         Priority criticality,
         String reason,
-        UUID ownerPackageMemberId
-    ) {}
+        UUID ownerPackageMemberId,
+        HandoffInput handoff
+    ) {
+        public CreateDependencyCommand(UUID predecessorPackageId, UUID successorPackageId,
+            DependencyType dependencyType, Integer lagDays, Boolean blocking, Priority criticality,
+            String reason, UUID ownerPackageMemberId) {
+            this(predecessorPackageId, successorPackageId, dependencyType, lagDays, blocking,
+                criticality, reason, ownerPackageMemberId, null);
+        }
+    }
 
     public record CreateServiceDependencyCommand(
         UUID predecessorServiceId,
         UUID successorServiceId,
         boolean blocking,
-        String reason
-    ) {}
+        String reason,
+        HandoffInput handoff
+    ) {
+        public CreateServiceDependencyCommand(UUID predecessorServiceId, UUID successorServiceId,
+            boolean blocking, String reason) {
+            this(predecessorServiceId, successorServiceId, blocking, reason, null);
+        }
+    }
+
+    public record HandoffInput(String scope, String prerequisite, String waitingWork) {}
 
     /** Opens one package decision with a named coordinator and deadline. */
     public record CreateDecisionCommand(

@@ -4,6 +4,8 @@
 
 Accepted
 
+[ADR-034](ADR-034-evidence-backed-preparation-handoffs.md) adds unselected AI reviews, durable evidence, specific preparation scope and explicit re-review of saved links.
+
 ## Context
 
 Package and service handoffs can span packages. After package plans are approved,

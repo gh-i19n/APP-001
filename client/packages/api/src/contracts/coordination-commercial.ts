@@ -373,6 +373,31 @@ export interface DeliveryPackage {
   readonly readyToAccept: boolean;
 }
 
+/** A specific preparation gate; only a whole-package sequence constrains package dates. */
+export interface DependencyHandoffInput {
+  readonly scope: "HANDOFF" | "PACKAGE_SEQUENCE";
+  readonly prerequisite: string;
+  readonly waitingWork: string;
+}
+
+export interface DependencyHandoff extends DependencyHandoffInput {
+  readonly predecessorEvidence?: string | null;
+  readonly successorEvidence?: string | null;
+  readonly rationale?: string | null;
+  readonly source: "AI_REVIEWED" | "PLANNER_REVIEWED";
+  readonly reviewedBy: string;
+  readonly reviewedAt: string;
+}
+
+export interface ReviewDependencyInput {
+  readonly kind: "PACKAGE" | "SERVICE";
+  readonly dependencyId: string;
+  readonly version: number;
+  readonly blocking: boolean;
+  readonly reason: string;
+  readonly handoff: DependencyHandoffInput;
+}
+
 export interface PackageDependency {
   readonly id: string;
   readonly version: number;
@@ -386,6 +411,7 @@ export interface PackageDependency {
   readonly status: PackageDependencyStatus;
   readonly reason: string | null;
   readonly fulfillmentNote?: string | null;
+  readonly handoff?: DependencyHandoff | null;
 }
 
 export interface ServiceDependency {
@@ -396,6 +422,7 @@ export interface ServiceDependency {
   readonly blocking: boolean;
   readonly status: PackageDependencyStatus;
   readonly reason: string | null;
+  readonly handoff?: DependencyHandoff | null;
 }
 
 export interface CoordinationCommercialWorkspace {
@@ -446,6 +473,10 @@ export interface CoordinationDependencySuggestion {
     | "RULES_FALLBACK_AI_UNAVAILABLE"
     | "RULES_FALLBACK_AI_EMPTY"
     | "RULES_FALLBACK_INCOMPLETE";
+  readonly handoff?: DependencyHandoffInput & {
+    readonly predecessorEvidence?: string | null;
+    readonly successorEvidence?: string | null;
+  };
 }
 
 export interface CoordinationDependencySuggestionSet {

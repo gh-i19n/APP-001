@@ -8,7 +8,6 @@ import type {
 } from "@eventorch/api/contracts/coordination-commercial";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
-import { InlineNotice } from "@eventorch/ui/components/inline-notice";
 import { StatusPill } from "@eventorch/ui/components/status-pill";
 import {
   FormControl,
@@ -58,11 +57,14 @@ export function PackageDependencyHandoffCard({
   const isSatisfied = dependency.status === "SATISFIED";
   const statusLabel: Record<PackageDependencyStatus, string> =
     PACKAGE_DEPENDENCY_STATUS_LABELS;
-  const activeStatusLabel = dependency.blocking
-    ? statusLabel[dependency.status]
-    : dependency.status === "ACTIVE"
-      ? "Open coordination"
-      : statusLabel[dependency.status];
+  const activeStatusLabel =
+    isActive && dependency.blocking && !dependency.handoff
+      ? "Unconfirmed"
+      : dependency.blocking
+        ? statusLabel[dependency.status]
+        : dependency.status === "ACTIVE"
+          ? "Open coordination"
+          : statusLabel[dependency.status];
 
   async function assignOwner(ownerId: string) {
     setIsSavingOwner(true);
@@ -76,8 +78,10 @@ export function PackageDependencyHandoffCard({
   }
 
   async function recordFulfillment() {
-    const note = fulfillmentNote.trim();
-    if (!note) return;
+    if (!dependency.handoff) return;
+    const note =
+      fulfillmentNote.trim() ||
+      `${dependency.handoff.prerequisite} is ready.`.slice(0, 1000);
     setIsSavingFulfillment(true);
     let saved = false;
     try {
@@ -97,14 +101,16 @@ export function PackageDependencyHandoffCard({
         <p className="m-0 min-w-0 break-words text-xs font-medium text-foreground">
           {dependency.blocking
             ? outgoing
-              ? `Before: ${counterpartName}`
-              : `From: ${counterpartName}`
+              ? `Needed by: ${counterpartName}`
+              : `Needs input from: ${counterpartName}`
             : `Related: ${counterpartName}`}
         </p>
         <StatusPill
           className="h-5 shrink-0 px-1.5 py-0 text-xs font-normal"
           variant={
-            dependency.status === "ACTIVE"
+            dependency.status === "ACTIVE" &&
+            dependency.blocking &&
+            dependency.handoff
               ? "warning"
               : dependency.status === "SATISFIED"
                 ? "success"
@@ -120,11 +126,13 @@ export function PackageDependencyHandoffCard({
           Details
         </summary>
         <p className="m-0 mt-1 break-words leading-relaxed text-foreground">
-          {dependency.reason?.trim() || "No handoff details were recorded."}
+          {dependency.handoff?.prerequisite ||
+            dependency.reason?.trim() ||
+            "No additional details recorded."}
         </p>
       </details>
 
-      {dependency.blocking ? (
+      {dependency.blocking && dependency.handoff ? (
         <div className="mt-2">
           <div className="flex min-w-0 items-center gap-1 text-xs">
             <span className="shrink-0 text-foreground-muted">Owner:</span>
@@ -187,6 +195,7 @@ export function PackageDependencyHandoffCard({
       {isActive &&
       outgoing &&
       canRecordFulfillment &&
+      dependency.handoff &&
       dependency.blocking &&
       dependency.ownerPackageMemberId ? (
         <div className="mt-2 flex justify-end">
@@ -200,7 +209,7 @@ export function PackageDependencyHandoffCard({
               setFulfillmentOpen(true);
             }}
           >
-            Record fulfilled
+            Mark ready
           </ActionButton>
         </div>
       ) : null}
@@ -212,14 +221,14 @@ export function PackageDependencyHandoffCard({
           </summary>
           <p className="m-0 mt-1 break-words leading-relaxed text-foreground">
             {dependency.fulfillmentNote?.trim() ||
-              "No note was recorded when this handoff was marked fulfilled."}
+              "This dependency was marked ready."}
           </p>
         </details>
       ) : null}
 
       <AppDialog
         className="sm:max-w-lg"
-        description={`Briefly describe what was handed over to ${counterpartName}.`}
+        description={`Confirm that the required item is ready for ${counterpartName}.`}
         footer={
           <div className="flex justify-end gap-2">
             <ActionButton
@@ -232,35 +241,32 @@ export function PackageDependencyHandoffCard({
             </ActionButton>
             <ActionButton
               type="button"
-              isDisabled={!fulfillmentNote.trim() || isSavingFulfillment}
+              isDisabled={!dependency.handoff || isSavingFulfillment}
               isLoading={isSavingFulfillment}
               onClick={() => void recordFulfillment()}
             >
-              Record fulfillment
+              Confirm ready
             </ActionButton>
           </div>
         }
         open={fulfillmentOpen}
-        title="Confirm handoff fulfillment"
+        title="Mark dependency ready?"
         onOpenChange={(open) => {
           if (!open && !isSavingFulfillment) setFulfillmentOpen(false);
         }}
       >
         <div className="space-y-4">
-          <InlineNotice title="Planner-recorded confirmation" tone="info">
-            This records the planner’s confirmation for the timeline. It does
-            not automatically verify the work itself.
-          </InlineNotice>
+          <p className="m-0 text-sm">{dependency.handoff?.prerequisite}</p>
           <FormControl>
             <FormControlLabel htmlFor={`fulfillment-note-${dependency.id}`}>
-              What was handed over?
+              Note (optional)
             </FormControlLabel>
             <TextAreaInput
               autoFocus
               className="min-h-24"
               id={`fulfillment-note-${dependency.id}`}
               maxLength={1000}
-              placeholder="Describe the completed handoff."
+              placeholder="Add any useful context for the other team"
               value={fulfillmentNote}
               onChange={(event) => setFulfillmentNote(event.target.value)}
             />

@@ -21,7 +21,7 @@ export const GRAPH_ARRANGEMENTS: readonly {
 }[] = [
   { value: "capability", label: "Capability", icon: "Element3" },
   { value: "timeline", label: "Timeline", icon: "Calendar" },
-  { value: "critical-path", label: "Critical path", icon: "TrendUp" },
+  { value: "critical-path", label: "Dependency path", icon: "TrendUp" },
 ];
 
 export function ArrangementToggle({
@@ -145,8 +145,8 @@ const GRAPH_OVERLAYS: readonly {
   },
   {
     value: "blockers",
-    label: "Must happen first",
-    ariaLabel: "Highlight links that must happen first",
+    label: "Required handoffs",
+    ariaLabel: "Highlight reviewed handoff prerequisites",
     icon: "Diagram",
   },
 ];
