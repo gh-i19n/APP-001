@@ -71,8 +71,16 @@ public interface CorporateEventAIPort {
         List<ExistingDependencyCandidate> existingDependencies,
         boolean requirePackageCoverage,
         boolean packageCoverageRetry,
-        String eventStartDate, String eventEndDate, String scheduleBasis
+        String eventStartDate, String eventEndDate, String scheduleBasis,
+        List<String> reviewFocus
     ) {
+        public CoordinationDependencyPrompt(List<DependencyPackageCandidate> packages,
+            List<DependencyServiceCandidate> services, List<ExistingDependencyCandidate> existingDependencies,
+            boolean requirePackageCoverage, boolean packageCoverageRetry,
+            String eventStartDate, String eventEndDate, String scheduleBasis) {
+            this(packages, services, existingDependencies, requirePackageCoverage, packageCoverageRetry,
+                eventStartDate, eventEndDate, scheduleBasis, List.of());
+        }
         public CoordinationDependencyPrompt(List<DependencyPackageCandidate> packages,
             List<DependencyServiceCandidate> services, List<ExistingDependencyCandidate> existingDependencies,
             boolean requirePackageCoverage, boolean packageCoverageRetry) {
@@ -117,7 +125,14 @@ public interface CorporateEventAIPort {
         String acceptanceCriteria, String readyByDate) {}
 
     record DependencyHandoffEvidence(String scope, String prerequisite, String waitingWork,
-        String predecessorEvidence, String successorEvidence) {}
+        String predecessorEvidence, String successorEvidence,
+        List<String> predecessorSourceIds, List<String> successorSourceIds, String evidenceBasis) {
+        public DependencyHandoffEvidence(String scope, String prerequisite, String waitingWork,
+            String predecessorEvidence, String successorEvidence) {
+            this(scope, prerequisite, waitingWork, predecessorEvidence, successorEvidence,
+                List.of(), List.of(), null);
+        }
+    }
 
     /** A saved link the provider may flag for reviewed reclassification. */
     record ExistingDependencyCandidate(
@@ -129,7 +144,12 @@ public interface CorporateEventAIPort {
     ) {}
 
     /** The provider's proposed links; the application still validates them. */
-    record CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions) {}
+    record CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions,
+        String summary, List<String> missingInformation) {
+        public CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions) {
+            this(suggestions, null, List.of());
+        }
+    }
 
     /** One proposed handoff for a human to review. */
     record CoordinationDependencySuggestion(

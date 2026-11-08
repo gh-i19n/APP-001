@@ -46,123 +46,167 @@ public class CoordinationDependencyWorkflowService {
     private final org.i19n.eventorch.shared.util.time.ApplicationTime applicationTime;
     private final ObjectMapper mapper = JsonMapper.builder().build();
 
-    /** Generates and stores an unconfirmed suggestion draft against approved packages. */
+    /** Generates a review, including an explained empty result, without changing saved links. */
     public SuggestionSet generate(String eventIdOrSlug) {
         var workspace = queryService.getWorkspace(eventIdOrSlug);
-        var plan = requirePlan(workspace.coordinationPlan());
-        requireApprovedPackages(workspace.packages().stream()
-            .map(view -> view.deliveryPackage()).toList());
+        requirePlan(workspace.coordinationPlan());
+        requireApprovedPackages(workspace.packages().stream().map(view -> view.deliveryPackage()).toList());
+        PreparedInput input = prepareInput(workspace);
+        ReviewAccumulator review = new ReviewAccumulator();
+        List<CorporateEventAIPort.CoordinationDependencySuggestion> candidates = new ArrayList<>();
+        List<Suggestion> safeSuggestions = List.of();
+        boolean eligible = input.packages().size() > 1 || input.services().size() > 1;
+        if (eligible) {
+            if (!aiPort.available()) throw unavailableReview();
+            review.attempts++;
+            var first = requestReview(workspace, input, List.of());
+            review.include(first);
+            candidates.addAll(first.suggestions().stream().limit(50).toList());
+            ValidationResult checked = validateSuggestions(candidates, input.packages(), input.services(),
+                workspace.dependencies(), workspace.serviceDependencies());
+            safeSuggestions = checked.suggestions();
+            boolean packageReviewMissing = input.packages().size() > 1
+                && safeSuggestions.stream().noneMatch(item -> "PACKAGE".equals(item.kind()));
+            boolean serviceReviewMissing = input.services().size() > 1
+                && safeSuggestions.stream().noneMatch(item -> "SERVICE".equals(item.kind()));
+            if (packageReviewMissing || serviceReviewMissing) {
+                List<String> focus = new ArrayList<>();
+                if (packageReviewMissing) focus.add("Review grounded package exchanges independently; no package proposal passed the first review.");
+                if (serviceReviewMissing) focus.add("Review grounded service exchanges independently; no service proposal passed the first review.");
+                focus.add("Propose complementary supplied inputs as INFERRED COORDINATION_ONLY when a mandatory prerequisite is not established. Do not invent a link to fill a category.");
+                if (!checked.excluded().isEmpty()) focus.add("First-review exclusions: " + checked.excluded());
+                try {
+                    review.attempts++;
+                    var followUp = requestReview(workspace, input, focus);
+                    review.include(followUp);
+                    candidates.addAll(followUp.suggestions().stream().limit(50).toList());
+                } catch (IllegalStateException exception) {
+                    review.followUpFailed = true;
+                }
+                checked = validateSuggestions(candidates, input.packages(), input.services(),
+                    workspace.dependencies(), workspace.serviceDependencies());
+                safeSuggestions = checked.suggestions();
+            }
+            review.excluded = checked.excluded();
+            review.downgradedCount = checked.downgradedCount();
+        }
+        ReviewDiagnostics diagnostics = review.finish(safeSuggestions);
+        String outcome = reviewOutcome(safeSuggestions, diagnostics, eligible);
+        String message = reviewMessage(outcome);
+        StoredSuggestionDraft draft = new StoredSuggestionDraft(safeSuggestions,
+            packageVersions(workspace.packages()), serviceVersions(workspace.packages()), outputVersions(workspace.packages()),
+            input.fingerprint(), outcome, message, diagnostics);
+        String json;
+        try { json = mapper.writeValueAsString(draft); }
+        catch (Exception exception) { throw new IllegalStateException("The dependency review could not be saved. Your current plan is unchanged."); }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.executeWithoutResult(transaction -> {
+            CoordinationPlan current = commercialPort.lockPlanByEventId(workspace.eventId())
+                .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+            requireApprovedPackages(commercialPort.findPackagesByPlanId(current.getId()));
+            if (!input.fingerprint().equals(prepareInput(queryService.getWorkspace(eventIdOrSlug)).fingerprint()))
+                throw new IllegalStateException("The plan changed while dependencies were checked. Check again to use the latest plan.");
+            current.setDependencySuggestionsJson(json);
+            current.setDependencySetupStatus(DependencySetupStatus.AI_REVIEW);
+            commercialPort.savePlan(current);
+        });
+        log.info("Dependency review for event {}: attempts={}, proposed={}, accepted={}, excluded={}",
+            workspace.eventId(), diagnostics.attempts(), diagnostics.proposedCount(), diagnostics.acceptedCount(), diagnostics.excluded());
+        return new SuggestionSet(safeSuggestions, DependencySetupStatus.AI_REVIEW.name(), outcome, message, diagnostics);
+    }
 
+    private CorporateEventAIPort.CoordinationDependencySuggestions requestReview(
+        CoordinationCommercialQueryService.Workspace workspace, PreparedInput input, List<String> focus) {
+        try {
+            var response = aiPort.suggestCoordinationDependencies(new CorporateEventAIPort.CoordinationDependencyPrompt(
+                input.packages(), input.services(), input.existing(), false, !focus.isEmpty(),
+                text(workspace.eventStartDate()), text(workspace.eventEndDate()), "PRE_EVENT_PREPARATION", focus));
+            if (response == null || response.suggestions() == null) throw unavailableReview();
+            return response;
+        } catch (RuntimeException exception) {
+            log.warn("Dependency review provider failed: {}", exception.getClass().getSimpleName());
+            throw unavailableReview();
+        }
+    }
+
+    private IllegalStateException unavailableReview() {
+        return new IllegalStateException("Dependencies could not be checked right now. Your saved review and links are unchanged. Try again shortly.");
+    }
+
+    /** Read returns an actionable outcome for stale/older drafts instead of a misleading load error. */
+    public SuggestionSet getSuggestions(String eventIdOrSlug) {
+        var workspace = queryService.getWorkspace(eventIdOrSlug);
+        var plan = workspace.coordinationPlan();
+        String status = plan == null ? DependencySetupStatus.NOT_STARTED.name() : plan.getDependencySetupStatus().name();
+        if (plan == null || plan.getDependencySuggestionsJson() == null)
+            return new SuggestionSet(List.of(), status, "NOT_CHECKED", "No saved dependency review is available. Check the current plan to prepare proposals.", null);
+        StoredSuggestionDraft draft;
+        try { draft = mapper.readValue(plan.getDependencySuggestionsJson(), StoredSuggestionDraft.class); }
+        catch (Exception exception) {
+            return new SuggestionSet(List.of(), status, "REVIEW_UNAVAILABLE", "This older review cannot be read. Check the current plan again; your saved links are unchanged.", null);
+        }
+        if (!currentDraft(workspace, draft))
+            return new SuggestionSet(List.of(), status, "STALE", "The plan details or saved links changed after this review. Check the current plan again before keeping proposals.", draft.diagnostics());
+        List<Suggestion> suggestions = draft.suggestions() == null ? List.of() : draft.suggestions();
+        String outcome = draft.outcome() == null ? suggestions.isEmpty() ? "LEGACY_EMPTY" : "READY" : draft.outcome();
+        String message = draft.message() == null ? suggestions.isEmpty()
+            ? "This older check saved no proposals and no explanation. Check again to get a review with a result summary."
+            : reviewMessage("READY") : draft.message();
+        return new SuggestionSet(suggestions, status, outcome, message, draft.diagnostics());
+    }
+
+    private boolean currentDraft(CoordinationCommercialQueryService.Workspace workspace, StoredSuggestionDraft draft) {
+        if (draft.inputFingerprint() != null) return draft.inputFingerprint().equals(prepareInput(workspace).fingerprint());
+        return packageVersions(workspace.packages()).equals(draft.packageVersions())
+            && serviceVersions(workspace.packages()).equals(draft.serviceVersions())
+            && outputVersions(workspace.packages()).equals(draft.outputVersions());
+    }
+
+    private PreparedInput prepareInput(CoordinationCommercialQueryService.Workspace workspace) {
         var packages = workspace.packages().stream().filter(view -> isActivePackage(view.deliveryPackage()))
             .map(view -> {
                 var item = view.deliveryPackage();
                 return new CorporateEventAIPort.DependencyPackageCandidate(item.getId().toString(), item.getName(),
                     item.getOutcome(), item.getScope(), text(item.getTargetStartDate()), text(item.getTargetEndDate()),
                     text(item.getScheduleWindow()), readinessOutputs(view, null));
-            }).toList();
+            }).sorted(java.util.Comparator.comparing(CorporateEventAIPort.DependencyPackageCandidate::id)).toList();
         var services = workspace.packages().stream().filter(view -> isActivePackage(view.deliveryPackage()))
             .flatMap(view -> view.serviceEngagements().stream().filter(item -> item.isActive()
-                && item.getLifecycleStatus() != ServiceEngagementStatus.CLOSED
-                && item.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED)
+                && item.getLifecycleStatus() != ServiceEngagementStatus.CLOSED && item.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED)
                 .map(item -> new CorporateEventAIPort.DependencyServiceCandidate(item.getId().toString(), item.getName(),
                     item.getBrief(), view.deliveryPackage().getId().toString(), view.deliveryPackage().getName(),
-                    text(item.getTargetDeliveryDate()), text(item.getScheduleWindow()), item.getCompletionCheck(),
-                    readinessOutputs(view, item.getId())))).toList();
-        StoredSuggestionDraft draft = new StoredSuggestionDraft(
-            List.of(), packageVersions(workspace.packages()), serviceVersions(workspace.packages()), outputVersions(workspace.packages()));
-        var existing = new ArrayList<CorporateEventAIPort.ExistingDependencyCandidate>();
+                    text(item.getTargetDeliveryDate()), text(item.getScheduleWindow()), item.getCompletionCheck(), readinessOutputs(view, item.getId()))))
+            .sorted(java.util.Comparator.comparing(CorporateEventAIPort.DependencyServiceCandidate::id)).toList();
+        List<CorporateEventAIPort.ExistingDependencyCandidate> existing = new ArrayList<>();
         workspace.dependencies().stream().filter(item -> item.getStatus() != PackageDependencyStatus.WAIVED && item.getHandoff() != null)
-            .forEach(item -> existing.add(new CorporateEventAIPort.ExistingDependencyCandidate(
-                "PACKAGE", item.getPredecessorPackageId().toString(),
-                item.getSuccessorPackageId().toString(), item.isBlocking(), item.getReason())));
+            .forEach(item -> existing.add(new CorporateEventAIPort.ExistingDependencyCandidate("PACKAGE",
+                item.getPredecessorPackageId().toString(), item.getSuccessorPackageId().toString(), item.isBlocking(), item.getReason())));
         workspace.serviceDependencies().stream().filter(item -> item.getStatus() != PackageDependencyStatus.WAIVED && item.getHandoff() != null)
-            .forEach(item -> existing.add(new CorporateEventAIPort.ExistingDependencyCandidate(
-                "SERVICE", item.getPredecessorServiceId().toString(),
-                item.getSuccessorServiceId().toString(), item.isBlocking(), item.getReason())));
-
-        List<CorporateEventAIPort.CoordinationDependencySuggestion> modelSuggestions;
+            .forEach(item -> existing.add(new CorporateEventAIPort.ExistingDependencyCandidate("SERVICE",
+                item.getPredecessorServiceId().toString(), item.getSuccessorServiceId().toString(), item.isBlocking(), item.getReason())));
+        existing.sort(java.util.Comparator.comparing(item -> key(item.kind(), item.predecessorId(), item.successorId())));
+        List<String> graphVersions = new ArrayList<>();
+        workspace.dependencies().forEach(item -> graphVersions.add("PACKAGE:" + item.getId() + ":" + item.getVersion()));
+        workspace.serviceDependencies().forEach(item -> graphVersions.add("SERVICE:" + item.getId() + ":" + item.getVersion()));
+        graphVersions.sort(String::compareTo);
         try {
-            if (!aiPort.available()) {
-                throw new IllegalStateException("AI dependency suggestions are unavailable.");
-            }
-            var response = aiPort.suggestCoordinationDependencies(
-                new CorporateEventAIPort.CoordinationDependencyPrompt(
-                    packages, services, existing, false, false, text(workspace.eventStartDate()),
-                    text(workspace.eventEndDate()), "PRE_EVENT_PREPARATION"));
-            if (response == null || response.suggestions() == null) {
-                throw new IllegalStateException("AI returned no usable dependency review.");
-            }
-            modelSuggestions = response.suggestions();
-        } catch (RuntimeException exception) {
-            log.warn("Dependency suggestions could not be prepared: {}",
-                exception.getClass().getSimpleName());
-            throw new IllegalStateException(
-                "Dependencies could not be checked right now. Your saved links are unchanged. Try again shortly.");
-        }
-
-        List<Suggestion> safeSuggestions = validateSuggestions(
-            modelSuggestions, packages, services, workspace.dependencies(), workspace.serviceDependencies());
-        String json;
-        try {
-            json = mapper.writeValueAsString(new StoredSuggestionDraft(
-                safeSuggestions, draft.packageVersions(), draft.serviceVersions(), draft.outputVersions()));
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                "Dependencies could not be saved for review. Your current plan is unchanged. Try again.");
-        }
-
-        TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        tx.executeWithoutResult(status -> {
-            CoordinationPlan current = commercialPort.lockPlanByEventId(workspace.eventId())
-                .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
-            List<org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage> currentPackages =
-                commercialPort.findPackagesByPlanId(current.getId());
-            requireApprovedPackages(currentPackages);
-            var currentWorkspace = queryService.getWorkspace(eventIdOrSlug);
-            if (!packageVersions(currentWorkspace.packages()).equals(draft.packageVersions())
-                || !serviceVersions(currentWorkspace.packages()).equals(draft.serviceVersions())
-                || !outputVersions(currentWorkspace.packages()).equals(draft.outputVersions())) {
-                throw new IllegalStateException(
-                    "The plan changed while dependencies were checked. Check again to use the latest plan.");
-            }
-            current.setDependencySuggestionsJson(json);
-            current.setDependencySetupStatus(DependencySetupStatus.AI_REVIEW);
-            commercialPort.savePlan(current);
-        });
-        return new SuggestionSet(safeSuggestions, DependencySetupStatus.AI_REVIEW.name());
-    }
-
-    /** Returns an unfinished AI draft after a refresh. */
-    public SuggestionSet getSuggestions(String eventIdOrSlug) {
-        var workspace = queryService.getWorkspace(eventIdOrSlug);
-        var plan = workspace.coordinationPlan();
-        if (plan == null || plan.getDependencySuggestionsJson() == null) {
-            return new SuggestionSet(List.of(), plan == null
-                ? DependencySetupStatus.NOT_STARTED.name() : plan.getDependencySetupStatus().name());
-        }
-        StoredSuggestionDraft draft;
-        try {
-            draft = mapper.readValue(plan.getDependencySuggestionsJson(), StoredSuggestionDraft.class);
-        } catch (Exception exception) {
-            throw new IllegalStateException(
-                "Saved suggestions could not be loaded. Check dependencies again.");
-        }
-        if (!packageVersions(workspace.packages()).equals(draft.packageVersions())
-            || !serviceVersions(workspace.packages()).equals(draft.serviceVersions())
-            || !outputVersions(workspace.packages()).equals(draft.outputVersions())) {
-            throw new IllegalStateException(
-                "The plan changed after these suggestions were prepared. Check dependencies again.");
-        }
-        return new SuggestionSet(draft.suggestions(), plan.getDependencySetupStatus().name());
+            String content = mapper.writeValueAsString(new CorporateEventAIPort.CoordinationDependencyPrompt(
+                packages, services, existing, false, false, text(workspace.eventStartDate()), text(workspace.eventEndDate()), "PRE_EVENT_PREPARATION"))
+                + mapper.writeValueAsString(graphVersions);
+            String fingerprint = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            return new PreparedInput(packages, services, List.copyOf(existing), fingerprint);
+        } catch (Exception exception) { throw new IllegalStateException("The dependency plan details could not be read."); }
     }
 
     /** Applies only suggestions in the saved draft, in one transaction. */
     @org.springframework.transaction.annotation.Transactional
     public void applySuggestions(String eventIdOrSlug, List<ApplySuggestion> selected) {
-        var workspace = queryService.getWorkspace(eventIdOrSlug);
-        CoordinationPlan plan = commercialPort.lockPlanByEventId(workspace.eventId())
+        UUID eventId = queryService.resolveWorkspaceEventId(eventIdOrSlug);
+        CoordinationPlan plan = commercialPort.lockPlanByEventId(eventId)
             .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+        var workspace = queryService.getWorkspace(eventIdOrSlug);
         requireApprovedPackages(workspace.packages().stream().map(view -> view.deliveryPackage()).toList());
         if (plan.getDependencySetupStatus() != DependencySetupStatus.AI_REVIEW
             || plan.getDependencySuggestionsJson() == null) {
@@ -174,12 +218,11 @@ public class CoordinationDependencyWorkflowService {
         } catch (Exception exception) {
             throw new IllegalStateException("These suggestions are out of date. Check dependencies again.");
         }
-        if (!packageVersions(workspace.packages()).equals(draft.packageVersions())
-            || !serviceVersions(workspace.packages()).equals(draft.serviceVersions())
-            || !outputVersions(workspace.packages()).equals(draft.outputVersions())) {
+        if (!currentDraft(workspace, draft)) {
             throw new IllegalStateException(
                 "The plan changed after these suggestions were prepared. Check dependencies again.");
         }
+        if (draft.suggestions() == null) throw new IllegalStateException("This saved review is incomplete. Check the current plan again.");
         List<Suggestion> saved = draft.suggestions();
         List<ApplySuggestion> choices = selected == null ? List.of() : selected;
         if (choices.size() > 100) throw new IllegalArgumentException("Review fewer than 100 suggestions at a time.");
@@ -201,7 +244,7 @@ public class CoordinationDependencyWorkflowService {
             if (original.handoff() == null) throw new IllegalStateException("These suggestions need a new evidence review. Regenerate them before applying.");
             var h = original.handoff();
             if (choice.blocking() && !original.blocking()
-                && (!containsQuote(preparationEvidence(workspace, choice.kind(), choice.predecessorId()), h.predecessorEvidence())
+                && (!"EXPLICIT".equals(h.evidenceBasis()) || !containsQuote(preparationEvidence(workspace, choice.kind(), choice.predecessorId()), h.predecessorEvidence())
                     || !containsQuote(preparationEvidence(workspace, choice.kind(), choice.successorId()), h.successorEvidence()))) {
                 throw new IllegalArgumentException("This suggestion does not establish that the work must wait. Check dependencies again.");
             }
@@ -269,49 +312,59 @@ public class CoordinationDependencyWorkflowService {
         commercialPort.savePlan(plan);
     }
 
-    /** Prepares new links and evidence-backed replacements for unconfirmed saved links. */
-    private List<Suggestion> validateSuggestions(
+    private ValidationResult validateSuggestions(
         List<CorporateEventAIPort.CoordinationDependencySuggestion> candidates,
         List<CorporateEventAIPort.DependencyPackageCandidate> packages,
         List<CorporateEventAIPort.DependencyServiceCandidate> services,
-        List<PackageDependency> existingPackages,
-        List<ServiceDependency> existingServices
-    ) {
-        Set<String> packageIds = packages.stream().map(CorporateEventAIPort.DependencyPackageCandidate::id)
-            .collect(java.util.stream.Collectors.toSet());
-        Set<String> serviceIds = services.stream().map(CorporateEventAIPort.DependencyServiceCandidate::id)
-            .collect(java.util.stream.Collectors.toSet());
+        List<PackageDependency> existingPackages, List<ServiceDependency> existingServices) {
+        Set<String> packageIds = packages.stream().map(CorporateEventAIPort.DependencyPackageCandidate::id).collect(java.util.stream.Collectors.toSet());
+        Set<String> serviceIds = services.stream().map(CorporateEventAIPort.DependencyServiceCandidate::id).collect(java.util.stream.Collectors.toSet());
         List<Suggestion> result = new ArrayList<>();
+        Map<String, Integer> excluded = new java.util.TreeMap<>();
         Set<String> seen = new HashSet<>();
-        for (var item : candidates.stream().limit(100).toList()) {
-            if (item == null || item.kind() == null) continue;
+        Set<String> downgraded = new HashSet<>();
+        for (var item : candidates.stream().limit(200).toList()) {
+            if (item == null || item.kind() == null) { exclude(excluded, "INVALID_ITEM"); continue; }
             String kind = item.kind().trim().toUpperCase(Locale.ROOT);
-            Set<String> allowed = "PACKAGE".equals(kind) ? packageIds
-                : "SERVICE".equals(kind) ? serviceIds : Set.of();
-            String from = item.predecessorId();
-            String to = item.successorId();
-            if (from == null || to == null || from.equals(to)
-                || !allowed.contains(from) || !allowed.contains(to)
-                || item.reason() == null || item.reason().isBlank()
-                || item.rationale() == null || item.rationale().isBlank()) continue;
+            Set<String> allowed = "PACKAGE".equals(kind) ? packageIds : "SERVICE".equals(kind) ? serviceIds : Set.of();
+            String from = item.predecessorId(), to = item.successorId();
+            if (from == null || to == null || from.equals(to) || !allowed.contains(from) || !allowed.contains(to)) {
+                exclude(excluded, "INVALID_ENDPOINT"); continue;
+            }
+            if (item.reason() == null || item.reason().isBlank() || item.rationale() == null || item.rationale().isBlank()) {
+                exclude(excluded, "MISSING_EXPLANATION"); continue;
+            }
             String key = key(kind, from, to);
-            if (!seen.add(key)) continue;
-            if (hasExisting(kind, from, to, existingPackages, existingServices)) continue;
-            String confidence = item.confidence() == null ? "LOW"
-                : item.confidence().trim().toUpperCase(Locale.ROOT);
+            if (hasExisting(kind, from, to, existingPackages, existingServices)) { exclude(excluded, "ALREADY_SAVED"); continue; }
+            Boolean requestedBlocking = blockingDecision(item);
+            if (requestedBlocking == null) { exclude(excluded, "INVALID_RELATIONSHIP"); continue; }
+            var evidence = CoordinationDependencyEvidence.resolve(item, kind, packages, services, requestedBlocking);
+            if (evidence == null) { exclude(excluded, "UNSUPPORTED_EVIDENCE"); continue; }
+            if (!seen.add(key)) { exclude(excluded, "DUPLICATE"); continue; }
+            String confidence = item.confidence() == null ? "LOW" : item.confidence().trim().toUpperCase(Locale.ROOT);
             if (!Set.of("HIGH", "MEDIUM", "LOW").contains(confidence)) confidence = "LOW";
-            Boolean blocking = blockingDecision(item);
-            if (blocking == null || !supportedHandoff(item, kind, packages, services, blocking)) continue;
             String existingId = activeDependencyId(kind, from, to, existingPackages, existingServices);
             Long existingVersion = existingId == null ? null : "PACKAGE".equals(kind)
                 ? existingPackages.stream().filter(link -> link.getId().toString().equals(existingId)).findFirst().orElseThrow().getVersion()
                 : existingServices.stream().filter(link -> link.getId().toString().equals(existingId)).findFirst().orElseThrow().getVersion();
-            result.add(new Suggestion(UUID.randomUUID().toString(), kind, from, to,
-                blocking, trim(item.reason(), 1000), trim(item.rationale(), 1000), confidence, "AI", item.handoff(),
-                existingId, existingVersion));
+            String rationale = item.rationale();
+            String reason = item.reason();
+            if (evidence.downgraded()) {
+                downgraded.add(key);
+                reason = "Proposed coordination: " + evidence.handoff().prerequisite() + " / " + evidence.handoff().waitingWork();
+                rationale = "The model proposed a prerequisite, but mandatory preparation order is not established. Review this as coordination only. Original rationale: " + rationale;
+            }
+            result.add(new Suggestion(UUID.randomUUID().toString(), kind, from, to, evidence.blocking(),
+                trim(reason, 1000), trim(rationale, 1000), confidence, "AI", evidence.handoff(), existingId, existingVersion));
         }
-        return filterCyclicSuggestions(result, existingPackages, existingServices);
+        if (candidates.size() > 200) excluded.put("REVIEW_LIMIT", candidates.size() - 200);
+        var safe = filterCyclicSuggestions(result, existingPackages, existingServices);
+        if (safe.size() < result.size()) excluded.put("CYCLE", result.size() - safe.size());
+        return new ValidationResult(safe, Map.copyOf(excluded),
+            (int) safe.stream().filter(item -> downgraded.contains(key(item.kind(), item.predecessorId(), item.successorId()))).count());
     }
+
+    private static void exclude(Map<String, Integer> exclusions, String reason) { exclusions.merge(reason, 1, Integer::sum); }
 
     private String preparationEvidence(CoordinationCommercialQueryService.Workspace workspace, String kind, String id) {
         for (var view : workspace.packages()) {
@@ -330,6 +383,7 @@ public class CoordinationDependencyWorkflowService {
         return view.deliverables().stream()
             .filter(item -> item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus.WAIVED)
             .filter(item -> serviceId == null || serviceId.equals(item.getServiceEngagementId()))
+            .sorted(java.util.Comparator.comparing(item -> item.getId().toString()))
             .map(item -> new CorporateEventAIPort.DependencyReadinessOutput(item.getId().toString(), item.getName(),
                 item.getDescription(), item.getAcceptanceCriteria(), text(item.getDueDate()))).toList();
     }
@@ -339,35 +393,6 @@ public class CoordinationDependencyWorkflowService {
         packages.stream().filter(view -> isActivePackage(view.deliveryPackage())).flatMap(view -> view.deliverables().stream())
             .forEach(item -> result.put(item.getId().toString(), item.getVersion()));
         return result;
-    }
-
-    /** Quotes prove source presence, not causality. The planner still decides whether work must wait. */
-    private boolean supportedHandoff(CorporateEventAIPort.CoordinationDependencySuggestion item, String kind,
-        List<CorporateEventAIPort.DependencyPackageCandidate> packages,
-        List<CorporateEventAIPort.DependencyServiceCandidate> services, boolean blocking) {
-        var h = item.handoff();
-        if (h == null || h.scope() == null || !Set.of("HANDOFF", "PACKAGE_SEQUENCE").contains(h.scope())
-            || h.prerequisite() == null || h.prerequisite().isBlank() || h.prerequisite().length() > 1000
-            || h.waitingWork() == null || h.waitingWork().isBlank() || h.waitingWork().length() > 1000) return false;
-        String before, after;
-        if ("PACKAGE".equals(kind)) {
-            var from = packages.stream().filter(p -> p.id().equals(item.predecessorId())).findFirst().orElseThrow();
-            var to = packages.stream().filter(p -> p.id().equals(item.successorId())).findFirst().orElseThrow();
-            before = evidence(from.readinessOutputs()); after = evidence(to.readinessOutputs());
-            if ("PACKAGE_SEQUENCE".equals(h.scope())) {
-                if (from.targetEndDate() == null || to.targetStartDate() == null
-                    || from.targetEndDate().compareTo(to.targetStartDate()) >= 0) return false;
-            }
-            if (!blocking) { before += " " + from.scope(); after += " " + to.scope(); }
-        } else {
-            if (!"HANDOFF".equals(h.scope())) return false;
-            var from = services.stream().filter(p -> p.id().equals(item.predecessorId())).findFirst().orElseThrow();
-            var to = services.stream().filter(p -> p.id().equals(item.successorId())).findFirst().orElseThrow();
-            before = evidence(from.readinessOutputs()) + " " + java.util.Objects.toString(from.completionCheck(), "");
-            after = evidence(to.readinessOutputs()) + " " + java.util.Objects.toString(to.completionCheck(), "");
-            if (!blocking) { before += " " + from.description(); after += " " + to.description(); }
-        }
-        return containsQuote(before, h.predecessorEvidence()) && containsQuote(after, h.successorEvidence());
     }
 
     private String evidence(List<CorporateEventAIPort.DependencyReadinessOutput> outputs) {
@@ -558,13 +583,80 @@ public class CoordinationDependencyWorkflowService {
         String existingDependencyId, Long existingDependencyVersion
     ) {}
 
-    public record SuggestionSet(List<Suggestion> suggestions, String status) {}
+    public record SuggestionSet(List<Suggestion> suggestions, String status, String outcome,
+        String message, ReviewDiagnostics diagnostics) {
+        public SuggestionSet(List<Suggestion> suggestions, String status) {
+            this(suggestions, status, suggestions.isEmpty() ? "LEGACY_EMPTY" : "READY", null, null);
+        }
+    }
 
-    private record StoredSuggestionDraft(
-        List<Suggestion> suggestions,
-        Map<String, Long> packageVersions,
-        Map<String, Long> serviceVersions, Map<String, Long> outputVersions
-    ) {}
+    public record ReviewDiagnostics(int attempts, int proposedCount, int acceptedCount,
+        int packageCount, int serviceCount, int inferredCount, int downgradedCount,
+        Map<String, Integer> excluded, List<String> missingInformation, List<String> summaries, boolean followUpFailed) {}
+
+    private record PreparedInput(List<CorporateEventAIPort.DependencyPackageCandidate> packages,
+        List<CorporateEventAIPort.DependencyServiceCandidate> services,
+        List<CorporateEventAIPort.ExistingDependencyCandidate> existing, String fingerprint) {}
+
+    private record ValidationResult(List<Suggestion> suggestions, Map<String, Integer> excluded, int downgradedCount) {}
+
+    private record StoredSuggestionDraft(List<Suggestion> suggestions,
+        Map<String, Long> packageVersions, Map<String, Long> serviceVersions, Map<String, Long> outputVersions,
+        String inputFingerprint, String outcome, String message, ReviewDiagnostics diagnostics) {}
+
+    private static String reviewOutcome(List<Suggestion> suggestions, ReviewDiagnostics diagnostics, boolean eligible) {
+        if (!suggestions.isEmpty()) return "READY";
+        if (!eligible) return "INSUFFICIENT_ITEMS";
+        boolean rejected = diagnostics.excluded().keySet().stream().anyMatch(code -> !Set.of("ALREADY_SAVED", "DUPLICATE").contains(code));
+        if (rejected) return "VALIDATION_REJECTED";
+        if (!diagnostics.missingInformation().isEmpty()) return "NEEDS_CONTEXT";
+        return "NO_NEW_LINKS";
+    }
+
+    private static String reviewMessage(String outcome) {
+        return switch (outcome) {
+            case "READY" -> "Review the proposed links before keeping them. Inferred relationships start as coordination links, not mandatory prerequisites.";
+            case "VALIDATION_REJECTED" -> "Candidates were returned, but none passed the plan-reference and relationship checks. No links were changed. Review the check details or add a link manually.";
+            case "NEEDS_CONTEXT" -> "No grounded proposals were prepared. The review identified plan details to clarify below. No links were changed.";
+            case "INSUFFICIENT_ITEMS" -> "At least two active packages or two active services are needed to propose a link. Your saved links are unchanged.";
+            default -> "The review found no additional supported links. This does not confirm that the event has no dependencies. Your saved links are unchanged.";
+        };
+    }
+
+    private static class ReviewAccumulator {
+        int attempts;
+        int downgradedCount;
+        int proposedCount;
+        int overLimit;
+        boolean followUpFailed;
+        Map<String, Integer> excluded = Map.of();
+        List<String> missingInformation = new ArrayList<>();
+        List<String> summaries = new ArrayList<>();
+
+        void include(CorporateEventAIPort.CoordinationDependencySuggestions result) {
+            proposedCount += result.suggestions().size();
+            overLimit += Math.max(0, result.suggestions().size() - 50);
+            missingInformation.clear();
+            if (result.missingInformation() != null) result.missingInformation().stream()
+                .filter(value -> value != null && !value.isBlank()).limit(10)
+                .map(value -> value.length() > 500 ? value.substring(0, 500) : value)
+                .forEach(value -> { if (!missingInformation.contains(value) && missingInformation.size() < 10) missingInformation.add(value); });
+            if (result.summary() != null && !result.summary().isBlank() && summaries.size() < 2) {
+                String summary = result.summary().strip();
+                summaries.add("Review " + attempts + ": " + (summary.length() > 500 ? summary.substring(0, 500) : summary));
+            }
+        }
+
+        ReviewDiagnostics finish(List<Suggestion> accepted) {
+            Map<String, Integer> reasons = new java.util.TreeMap<>(excluded);
+            if (overLimit > 0) reasons.merge("REVIEW_LIMIT", overLimit, Integer::sum);
+            return new ReviewDiagnostics(attempts, proposedCount, accepted.size(),
+                (int) accepted.stream().filter(item -> "PACKAGE".equals(item.kind())).count(),
+                (int) accepted.stream().filter(item -> "SERVICE".equals(item.kind())).count(),
+                (int) accepted.stream().filter(item -> "INFERRED".equals(item.handoff().evidenceBasis())).count(),
+                downgradedCount, Map.copyOf(reasons), List.copyOf(missingInformation), List.copyOf(summaries), followUpFailed);
+        }
+    }
 
     public record ApplySuggestion(
         String kind, String predecessorId, String successorId, boolean blocking, String reason

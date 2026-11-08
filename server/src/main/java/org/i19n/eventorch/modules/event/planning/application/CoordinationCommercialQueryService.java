@@ -107,6 +107,12 @@ public class CoordinationCommercialQueryService {
         );
     }
 
+    /** Resolves tenant-scoped event identity before loading or locking its Coordination aggregates. */
+    @Transactional(readOnly = true)
+    public UUID resolveWorkspaceEventId(String eventIdOrSlug) {
+        return requireEvent(eventIdOrSlug).getId();
+    }
+
     /** Returns one package projection and only its commercial activity. */
     @Transactional(readOnly = true)
     public PackageWorkspace getPackageWorkspace(String eventIdOrSlug, UUID packageId) {

@@ -476,12 +476,39 @@ export interface CoordinationDependencySuggestion {
   readonly handoff?: DependencyHandoffInput & {
     readonly predecessorEvidence?: string | null;
     readonly successorEvidence?: string | null;
+    readonly predecessorSourceIds?: readonly string[] | null;
+    readonly successorSourceIds?: readonly string[] | null;
+    readonly evidenceBasis?: "EXPLICIT" | "INFERRED" | null;
   };
 }
 
 export interface CoordinationDependencySuggestionSet {
   readonly suggestions: readonly CoordinationDependencySuggestion[];
   readonly status: string;
+  readonly outcome?:
+    | "READY"
+    | "VALIDATION_REJECTED"
+    | "NEEDS_CONTEXT"
+    | "NO_NEW_LINKS"
+    | "INSUFFICIENT_ITEMS"
+    | "STALE"
+    | "REVIEW_UNAVAILABLE"
+    | "LEGACY_EMPTY"
+    | "NOT_CHECKED";
+  readonly message?: string | null;
+  readonly diagnostics?: {
+    readonly attempts: number;
+    readonly proposedCount: number;
+    readonly acceptedCount: number;
+    readonly packageCount: number;
+    readonly serviceCount: number;
+    readonly inferredCount: number;
+    readonly downgradedCount: number;
+    readonly excluded: Readonly<Record<string, number>>;
+    readonly missingInformation: readonly string[];
+    readonly summaries?: readonly string[] | null;
+    readonly followUpFailed: boolean;
+  } | null;
 }
 
 /** Lightweight read model used by a single package workspace route. */

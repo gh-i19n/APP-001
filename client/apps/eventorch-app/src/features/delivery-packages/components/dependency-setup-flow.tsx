@@ -5,7 +5,7 @@ import {
   useCreatePackageDependencyMutation,
   useCreateServiceDependencyMutation,
   useGenerateCoordinationDependencySuggestionsMutation,
-  useGetCoordinationDependencySuggestionsMutation,
+  useCoordinationDependencyReview,
   useSetCoordinationDependencySetupStatusMutation,
   useSetPackageDependencyStatusMutation,
   useSetServiceDependencyStatusMutation,
@@ -24,6 +24,8 @@ import type {
   PackageDependency,
   ServiceDependency,
 } from "@eventorch/api/contracts/coordination-commercial";
+import { dependencyReviewState } from "../utilities/dependency-review-state";
+import { DependencyReviewNotice } from "./dependency-review-notice";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
 import { AppDialog } from "@eventorch/ui/components/app-dialog";
@@ -52,7 +54,7 @@ import {
   WorkspaceTab,
 } from "@eventorch/ui/components/workspace-tabs";
 import { TextAreaInput } from "@eventorch/ui/components/form-controls";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 interface DependencySetupFlowProps {
   readonly eventId: string;
@@ -69,6 +71,8 @@ interface DependencySetupFlowProps {
 type SuggestionKind = CoordinationDependencySuggestion["kind"];
 type SuggestionFilter = "ALL" | "SELECTED" | "UNSELECTED";
 const SUGGESTION_PAGE_SIZE = 20;
+const reviewKey = (review: CoordinationDependencySuggestionSet) =>
+  JSON.stringify([review.outcome, review.suggestions.map((item) => item.id)]);
 
 /** Planner-owned editor for event-wide package and service links. */
 export function DependencySetupFlow({
@@ -82,6 +86,10 @@ export function DependencySetupFlow({
   manualOnly = false,
   allowedServicePackageIds,
 }: DependencySetupFlowProps) {
+  const [reviewResult, setReviewResult] =
+    useState<CoordinationDependencySuggestionSet | null>(null);
+  const reviewPresentation = dependencyReviewState(reviewResult);
+  const displayedReviewKey = useRef<string | null>(null);
   const [suggestions, setSuggestions] = useState<
     readonly CoordinationDependencySuggestion[]
   >([]);
@@ -89,8 +97,6 @@ export function DependencySetupFlow({
     new Set(),
   );
   const [showPreparedLinks, setShowPreparedLinks] = useState(false);
-  const [preparedLinksLoaded, setPreparedLinksLoaded] = useState(false);
-  const [loadAttempted, setLoadAttempted] = useState(false);
   const [manualStarted, setManualStarted] = useState(false);
   const [manualKind, setManualKind] = useState<SuggestionKind>("PACKAGE");
   const [manualPredecessorId, setManualPredecessorId] = useState("");
@@ -112,7 +118,10 @@ export function DependencySetupFlow({
   const [packageScope, setPackageScope] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(SUGGESTION_PAGE_SIZE);
-  const load = useGetCoordinationDependencySuggestionsMutation(eventId);
+  const load = useCoordinationDependencyReview(
+    eventId,
+    open && !manualOnly && status === "AI_REVIEW",
+  );
   const generate =
     useGenerateCoordinationDependencySuggestionsMutation(eventId);
   const riskActions = useEventRiskActions(eventId);
@@ -159,6 +168,7 @@ export function DependencySetupFlow({
 
   const displayPreparedLinks = useCallback(
     (result: CoordinationDependencySuggestionSet) => {
+      displayedReviewKey.current = `${eventId}:${reviewKey(result)}`;
       const availableSuggestions = result.suggestions.filter((item) =>
         item.kind === "PACKAGE"
           ? !dependencies.some(
@@ -176,6 +186,7 @@ export function DependencySetupFlow({
                 link.successorServiceId === item.successorId,
             ),
       );
+      setReviewResult({ ...result, suggestions: availableSuggestions });
       setSuggestions(availableSuggestions);
       setSelectedIds(new Set());
       setSuggestionKind(
@@ -187,38 +198,44 @@ export function DependencySetupFlow({
       setPackageScope("ALL");
       setSearchTerm("");
       setVisibleLimit(SUGGESTION_PAGE_SIZE);
-      setPreparedLinksLoaded(true);
       setShowPreparedLinks(true);
     },
-    [dependencies, serviceDependencies],
+    [dependencies, serviceDependencies, eventId],
   );
 
   useEffect(() => {
-    if (manualOnly || !open || status !== "AI_REVIEW") {
-      setLoadAttempted(false);
+    if (
+      manualOnly ||
+      !open ||
+      (manualStarted && !showPreparedLinks) ||
+      status !== "AI_REVIEW" ||
+      load.isFetching ||
+      load.isError ||
+      generate.isPending ||
+      !load.data
+    )
       return;
-    }
-    if (showPreparedLinks || load.isPending || loadAttempted) return;
-    setLoadAttempted(true);
-    load.mutate(undefined, {
-      onSuccess: (result) => displayPreparedLinks(result),
-      onError: (error) =>
-        feedback.error(error, "Unable to reopen the saved suggestions."),
-    });
+    if (`${eventId}:${reviewKey(load.data)}` !== displayedReviewKey.current)
+      displayPreparedLinks(load.data);
   }, [
-    load,
-    loadAttempted,
     manualOnly,
     open,
-    displayPreparedLinks,
+    manualStarted,
     showPreparedLinks,
     status,
+    load.isFetching,
+    load.isError,
+    load.data,
+    generate.isPending,
+    eventId,
+    displayPreparedLinks,
   ]);
 
   useEffect(() => {
     if (!open) {
       setShowPreparedLinks(false);
-      setPreparedLinksLoaded(false);
+      displayedReviewKey.current = null;
+      setReviewResult(null);
       setManualStarted(false);
       setManualKind("PACKAGE");
       setManualPredecessorId("");
@@ -263,49 +280,13 @@ export function DependencySetupFlow({
   const reviewAiSuggestions = async (regenerate = false) => {
     apply.reset();
     if (!regenerate && status === "AI_REVIEW") {
-      if (preparedLinksLoaded) {
-        const availableSuggestions = suggestions.filter((item) =>
-          item.kind === "PACKAGE"
-            ? !dependencies.some(
-                (link) =>
-                  link.status !== "WAIVED" &&
-                  Boolean(link.handoff) &&
-                  link.predecessorPackageId === item.predecessorId &&
-                  link.successorPackageId === item.successorId,
-              )
-            : !serviceDependencies.some(
-                (link) =>
-                  link.status !== "WAIVED" &&
-                  Boolean(link.handoff) &&
-                  link.predecessorServiceId === item.predecessorId &&
-                  link.successorServiceId === item.successorId,
-              ),
+      const result = await load.refetch();
+      if (result.data && !result.error) displayPreparedLinks(result.data);
+      else
+        feedback.error(
+          result.error,
+          "Could not load the saved review. Your manual entry is still available.",
         );
-        const availableIds = new Set(
-          availableSuggestions.map((item) => item.id),
-        );
-        setSuggestions(availableSuggestions);
-        setSelectedIds(
-          (current) =>
-            new Set([...current].filter((id) => availableIds.has(id))),
-        );
-        setSuggestionKind((current) =>
-          availableSuggestions.some((item) => item.kind === current) ||
-          availableSuggestions.length === 0
-            ? current
-            : availableSuggestions[0].kind,
-        );
-        setShowPreparedLinks(true);
-        return;
-      }
-      load.mutate(undefined, {
-        onSuccess: (result) => displayPreparedLinks(result),
-        onError: (error) =>
-          feedback.error(
-            error,
-            "Could not load AI suggestions. Your manual entry is still available.",
-          ),
-      });
       return;
     }
 
@@ -358,6 +339,7 @@ export function DependencySetupFlow({
 
   /** Accepts prepared dependencies without asking the planner to rewrite them. */
   const applySelected = () => {
+    if (!reviewPresentation.canApply) return;
     const selected = suggestions
       .filter((item) => selectedIds.has(item.id) && item.handoff)
       .map((item) => ({
@@ -376,7 +358,11 @@ export function DependencySetupFlow({
           );
         }
         onOpenChange(false);
-        feedback.success("Selected dependencies saved.");
+        feedback.success(
+          selected.length
+            ? "Selected dependencies saved."
+            : "Review completed. No dependency links were added.",
+        );
       },
       onError: (error) =>
         feedback.error(
@@ -400,7 +386,7 @@ export function DependencySetupFlow({
   };
 
   const isBusy =
-    load.isPending ||
+    load.isFetching ||
     generate.isPending ||
     apply.isPending ||
     setStatus.isPending ||
@@ -635,8 +621,10 @@ export function DependencySetupFlow({
               {updatesSavedLink
                 ? "Confirm saved dependency"
                 : item.blocking
-                  ? "Suggested dependency"
-                  : "Suggested coordination link"}
+                  ? "Proposed prerequisite"
+                  : item.handoff?.evidenceBasis === "INFERRED"
+                    ? "Proposed coordination · inferred from the plan"
+                    : "Proposed coordination link"}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
               <span className="min-w-0 break-words">
@@ -666,7 +654,9 @@ export function DependencySetupFlow({
                     {item.handoff ? (
                       <p className="m-0">
                         <span className="font-medium text-foreground">
-                          Required item:{" "}
+                          {item.blocking
+                            ? "Required input: "
+                            : "Shared input: "}
                         </span>
                         {item.handoff.prerequisite}
                         <br />
@@ -1411,7 +1401,7 @@ export function DependencySetupFlow({
               </ActionButton>
               <ActionButton
                 type="button"
-                isDisabled={isBusy}
+                isDisabled={isBusy || !reviewPresentation.canApply}
                 isLoading={apply.isPending}
                 onClick={applySelected}
               >
@@ -1499,8 +1489,9 @@ export function DependencySetupFlow({
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="m-0 text-sm text-foreground-muted">
-              Select the suggestions to keep. Unselected suggestions will not
-              change your plan.
+              {suggestions.length
+                ? "Select the proposals to keep. Unselected proposals will not change your plan."
+                : "Review the check result below. No links have been added."}
             </p>
             <ActionButton
               size="sm"
@@ -1534,12 +1525,8 @@ export function DependencySetupFlow({
               marked on their cards and start unselected.
             </p>
           )}
-          {suggestions.length === 0 ? (
-            <InlineNotice title="No new links were suggested" tone="info">
-              Your current plan stays in place. You can connect related work
-              manually or check again after updating the plan.
-            </InlineNotice>
-          ) : (
+          <DependencyReviewNotice review={reviewResult} />
+          {suggestions.length > 0 ? (
             <WorkspaceTabs
               className="gap-5"
               value={suggestionKind}
@@ -1569,7 +1556,7 @@ export function DependencySetupFlow({
                 {renderSuggestionGroup("SERVICE")}
               </WorkspaceTabPanel>
             </WorkspaceTabs>
-          )}
+          ) : null}
         </div>
       ) : isManagingDependencies ? (
         renderDependencyManager()
@@ -1581,7 +1568,7 @@ export function DependencySetupFlow({
         )
       ) : (
         <div className="flex flex-col gap-3 text-sm text-foreground-muted">
-          {status === "AI_REVIEW" && load.isPending ? (
+          {status === "AI_REVIEW" && load.isFetching ? (
             <InlineNotice title="Loading the prepared links" tone="info">
               Your dependency links have not been changed.
             </InlineNotice>

@@ -7,14 +7,18 @@ import java.util.List;
 /** HTTP shape for a saved, planner-reviewable dependency suggestion draft. */
 public record CoordinationDependencySuggestionResponse(
     List<Suggestion> suggestions,
-    String status
+    String status,
+    String outcome,
+    String message,
+    CoordinationDependencyWorkflowService.ReviewDiagnostics diagnostics
 ) {
     /** Maps an application result to the public response contract. */
     public static CoordinationDependencySuggestionResponse from(
         CoordinationDependencyWorkflowService.SuggestionSet result
     ) {
         return new CoordinationDependencySuggestionResponse(
-            result.suggestions().stream().map(Suggestion::from).toList(), result.status());
+            result.suggestions().stream().map(Suggestion::from).toList(), result.status(),
+            result.outcome(), result.message(), result.diagnostics());
     }
 
     /** One proposed package or service link. */

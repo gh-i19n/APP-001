@@ -1,6 +1,13 @@
 /** Stable cache identities owned by this capability. */
 export const deliveryPackagesQueryKeys = {
   planning: {
+    dependencyReview: (eventId: string) =>
+      [
+        "planning",
+        eventId,
+        "coordination-commercial-workspace",
+        "dependency-review",
+      ] as const,
     coordinationCommercialWorkspace: (eventId: string) =>
       ["planning", eventId, "coordination-commercial-workspace"] as const,
 

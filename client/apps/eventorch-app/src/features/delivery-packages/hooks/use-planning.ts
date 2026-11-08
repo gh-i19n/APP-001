@@ -1175,3 +1175,19 @@ export function useCommitCoordinationPlanMutation(eventId?: string) {
     },
   );
 }
+
+/** Shared read model for master plan, timeline and the dependency editor. */
+export function useCoordinationDependencyReview(
+  eventId?: string,
+  enabled = Boolean(eventId),
+) {
+  return useServiceQuery(
+    deliveryPackagesQueryKeys.planning.dependencyReview(eventId ?? ""),
+    (service) => service.getCoordinationDependencySuggestions(eventId!),
+    {
+      enabled: Boolean(eventId) && enabled,
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+    },
+  );
+}

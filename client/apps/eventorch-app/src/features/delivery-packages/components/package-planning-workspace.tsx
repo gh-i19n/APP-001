@@ -27,7 +27,7 @@ import {
   useAssignPackageDependencyOwnerMutation,
   useCoordinationCommercialWorkspace,
   useGenerateCoordinationDependencySuggestionsMutation,
-  useGetCoordinationDependencySuggestionsMutation,
+  useCoordinationDependencyReview,
   useSetPackageDependencyStatusMutation,
   useSetServiceDependencyStatusMutation,
 } from "@/features/delivery-packages/hooks/use-planning";
@@ -47,6 +47,7 @@ import {
   PACKAGE_SCHEDULE_WINDOW_LABELS,
   PACKAGE_STATUS_LABELS,
 } from "@/features/delivery-packages/utilities/planner-language";
+import { DependencyReviewNotice } from "./dependency-review-notice";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import { EventGlobalSearch } from "@/features/event-workspace/components/event-global-search";
 import {
@@ -73,7 +74,6 @@ import {
 } from "@eventorch/api/access/event-authorization";
 import type {
   CoordinationDependencySuggestion,
-  CoordinationDependencySuggestionSet,
   DeliveryPackage,
   PackageDependencyType,
 } from "@eventorch/api/contracts/coordination-commercial";
@@ -387,15 +387,8 @@ function PackagePlanningCanvas({
     showPackageLayer && connectionLayers.includes("package-services");
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const [dependencySetupOpen, setDependencySetupOpen] = useState(false);
-  const [savedSuggestions, setSavedSuggestions] = useState<
-    readonly CoordinationDependencySuggestion[] | null
-  >(null);
-  const [loadedSuggestionStatus, setLoadedSuggestionStatus] = useState<
-    string | null
-  >(null);
   const [suggestionGenerationFailed, setSuggestionGenerationFailed] =
     useState(false);
-  const [suggestionLoadFailed, setSuggestionLoadFailed] = useState(false);
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
     null,
   );
@@ -415,22 +408,8 @@ function PackagePlanningCanvas({
     activePackages.every(
       (item) => !["DRAFT", "PLANNED"].includes(item.lifecycleStatus),
     );
-  const dependencyScopeKey = useMemo(
-    () =>
-      [
-        eventId ?? "",
-        ...packages
-          .map(
-            (item) =>
-              `${item.id}:${item.version}:${item.serviceEngagements
-                .map((service) => `${service.id}:${service.version}`)
-                .sort()
-                .join(",")}`,
-          )
-          .sort(),
-      ].join("|"),
-    [eventId, packages],
-  );
+  // Automatic setup runs once per event. Further checks are explicit planner actions.
+  const dependencyScopeKey = eventId ?? "";
   const attemptedSuggestionScopes = useRef(new Set<string>());
   const [collapsedPackageIds, setCollapsedPackageIds] = useState<
     ReadonlySet<string>
@@ -457,8 +436,16 @@ function PackagePlanningCanvas({
   );
   const generateSuggestions =
     useGenerateCoordinationDependencySuggestionsMutation(eventId);
-  const loadSuggestions =
-    useGetCoordinationDependencySuggestionsMutation(eventId);
+  const savedReviewQuery = useCoordinationDependencyReview(
+    eventId,
+    canManageDependencies && dependencySetupStatus === "AI_REVIEW",
+  );
+  const savedReview =
+    dependencySetupStatus === "AI_REVIEW"
+      ? (savedReviewQuery.data ?? generateSuggestions.data ?? null)
+      : null;
+  const savedSuggestions = savedReview?.suggestions ?? null;
+  const isLoadingSuggestionDraft = savedReviewQuery.isFetching;
   const setPackageDependencyStatus =
     useSetPackageDependencyStatusMutation(eventId);
   const setServiceDependencyStatus =
@@ -469,14 +456,8 @@ function PackagePlanningCanvas({
     mutate: generateSuggestionDraft,
     isPending: isGeneratingSuggestionDraft,
   } = generateSuggestions;
-  const { mutate: loadSuggestionDraft, isPending: isLoadingSuggestionDraft } =
-    loadSuggestions;
-  const previousSetupStatus = useRef(dependencySetupStatus);
   useEffect(() => {
-    setSavedSuggestions(null);
-    setLoadedSuggestionStatus(null);
     setSuggestionGenerationFailed(false);
-    setSuggestionLoadFailed(false);
   }, [eventId]);
   const requestSuggestionDraft = useCallback(() => {
     if (!eventId || attemptedSuggestionScopes.current.has(dependencyScopeKey))
@@ -484,12 +465,7 @@ function PackagePlanningCanvas({
     attemptedSuggestionScopes.current.add(dependencyScopeKey);
     setSuggestionGenerationFailed(false);
     generateSuggestionDraft(undefined, {
-      onSuccess: (result: CoordinationDependencySuggestionSet) => {
-        setSavedSuggestions(result.suggestions);
-        setLoadedSuggestionStatus(`${eventId}:AI_REVIEW`);
-        setSuggestionLoadFailed(false);
-        setSuggestionGenerationFailed(false);
-      },
+      onSuccess: () => setSuggestionGenerationFailed(false),
       onError: () => setSuggestionGenerationFailed(true),
     });
   }, [dependencyScopeKey, eventId, generateSuggestionDraft]);
@@ -515,45 +491,8 @@ function PackagePlanningCanvas({
     isLoading,
     requestSuggestionDraft,
   ]);
-  useEffect(() => {
-    if (
-      !eventId ||
-      !canManageDependencies ||
-      dependencySetupStatus !== "AI_REVIEW"
-    )
-      return;
-    const draftKey = `${eventId}:AI_REVIEW`;
-    if (isLoadingSuggestionDraft || loadedSuggestionStatus === draftKey) return;
-    setLoadedSuggestionStatus(draftKey);
-    setSuggestionLoadFailed(false);
-    loadSuggestionDraft(undefined, {
-      onSuccess: (result: CoordinationDependencySuggestionSet) => {
-        setSavedSuggestions(result.suggestions);
-      },
-      onError: () => setSuggestionLoadFailed(true),
-    });
-  }, [
-    canManageDependencies,
-    dependencySetupStatus,
-    eventId,
-    isLoadingSuggestionDraft,
-    loadSuggestionDraft,
-    loadedSuggestionStatus,
-    requestSuggestionDraft,
-  ]);
-  useEffect(() => {
-    if (
-      previousSetupStatus.current === "AI_REVIEW" &&
-      dependencySetupStatus !== "AI_REVIEW"
-    ) {
-      setSavedSuggestions(null);
-      setLoadedSuggestionStatus(null);
-      setSuggestionLoadFailed(false);
-    }
-    previousSetupStatus.current = dependencySetupStatus;
-  }, [dependencySetupStatus]);
   const showSuggestions =
-    dependencySetupStatus === "AI_REVIEW" && savedSuggestions !== null;
+    dependencySetupStatus === "AI_REVIEW" && Boolean(savedSuggestions?.length);
   const blockingSuggestionCount =
     savedSuggestions?.filter((item) => item.blocking).length ?? 0;
   const fallbackSuggestionCount =
@@ -1435,7 +1374,7 @@ function PackagePlanningCanvas({
         </InlineNotice>
       ) : null}
 
-      {suggestionGenerationFailed ? (
+      {suggestionGenerationFailed && !savedReview ? (
         <InlineNotice
           className="mx-4 mt-2 w-auto"
           title="Dependency suggestions could not be prepared"
@@ -1445,7 +1384,7 @@ function PackagePlanningCanvas({
           Set up dependencies to add the links manually.
         </InlineNotice>
       ) : null}
-      {suggestionLoadFailed ? (
+      {savedReviewQuery.isError ? (
         <InlineNotice
           className="mx-4 mt-2 w-auto"
           title="Saved suggestions could not be loaded"
@@ -1455,10 +1394,7 @@ function PackagePlanningCanvas({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => {
-                setSuggestionLoadFailed(false);
-                setLoadedSuggestionStatus(null);
-              }}
+              onClick={() => void savedReviewQuery.refetch()}
             >
               Retry
             </ActionButton>
@@ -1466,6 +1402,24 @@ function PackagePlanningCanvas({
         >
           Try again to show the proposals. No dependency links were changed.
         </InlineNotice>
+      ) : null}
+
+      {savedReview &&
+      (!savedSuggestions?.length || savedReview.outcome === "STALE") ? (
+        <DependencyReviewNotice
+          className="mx-4 mt-2"
+          compact
+          review={savedReview}
+          actions={
+            <ActionButton
+              variant="outline"
+              size="sm"
+              onClick={() => setDependencySetupOpen(true)}
+            >
+              Review dependency check
+            </ActionButton>
+          }
+        />
       ) : null}
 
       {packages.length && mode === "graph" ? (
@@ -1854,7 +1808,7 @@ function PackagePlanningCanvas({
           onOpenChange={(open) => {
             setDependencySetupOpen(open);
             if (!open && dependencySetupStatus === "AI_REVIEW") {
-              setLoadedSuggestionStatus(null);
+              void savedReviewQuery.refetch();
             }
           }}
         />

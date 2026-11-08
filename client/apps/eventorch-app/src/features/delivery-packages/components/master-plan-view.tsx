@@ -10,7 +10,9 @@ import { DependencySetupFlow } from "@/features/delivery-packages/components/dep
 import {
   useApplyDeliveryPackageTemplateMutation,
   useCoordinationCommercialWorkspace,
+  useCoordinationDependencyReview,
 } from "@/features/delivery-packages/hooks/use-planning";
+import { dependencyReviewState } from "../utilities/dependency-review-state";
 import { readinessActionCopy } from "@/features/delivery-packages/utilities/package-readiness-action";
 import { DesignShell } from "@/features/event-workspace/components/design-shell";
 import {
@@ -529,6 +531,12 @@ export function MasterPlanView() {
     workspace?.budget?.currency ?? workspace?.guardrail?.currency ?? "GBP";
   const dependencySetupStatus = workspace?.plan?.dependencySetupStatus;
   const canManageDependencies = canEventAction(actor, "MANAGE_DEPENDENCIES");
+  const dependencyReview = useCoordinationDependencyReview(
+    eventId,
+    canManageDependencies && dependencySetupStatus === "AI_REVIEW",
+  );
+  const reviewPresentation = dependencyReviewState(dependencyReview.data);
+
   const allActivePackagePlansApproved =
     activePackages.length > 0 &&
     activePackages.every(
@@ -632,14 +640,18 @@ export function MasterPlanView() {
                 <div className="min-w-0">
                   <h2 className="m-0 text-sm font-semibold text-foreground">
                     {dependencySetupStatus === "AI_REVIEW"
-                      ? "Suggested dependency links are ready"
+                      ? dependencyReview.isError
+                        ? "Dependency review could not be loaded"
+                        : reviewPresentation.title
                       : dependencySetupStatus === "IN_PROGRESS"
                         ? "Dependency setup is in progress"
                         : "Connect the approved delivery plans"}
                   </h2>
                   <p className="mb-0 mt-1 text-sm text-foreground-muted">
                     {dependencySetupStatus === "AI_REVIEW"
-                      ? "Open the dependency editor to choose which package and service links belong in the plan."
+                      ? dependencyReview.isError
+                        ? "Open the editor to retry. Your saved links are unchanged."
+                        : reviewPresentation.message
                       : dependencySetupStatus === "IN_PROGRESS"
                         ? "Continue adding the package and service links that help the teams work in sequence."
                         : "Show what must happen first across packages and services, or set the links yourself."}
