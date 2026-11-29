@@ -83,14 +83,14 @@ jobs:
         working-directory: client
         run: pnpm install --frozen-lockfile
 
-      - name: Install Claude Code and the HealthAlyst plugin
+      - name: Install Claude Code and the ai-native-sdlc plugin
         if: steps.key.outputs.available == 'true'
         env:
           CLAUDE_CODE_SYNC_PLUGIN_INSTALL: "1"
         run: |
           npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
           claude plugin marketplace add Healthalyst-Africa/claude-plugins
-          claude plugin install healthalyst-sdlc@healthalyst --scope user
+          claude plugin install ai-native-sdlc@ai-native-plugins --scope user
 
       - name: Run the evals
         if: steps.key.outputs.available == 'true'

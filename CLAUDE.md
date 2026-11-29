@@ -4,18 +4,18 @@
 
 The rules above are the engineering standard. This page is what a new joiner,
 human or Claude, needs on day one. Keep it under a page and review changes to
-it like code. The organisation's lifecycle is in the
-[engineering handbook](https://github.com/Healthalyst-Africa/.github/tree/main/engineering).
+it like code. The lifecycle itself is described in the
+[ai-native-sdlc plugin README](https://github.com/Healthalyst-Africa/claude-plugins#readme).
 
 ## How work flows
 
 1. A change starts as a GitHub issue or an idea.
-2. `/healthalyst-sdlc:write-intent`, `/healthalyst-sdlc:write-spec` and, in
-   plan mode, `/healthalyst-sdlc:write-plan` write
+2. `/ai-native-sdlc:write-intent`, `/ai-native-sdlc:write-spec` and, in
+   plan mode, `/ai-native-sdlc:write-plan` write
    `docs/changes/<issue-number>-<slug>/{intent,spec,plan}.md`. Each needs a
    person's acceptance before the next. Small fixes skip to the plan.
-3. `/healthalyst-sdlc:verify-change` proves the work, then
-   `/healthalyst-sdlc:open-pull-request` opens a pull request into `dev`.
+3. `/ai-native-sdlc:verify-change` proves the work, then
+   `/ai-native-sdlc:open-pull-request` opens a pull request into `dev`.
 
 Read `docs/incidents/` before diagnosing a failure.
 

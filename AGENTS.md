@@ -44,7 +44,7 @@ Read these before changing code, in this order of authority:
   `@eventorch/public-portals`.
 - Record a decision that is hard to reverse, crosses modules, adds a
   dependency or vendor, or touches personal data as an ADR with
-  `/healthalyst-sdlc:write-adr`.
+  `/ai-native-sdlc:write-adr`.
 
 ## Design system
 
@@ -85,9 +85,9 @@ Read these before changing code, in this order of authority:
 
 ## How work flows
 
-This repository follows the HealthAlyst
-[software development lifecycle](https://github.com/Healthalyst-Africa/.github/blob/main/engineering/software-development-lifecycle.md),
-using the `healthalyst-sdlc` plugin enabled in `.claude/settings.json`
+This repository follows an AI-native delivery lifecycle, inspired by
+Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook),
+using the `ai-native-sdlc` plugin enabled in `.claude/settings.json`
 (ADR-038).
 
 | Stage      | Produces                                                     | Accepted by                  |
@@ -104,7 +104,7 @@ using the `healthalyst-sdlc` plugin enabled in `.claude/settings.json`
 - Nothing is built without an accepted `plan.md`. If the work departs from
   it, update `plan.md` in the same commit.
 - Pull requests target `dev`. `main` only takes `dev`, through a release pull
-  request checked with `/healthalyst-sdlc:prepare-release`.
+  request checked with `/ai-native-sdlc:prepare-release`.
 - Agents never merge, never push to `main`, `dev` or `staging`, and never
   deploy to production.
 
