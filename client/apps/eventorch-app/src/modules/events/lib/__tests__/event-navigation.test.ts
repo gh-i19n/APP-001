@@ -57,14 +57,18 @@ describe("lifecycle navigation", () => {
     }
   });
 
-  it("keeps Brief Understanding inside the canonical four-section Concept IA", () => {
+  // Concept gained an Overview landing section (89ef94ec) and the Budget
+  // Estimate "commercial" section (e6268e08) after this test was written.
+  it("keeps Brief Understanding inside the canonical Concept IA", () => {
     const concept = EVENT_LIFECYCLE_NAVIGATION.find(
       (stage) => stage.id === "concept",
     );
     expect(concept?.sections.map((section) => section.id)).toEqual([
+      "overview",
       "brief",
       "big-idea",
       "open-questions",
+      "commercial",
       "approval",
     ]);
   });
@@ -161,7 +165,9 @@ describe("buildEventBreadcrumbTrail", () => {
     ]);
   });
 
-  it("trails Events / event / stage on a stage's own index page", () => {
+  // A stage's index page is now its exact-match Overview section (89ef94ec),
+  // so the trail ends in that section like any other built section.
+  it("trails Events / event / stage / Overview on a stage's own index page", () => {
     expect(
       buildEventBreadcrumbTrail(
         "concept",
@@ -172,7 +178,8 @@ describe("buildEventBreadcrumbTrail", () => {
     ).toEqual([
       { label: "Events", href: "/events" },
       { label: "Product Summit", href: "/events/event-1/overview" },
-      { label: "Concept" },
+      { label: "Concept", href: "/events/event-1/concept" },
+      { label: "Overview" },
     ]);
   });
 
@@ -203,7 +210,10 @@ describe("buildEventBreadcrumbTrail", () => {
     ).toEqual([
       { label: "Events", href: "/events" },
       { label: "Product Summit", href: "/events/event-1/overview" },
-      { label: "Coordination", href: "/events/event-1/coordination/master-plan" },
+      {
+        label: "Coordination",
+        href: "/events/event-1/coordination/master-plan",
+      },
       { label: "Master Plan" },
     ]);
   });
