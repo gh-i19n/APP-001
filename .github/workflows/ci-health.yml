@@ -5,7 +5,7 @@ name: CI health
 # scripts/ci-health/control-bands.json. No model decides whether something is
 # wrong. At tier 2 or 3 it opens (or updates) a ci-health issue; if an
 # ANTHROPIC_API_KEY secret exists, Claude then adds a read-only diagnosis.
-# Run /healthalyst-sdlc:review-incident on the issue to close the loop.
+# Run /ai-native-sdlc:review-incident on the issue to close the loop.
 
 on:
   schedule:

@@ -2,19 +2,19 @@
 status: proposed
 date: 2026-11-29
 decision-makers: "@gh-i19n"
-consulted: HealthAlyst engineering handbook
+consulted: Anthropic's AI-native SDLC playbook; the ai-native-sdlc plugin
 informed: ""
 ---
 
-# ADR-038: Adopt the HealthAlyst delivery lifecycle and retire ai-sdlc gates
+# ADR-038: Adopt the AI-native delivery lifecycle and retire ai-sdlc gates
 
 ## Context and problem statement
 
 The repository carried two unconnected lifecycle setups. `AGENTS.md` required
 the local `ai-sdlc` tool's twelve gates (`docs/sdlc/`, `.ai/sdlc/state.json`),
 but every gate had stayed `pending` with empty templates while features
-shipped, so the gates were never followed. Meanwhile the HealthAlyst
-`healthalyst-sdlc` plugin was installed and expected per-change records,
+shipped, so the gates were never followed. Meanwhile the lifecycle plugin
+(then named `healthalyst-sdlc`, now `ai-native-sdlc`) was installed and expected per-change records,
 review rules and enforced controls that the repository didn't have. Which one
 lifecycle should this repository follow?
 
@@ -22,20 +22,20 @@ lifecycle should this repository follow?
 
 - One lifecycle, actually followed, rather than two documented and neither used.
 - Controls enforced by CI, hooks and rulesets, not reminders in documents.
-- Consistency with the rest of the HealthAlyst organisation and its
-  [repository standard](https://github.com/Healthalyst-Africa/.github/blob/main/engineering/repository-standard.md).
+- A proven repository standard: the setup was first built for, and copied
+  from, the HealthAlyst frontend, its first user.
 - Sized for one to three developers.
 
 ## Considered options
 
 - Keep the `ai-sdlc` twelve-gate process and start filling in its artifacts.
-- Adopt the HealthAlyst lifecycle and its repository standard, and remove the
-  `ai-sdlc` setup.
+- Adopt the AI-native lifecycle (the `ai-native-sdlc` plugin) and its
+  repository standard, and remove the `ai-sdlc` setup.
 - Keep both.
 
 ## Decision outcome
 
-Chosen option: "Adopt the HealthAlyst lifecycle and its repository
+Chosen option: "Adopt the AI-native lifecycle and its repository
 standard", because it is per change rather than per product, is backed by the
 installed plugin's skills, agents and guardrail hooks, and is enforced by CI
 and rulesets instead of a local state file.
@@ -77,5 +77,7 @@ and rulesets instead of a local state file.
 
 ## More information
 
-- [HealthAlyst software development lifecycle](https://github.com/Healthalyst-Africa/.github/blob/main/engineering/software-development-lifecycle.md)
+- [The ai-native-sdlc plugin](https://github.com/Healthalyst-Africa/claude-plugins#readme), inspired by Anthropic's
+  [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook). The plugin was renamed from
+  `healthalyst-sdlc` in its 2.0.0 release.
 - Reference implementation: `Healthalyst-Africa/healthalyst-frontend`.

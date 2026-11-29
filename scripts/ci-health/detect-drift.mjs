@@ -179,7 +179,7 @@ export function renderReport(classification, bands) {
     );
   }
   lines.push(
-    "Next step: run `/healthalyst-sdlc:review-incident` on this issue, or close it with the reason if the rise is understood."
+    "Next step: run `/ai-native-sdlc:review-incident` on this issue, or close it with the reason if the rise is understood."
   );
   return `${lines.join("\n")}\n`;
 }

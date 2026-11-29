@@ -29,5 +29,5 @@ password, and sign in again without contacting anyone.
 This change was started on 2026-11-29 under the repository's earlier
 `ai-sdlc` gates; the user waived gates 1–6 for it and asked for an intent,
 spec and plan before any code. That setup was retired the same day in favour
-of the HealthAlyst lifecycle (`docs/adrs/ADR-038-adopt-healthalyst-delivery-lifecycle.md`),
+of the HealthAlyst lifecycle (`docs/adrs/ADR-038-adopt-ai-native-delivery-lifecycle.md`),
 whose stages this record already follows.
