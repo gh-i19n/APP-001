@@ -4,7 +4,12 @@ import { dependencies } from "@/lib/tools/dependencies";
 import { useSession } from "@/lib/session";
 import { AuthService } from "./auth.service";
 import { useAuthStore } from "@/modules/auth";
-import type { LoginPayload, RegisterOrganizationPayload } from "../types";
+import type {
+  LoginPayload,
+  PasswordResetConfirmPayload,
+  PasswordResetRequestPayload,
+  RegisterOrganizationPayload,
+} from "../types";
 import { establishSession } from "../hooks/establish-connection";
 import { requiredPublicEnv } from "@/lib/env";
 
@@ -53,6 +58,23 @@ export function useLoginMutation() {
         }
       },
     },
+  );
+}
+
+/**
+ * Sends the "email me a reset link" request. No session work happens on
+ * success — the caller just switches its view to the "check your email" state.
+ */
+export function useRequestPasswordResetMutation() {
+  return useServiceMutation((service, data: PasswordResetRequestPayload) =>
+    service.requestPasswordReset(data),
+  );
+}
+
+/** Submits the new password with the emailed token; the view shows the outcome. */
+export function useConfirmPasswordResetMutation() {
+  return useServiceMutation((service, data: PasswordResetConfirmPayload) =>
+    service.confirmPasswordReset(data),
   );
 }
 

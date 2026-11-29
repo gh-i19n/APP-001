@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.invitation.domain.exception.InvalidInvitationT
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyRespondedException;
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
+import org.i19n.eventorch.modules.identity.application.exception.InvalidPasswordResetTokenException;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
+    /**
+     * A bad/expired/used password-reset link. 400 rather than 401: the caller
+     * isn't failing authentication, they hold a dead link — and a 401 would
+     * make the frontend's interceptor bounce them to the sign-in page.
+     */
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPasswordResetToken(InvalidPasswordResetTokenException exception) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
