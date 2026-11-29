@@ -11,7 +11,13 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  outputFileTracingRoot: path.resolve(__dirname, "../.."),
+  // Locally and in Docker the pnpm workspace root (client/) is the tracing
+  // root. Vercel sets VERCEL=1 and resolves the root itself from the
+  // repository root; forcing client/ there makes it look for .next under
+  // /vercel/path0/apps/<app> and fail with ENOENT after a successful build.
+  ...(process.env.VERCEL
+    ? {}
+    : { outputFileTracingRoot: path.resolve(__dirname, "../..") }),
   // "standalone" makes `next build` trace every file this app actually
   // needs at runtime (its own compiled code, plus only the node_modules it
   // imports from — not the whole pnpm workspace) into .next/standalone.

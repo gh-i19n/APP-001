@@ -9,7 +9,8 @@
     "NEXT_PUBLIC_PORTAL_URL",
     "NEXT_PUBLIC_VENDOR_URL",
     "NEXT_PUBLIC_WS_URL",
-    "SESSION_SECRET"
+    "SESSION_SECRET",
+    "VERCEL"
   ],
   "tasks": {
     "build": {
