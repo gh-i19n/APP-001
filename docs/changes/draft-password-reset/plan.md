@@ -1,7 +1,7 @@
 ---
 change: draft-password-reset
 stage: plan
-status: accepted
+status: superseded
 date: 2026-11-29
 ---
 

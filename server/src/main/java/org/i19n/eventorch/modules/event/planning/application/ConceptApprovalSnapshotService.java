@@ -3,7 +3,9 @@ package org.i19n.eventorch.modules.event.planning.application;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
+import org.i19n.eventorch.modules.event.intake.application.extraction.model.DietaryAccommodationText;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
+import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialGuardrail;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -18,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +44,7 @@ public class ConceptApprovalSnapshotService {
     private final BigIdeaGenerationService bigIdeaGenerationService;
     private final PlanObjectiveService planObjectiveService;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final CommercialGuardrailService commercialGuardrailService;
+    private final CoordinationCommercialPort commercialPort;
     private final PlanningIssuePort planningIssuePort;
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -209,7 +210,7 @@ public class ConceptApprovalSnapshotService {
         if (normalization == null || normalization.assumptions() == null) return List.of();
         return normalization.assumptions().stream()
             .map(item -> new ConceptApprovalSnapshot.AssumptionSummary(
-                item.assumption(), item.basis(), item.needsReview()))
+                item.assumption(), item.basis(), false))
             .toList();
     }
 
@@ -225,17 +226,19 @@ public class ConceptApprovalSnapshotService {
         if (budget != null) addText(items, budget.notes());
         CorporateEventNormalization.AccessibilityAndInclusion accessibility = normalization.accessibilityAndInclusion();
         if (accessibility != null) {
-            addText(items, accessibility.dietaryAccommodation());
+            if (!DietaryAccommodationText.needsClarification(accessibility.dietaryAccommodation())) {
+                addText(items, accessibility.dietaryAccommodation());
+            }
             addText(items, accessibility.additionalRequirements());
         }
         CorporateEventNormalization.ComplianceAndGovernance governance = normalization.complianceAndGovernance();
         if (governance != null) {
-            if (governance.requiresDataProtection()) items.add("Data-protection compliance required");
-            if (governance.requiresInsurance()) items.add("Event insurance required");
-            if (governance.requiresHealthAndSafety()) items.add("Health and safety controls required");
-            if (governance.requiresRiskAssessment()) items.add("Formal risk assessment required");
-            if (governance.requiresLicensing()) items.add("Licensing required");
-            if (governance.requiresAccessibilityCompliance()) items.add("Accessibility compliance required");
+            if (Boolean.TRUE.equals(governance.requiresDataProtection())) items.add("Data-protection compliance required");
+            if (Boolean.TRUE.equals(governance.requiresInsurance())) items.add("Event insurance required");
+            if (Boolean.TRUE.equals(governance.requiresHealthAndSafety())) items.add("Health and safety controls required");
+            if (Boolean.TRUE.equals(governance.requiresRiskAssessment())) items.add("Formal risk assessment required");
+            if (Boolean.TRUE.equals(governance.requiresLicensing())) items.add("Licensing required");
+            if (Boolean.TRUE.equals(governance.requiresAccessibilityCompliance())) items.add("Accessibility compliance required");
             addText(items, governance.governanceNotes());
         }
         return items.stream().filter(item -> item != null && !item.isBlank()).distinct().toList();
@@ -262,12 +265,8 @@ public class ConceptApprovalSnapshotService {
     private ConceptApprovalSnapshot.CommercialGuardrailSummary toCommercialGuardrailSummary(
         UUID eventId
     ) {
-        CommercialGuardrail guardrail;
-        try {
-            guardrail = commercialGuardrailService.get(eventId.toString());
-        } catch (NoSuchElementException exception) {
-            return null;
-        }
+        CommercialGuardrail guardrail = commercialPort.findGuardrailByEventId(eventId).orElse(null);
+        if (guardrail == null) return null;
         return new ConceptApprovalSnapshot.CommercialGuardrailSummary(
             guardrail.getCurrency(),
             guardrail.getTargetAmount(),

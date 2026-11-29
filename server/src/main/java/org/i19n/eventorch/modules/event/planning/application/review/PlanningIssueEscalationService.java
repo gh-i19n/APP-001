@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application.review;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueNotificationService;
 import org.i19n.eventorch.modules.event.planning.application.planning.PlanningIssueResolutionService;
@@ -28,6 +29,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class PlanningIssueEscalationService {
+
+    private final ApplicationTime applicationTime;
 
     private final PlanningIssueRepository issueRepository;
     private final PlanningIssueEscalationRepository escalationRepository;
@@ -62,6 +65,9 @@ public class PlanningIssueEscalationService {
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.DISMISSED) {
             throw new IllegalArgumentException("Issue is already " + issue.getStatus() + " and cannot be escalated.");
         }
+        if (issue.getStatus() == PlanningIssue.PlanningIssueStatus.ANSWERED) {
+            throw new IllegalArgumentException("Review the submitted answer before asking the client again.");
+        }
 
         var event = eventService.findEventById(eventId);
         String plannerName = event.getLeadPlannerName();
@@ -70,13 +76,22 @@ public class PlanningIssueEscalationService {
         String token = UUID.randomUUID().toString().replace("-", "")
             + UUID.randomUUID().toString().replace("-", "");
 
+        escalationRepository.findTopByIssueIdOrderByCreatedAtDesc(issueId)
+            .filter(PlanningIssueEscalation::isPending)
+            .ifPresent(previous -> {
+                previous.setExpiresAt(applicationTime.now());
+                escalationRepository.save(previous);
+            });
+
         PlanningIssueEscalation escalation = new PlanningIssueEscalation();
         escalation.setIssueId(issueId);
         escalation.setToken(token);
         escalation.setClientEmail(clientEmail);
         escalation.setClientName(clientName);
         escalation.setStatus("PENDING");
-        escalation.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+        Instant createdAt = applicationTime.now();
+        escalation.setCreatedAt(createdAt);
+        escalation.setExpiresAt(createdAt.plus(30, ChronoUnit.DAYS));
         escalation.setCreatedBy(createdBy);
         escalationRepository.save(escalation);
 
@@ -98,7 +113,7 @@ public class PlanningIssueEscalationService {
         }
 
         return new PlanningIssueEscalationStatus(
-            escalation.getId(), token, clientEmail, clientName,
+            escalation.getId(), clientEmail, clientName,
             "PENDING", escalation.getExpiresAt(), false
         );
     }
@@ -119,31 +134,35 @@ public class PlanningIssueEscalationService {
             issue.getReason(),
             issue.getAnswerSchemaJson(),
             escalation.getStatus(),
-            escalation.isExpired()
+            escalation.isExpired(applicationTime.now()),
+            issue.getStatus() != PlanningIssue.PlanningIssueStatus.ESCALATED
         );
     }
 
     @Transactional
     public PlanningIssueResponse submitAnswer(String token, Map<String, Object> answer) {
-        PlanningIssueEscalation escalation = escalationRepository.findByToken(token)
+        PlanningIssueEscalation escalation = escalationRepository.findByTokenForUpdate(token)
             .orElseThrow(() -> new IllegalArgumentException("Escalation not found."));
 
-        if (escalation.isExpired()) {
+        if (escalation.isExpired(applicationTime.now())) {
             throw new IllegalArgumentException("This escalation link has expired.");
         }
         if (!escalation.isPending()) {
             throw new IllegalArgumentException("This question has already been answered.");
         }
 
+        PlanningIssue issue = issueRepository.findById(escalation.getIssueId())
+            .orElseThrow(() -> new IllegalArgumentException("Issue not found."));
+        if (issue.getStatus() != PlanningIssue.PlanningIssueStatus.ESCALATED) {
+            throw new IllegalArgumentException("This question has already been settled by the planning team.");
+        }
+
         escalation.setStatus("ANSWERED");
-        escalation.setAnsweredAt(Instant.now());
+        escalation.setAnsweredAt(applicationTime.now());
         escalation.setAnswerJson(answer.toString());
         escalationRepository.save(escalation);
 
         String answerSummary = answer.values().stream().findFirst().map(Object::toString).orElse("");
-
-        PlanningIssue issue = issueRepository.findById(escalation.getIssueId())
-            .orElseThrow(() -> new IllegalArgumentException("Issue not found."));
 
         var result = resolutionService.resolveIssue(
             issue.getEventId(), issue.getId(), answer, "client:" + escalation.getClientEmail()
@@ -167,11 +186,16 @@ public class PlanningIssueEscalationService {
     }
 
     @Transactional(readOnly = true)
-    public PlanningIssueEscalationStatus getLatestEscalation(UUID issueId) {
+    public PlanningIssueEscalationStatus getLatestEscalation(UUID eventId, UUID issueId) {
+        PlanningIssue issue = issueRepository.findById(issueId)
+            .orElseThrow(() -> new IllegalArgumentException("Issue not found: " + issueId));
+        if (!issue.getEventId().equals(eventId)) {
+            throw new IllegalArgumentException("Issue does not belong to this event.");
+        }
         return escalationRepository.findTopByIssueIdOrderByCreatedAtDesc(issueId)
             .map(e -> new PlanningIssueEscalationStatus(
-                e.getId(), e.getToken(), e.getClientEmail(), e.getClientName(),
-                e.getStatus(), e.getExpiresAt(), e.isExpired()
+                e.getId(), e.getClientEmail(), e.getClientName(),
+                e.getStatus(), e.getExpiresAt(), e.isExpired(applicationTime.now())
             ))
             .orElse(null);
     }

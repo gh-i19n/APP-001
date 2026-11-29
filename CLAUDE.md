@@ -28,11 +28,11 @@ Read `docs/incidents/` before diagnosing a failure.
 | Backend compile            | `cd server && ./gradlew compileJava`                                    | `BUILD SUCCESSFUL`                |
 | Backend tests, one class   | `cd server && ./gradlew test --tests '<ClassName>'`                     | `BUILD SUCCESSFUL`                |
 | Backend gate               | `cd server && ./gradlew check`                                          | `BUILD SUCCESSFUL`                |
-| Frontend types, one app    | `pnpm --dir client --filter eventorch typecheck`                        | Exit code 0                       |
+| Frontend types, one app    | `pnpm --dir client --filter @eventorch/planner typecheck`               | Exit code 0                       |
 | Frontend tests, one file   | `cd client/apps/eventorch-app && npx vitest run <file>`                 | `Test Files  N passed`            |
 | Frontend gate              | `pnpm --dir client lint && pnpm --dir client typecheck && pnpm --dir client test && pnpm --dir client build` | `Tasks: N successful, N total` each |
 | Repository scripts, evals  | `node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs` | `fail 0` |
-| Run the app                | `.claude/launch.json`: backend on 8080, `eventorch-app` on 3003 (portal 3004, vendor 3005) | Page loads with no console errors |
+| Run the app                | `.claude/launch.json`: backend on 8080, planner on 3003 (portal 3004, vendor 3008)          | Page loads with no console errors |
 
 ## Verifying your work
 
@@ -57,6 +57,9 @@ not run; list it under "Not checked".
   never copy or read it.
 - The local profile sends real email through Resend. When testing an email
   flow, start the backend with `EVENTORCH_EMAIL_PROVIDER=none`.
-- Only use variants a component defines (for example `Badge` has `outline`,
-  not `neutralOutline`); an unknown variant renders unstyled.
+- Only use variants a component defines; an unknown variant renders unstyled.
+- A notice or empty state with an illustration takes no icon as well.
+- A worktree has no `.env`, so the pre-push hook's build fails on
+  `BACKEND_API_URL`. Push with the placeholder values from
+  `.github/workflows/ci.yml`.
 - Never edit an applied Flyway migration; add `V<next>__<name>.sql`.

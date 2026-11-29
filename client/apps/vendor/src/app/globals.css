@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@eventorch/ui/globals.css";
+
+@source "../**/*.{ts,tsx}";
+@source "../../../../packages/ui/src";
+@source "../../../../packages/public-portals/src";
+@source "../../../../packages/event-documents/src";
+@source "../../../../packages/tool-venue-rfp/src";

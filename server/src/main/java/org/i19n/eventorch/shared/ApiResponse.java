@@ -2,6 +2,7 @@ package org.i19n.eventorch.shared;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
+import lombok.Setter;
 
 import java.time.Instant;
 
@@ -12,13 +13,14 @@ public class ApiResponse<T> {
     private final String status;
     private final String message;
     private final T data;
-    private final Instant timestamp;
+    @Setter
+    private Instant timestamp;
 
     private ApiResponse(String status, String message, T data) {
         this.status = status;
         this.message = message;
         this.data = data;
-        this.timestamp = Instant.now();
+        this.timestamp = null;
     }
 
     public static <T> ApiResponse<T> success(T data) {

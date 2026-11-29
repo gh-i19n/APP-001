@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application.planning;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class EventFieldAutoResolveService {
+
+    private final ApplicationTime applicationTime;
 
     private final PlanningIssueRepository issueRepository;
 
@@ -57,7 +60,7 @@ public class EventFieldAutoResolveService {
 
         if (openIssues.isEmpty()) return 0;
 
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         for (PlanningIssue issue : openIssues) {
             issue.setStatus(PlanningIssue.PlanningIssueStatus.RESOLVED);
             issue.setResolvedBy("system:field-update");

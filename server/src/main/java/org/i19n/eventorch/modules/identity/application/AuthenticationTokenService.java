@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.identity.application;
 
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.application.result.AuthenticationResult;
 import org.i19n.eventorch.modules.identity.domain.OrgClaims;
 import org.i19n.eventorch.modules.identity.domain.model.Organization;
@@ -19,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +34,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationTokenService {
+
+    private final ApplicationTime applicationTime;
 
     private final JsonWebTokenService jsonWebTokenService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -116,7 +118,7 @@ public class AuthenticationTokenService {
             hash(refreshToken)
         ).orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
 
-        if (storedToken.getExpiresAt().isBefore(Instant.now())) {
+        if (storedToken.getExpiresAt().isBefore(applicationTime.now())) {
             storedToken.setRevoked(true);
             throw new BadCredentialsException("Invalid refresh token");
         }

@@ -1,12 +1,16 @@
 package org.i19n.eventorch.modules.invitation.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.OrgType;
 import org.i19n.eventorch.modules.event.planning.domain.enums.TeamMemberLayer;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
+import org.i19n.eventorch.modules.event.planning.domain.planning.EventCustomRoleAssignment;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventCustomRoleAssignmentRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventCustomRoleRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.invitation.domain.WorkspaceInvitation;
 import org.i19n.eventorch.modules.invitation.infrastructure.WorkspaceInvitationRepository;
@@ -22,8 +26,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,9 +34,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WorkspaceInvitationService {
 
+    private final ApplicationTime applicationTime;
+
     private final WorkspaceInvitationRepository invitationRepository;
     private final EventRepository eventRepository;
     private final EventTeamMemberRepository teamMemberRepository;
+    private final EventCustomRoleAssignmentRepository roleAssignmentRepository;
+    private final EventCustomRoleRepository customRoleRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationTokenService authTokenService;
@@ -43,10 +49,9 @@ public class WorkspaceInvitationService {
     private final EventCollaborationService collaborationService;
 
     /**
-     * How an invite request was fulfilled: an existing account is added to the
-     * event team directly (creating an ORG_MEMBER membership in the event's
-     * org when they come from another organization — cross-org invites never
-     * elevate); an unknown email gets an emailed invitation.
+     * Existing organization members can still be assigned to an event through
+     * this legacy endpoint. Organization membership must be established by an
+     * organization administrator before an event assignment is made.
      */
     public record InvitationOutcome(Outcome outcome, WorkspaceInvitation invitation) {
         public enum Outcome { DIRECTLY_ADDED, INVITE_SENT }
@@ -65,71 +70,49 @@ public class WorkspaceInvitationService {
 
         String normalizedEmail = email.toLowerCase().trim();
         EventRole role = eventRole != null ? eventRole : EventRole.COLLABORATOR;
-
-        // Existing account — no email round-trip needed. Ensure they hold an
-        // ORG_MEMBER membership in this event's org (created if they belong to
-        // a different org; their standing elsewhere is never touched), then
-        // upsert the event team row. Same-org admins are added too: they
-        // already have access, but a team row makes them assignable.
-        Optional<User> existingUser = userRepository.findByEmail(normalizedEmail);
-        if (existingUser.isPresent()) {
-            User user = existingUser.get();
-            membershipService.ensureMember(user.getId(), event.getOrganizationId());
-            upsertTeamMember(eventId, user, role);
-            // Being added to an event is a real event in the system — tell them
-            // in-app AND by email (they already have an account, so there is no
-            // registration step to prompt them otherwise).
-            collaborationService.notifyUser(
-                event, user.getId(), invitedByUserId,
-                "EVENT_TEAM_MEMBER_ADDED",
-                "You were added to an event",
-                event.getName(),
-                "EVENT_TEAM_MEMBER", user.getId());
-            emailService.sendAddedToEventEmail(
-                user.getEmail(), event, role.name(), invitedByUserId);
-            return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);
+        if (role == EventRole.DELIVERY_LEAD) {
+            throw new IllegalArgumentException("Delivery Lead is retired. Assign a custom event role after adding the member.");
         }
 
-        WorkspaceInvitation invitation = new WorkspaceInvitation();
-        invitation.setId(UUID.randomUUID());
-        invitation.setEventId(eventId);
-        invitation.setInvitedByUserId(invitedByUserId);
-        invitation.setEmail(normalizedEmail);
-        invitation.setDisplayName(displayName);
-        invitation.setEventRole(role.name());
-        invitation.setToken(UUID.randomUUID().toString().replace("-", ""));
-        invitation.setStatus("PENDING");
-        invitation.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
-        invitation = invitationRepository.save(invitation);
-
-        emailService.sendInviteEmail(invitation, eventId, invitedByUserId);
-        return new InvitationOutcome(InvitationOutcome.Outcome.INVITE_SENT, invitation);
+        Optional<User> existingUser = userRepository.findByEmail(normalizedEmail);
+        if (existingUser.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Add this person to the organization from Collaborators before assigning them to an event.");
+        }
+        User user = existingUser.get();
+        membershipService.requireActive(user.getId(), event.getOrganizationId());
+        upsertTeamMember(eventId, user, role);
+        collaborationService.notifyUser(
+            event, user.getId(), invitedByUserId,
+            "EVENT_TEAM_MEMBER_ADDED",
+            "You were added to an event",
+            event.getName(),
+            "EVENT_TEAM_MEMBER", user.getId());
+        emailService.sendAddedToEventEmail(user.getEmail(), event, role.name(), invitedByUserId);
+        return new InvitationOutcome(InvitationOutcome.Outcome.DIRECTLY_ADDED, null);
     }
 
-    private void upsertTeamMember(UUID eventId, User user, EventRole role) {
-        teamMemberRepository.findByUserIdAndEventId(user.getId(), eventId)
-            .ifPresentOrElse(
-                m -> m.setEventRole(role),
-                () -> {
-                    EventTeamMember member = new EventTeamMember();
-                    member.setId(UUID.randomUUID());
-                    member.setEventId(eventId);
-                    member.setUserId(user.getId());
-                    member.setName(user.getFirstName() + " " + user.getLastName());
-                    member.setEmail(user.getEmail());
-                    member.setEventRole(role);
-                    member.setOrgType(OrgType.INTERNAL);
-                    member.setLayer(defaultLayer(role));
-                    teamMemberRepository.save(member);
-                }
-            );
+    private EventTeamMember upsertTeamMember(UUID eventId, User user, EventRole role) {
+        EventTeamMember member = teamMemberRepository.findByUserIdAndEventId(user.getId(), eventId)
+            .orElseGet(EventTeamMember::new);
+        if (member.getId() == null) {
+            member.setId(UUID.randomUUID());
+            member.setEventId(eventId);
+            member.setUserId(user.getId());
+            member.setName(user.getFirstName() + " " + user.getLastName());
+            member.setEmail(user.getEmail());
+            member.setOrgType(OrgType.INTERNAL);
+            member.setLayer(defaultLayer(role));
+        }
+        member.setEventRole(role);
+        return teamMemberRepository.save(member);
     }
 
     @Transactional(readOnly = true)
     public WorkspaceInvitation getByToken(String token) {
         WorkspaceInvitation invitation = invitationRepository.findByToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Invitation not found"));
-        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (!"PENDING".equals(invitation.getStatus()) || invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("Invitation is no longer valid");
         }
         return invitation;
@@ -148,7 +131,7 @@ public class WorkspaceInvitationService {
         if (!"PENDING".equals(invitation.getStatus())) {
             throw new IllegalStateException("Invitation already used");
         }
-        if (invitation.getExpiresAt().isBefore(Instant.now())) {
+        if (invitation.getExpiresAt().isBefore(applicationTime.now())) {
             throw new IllegalStateException("Invitation has expired");
         }
 
@@ -162,27 +145,27 @@ public class WorkspaceInvitationService {
                 }
                 return existing;
             })
-            .orElseGet(() -> {
-                String fn = firstName != null ? firstName.trim() : "Invited";
-                String ln = lastName != null ? lastName.trim() : "User";
-                // Identity is org-free; the org link is the membership below.
-                User newUser = new User();
-                newUser.setId(UUID.randomUUID());
-                newUser.setEmail(invitation.getEmail());
-                newUser.setPasswordHash(passwordEncoder.encode(password));
-                newUser.setFirstName(fn);
-                newUser.setLastName(ln);
-                newUser.setOnboardingCompleted(true);
-                return userRepository.save(newUser);
-            });
+            .orElseThrow(() -> new IllegalStateException(
+                "This event invitation is no longer valid. Ask an organization admin to invite this person first."));
 
-        // ORG_MEMBER membership in the event's org (existing memberships in
-        // other orgs — including admin ones — are never touched).
-        OrganizationMembership membership =
-            membershipService.ensureMember(user.getId(), event.getOrganizationId());
+        OrganizationMembership membership = membershipService.requireActive(
+            user.getId(), event.getOrganizationId());
 
         EventRole role = EventRole.valueOf(invitation.getEventRole());
-        upsertTeamMember(invitation.getEventId(), user, role);
+        EventTeamMember member = upsertTeamMember(invitation.getEventId(), user, role);
+        if (invitation.getCustomRoleId() != null
+            && customRoleRepository.findByIdAndEventIdAndActiveTrue(
+                invitation.getCustomRoleId(), invitation.getEventId()).isPresent()
+            && roleAssignmentRepository.findByEventIdAndTeamMemberId(
+                invitation.getEventId(), member.getId()).stream()
+                .noneMatch(existing -> existing.getRoleId().equals(invitation.getCustomRoleId())
+                    && existing.getResourceId() == null)) {
+            EventCustomRoleAssignment assignment = new EventCustomRoleAssignment();
+            assignment.setEventId(invitation.getEventId());
+            assignment.setRoleId(invitation.getCustomRoleId());
+            assignment.setTeamMemberId(member.getId());
+            roleAssignmentRepository.save(assignment);
+        }
 
         invitation.setStatus("ACCEPTED");
         invitationRepository.save(invitation);

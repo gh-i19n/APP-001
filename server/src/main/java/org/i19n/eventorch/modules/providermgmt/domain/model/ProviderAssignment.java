@@ -54,5 +54,5 @@ public class ProviderAssignment extends BaseEntity {
     private UUID assignedBy;
 
     @Column(name = "assigned_at", nullable = false)
-    private Instant assignedAt = Instant.now();
+    private Instant assignedAt;
 }

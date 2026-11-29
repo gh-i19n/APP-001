@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.RealtimeSignal;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,6 +30,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApprovalService {
 
+    private final ApplicationTime applicationTime;
+
     private final ApprovalRepository approvalRepository;
     private final ApprovalRecipientRepository recipientRepository;
     private final EventClientContactRepository clientContactRepository;
@@ -41,6 +44,8 @@ public class ApprovalService {
     private final CommercialGuardrailService commercialGuardrailService;
     private final ConceptInternalReviewService conceptInternalReviewService;
     private final StageReadinessService stageReadinessService;
+    private final ConceptBaselineService conceptBaselineService;
+    private final ConceptAmendmentService conceptAmendmentService;
 
     public record CreateApprovalCommand(
             ApprovalSubjectType subjectType,
@@ -57,6 +62,14 @@ public class ApprovalService {
             String description,
             UUID recipientContactId,
             LocalDate dueDate) {
+    }
+
+    public record SendConceptApprovalCommand(
+            UUID clientRequestKey,
+            List<UUID> recipientContactIds,
+            String description,
+            LocalDate dueDate,
+            UUID requestedBy) {
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +91,26 @@ public class ApprovalService {
 
     @Transactional(readOnly = true)
     public boolean hasPendingApproval(UUID eventId, ApprovalSubjectType subjectType) {
-        return approvalRepository.existsByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.SENT);
+        return approvalRepository.findByEventIdAndSubjectTypeAndStatus(eventId, subjectType, ApprovalStatus.SENT)
+                .stream()
+                .anyMatch(approval -> !approval.isExpired(applicationTime.now()));
+    }
+
+    @Transactional(readOnly = true)
+    public void requireApprovedConcept(UUID eventId) {
+        Approval latest = approvalRepository.findByEventIdOrderByCreatedAtDesc(eventId).stream()
+                .filter(approval -> approval.getSubjectType() == ApprovalSubjectType.EVENT_PLAN)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("There is no client-approved Concept to hand off."));
+        if (latest.getStatus() != ApprovalStatus.APPROVED) {
+            throw new IllegalStateException("The latest Concept approval is not approved.");
+        }
+        boolean locked = eventRepository.findById(eventId)
+                .map(org.i19n.eventorch.modules.event.planning.domain.model.Event::isConceptLocked)
+                .orElse(false);
+        if (!locked) {
+            throw new IllegalStateException("The approved Concept must be locked before Coordination can start.");
+        }
     }
 
     @Transactional
@@ -95,9 +127,65 @@ public class ApprovalService {
         return approvalRepository.save(a);
     }
 
+    /** Creates recipients and sends one Concept request as a retry-safe operation. */
+    @Transactional
+    public Approval sendConceptApproval(UUID eventId, SendConceptApprovalCommand cmd) {
+        if (cmd.clientRequestKey() == null) {
+            throw new IllegalArgumentException("A request key is required.");
+        }
+        if (cmd.recipientContactIds() == null || cmd.recipientContactIds().isEmpty()) {
+            throw new IllegalArgumentException("Choose at least one client approver.");
+        }
+        if (cmd.recipientContactIds().stream().distinct().count() != cmd.recipientContactIds().size()) {
+            throw new IllegalArgumentException("A client approver can only be selected once.");
+        }
+        conceptBaselineService.lockConceptEvent(eventId);
+        Approval existing = approvalRepository
+                .findByEventIdAndClientRequestKey(eventId, cmd.clientRequestKey())
+                .orElse(null);
+        if (existing != null) {
+            List<ApprovalRecipient> existingRecipients = recipientRepository
+                    .findByApprovalIdOrderByCreatedAtAsc(existing.getId());
+            java.util.Set<UUID> existingAdditionalRecipientIds = existingRecipients.stream()
+                    .filter(recipient -> !recipient.isPrimary())
+                    .map(ApprovalRecipient::getContactId)
+                    .collect(java.util.stream.Collectors.toSet());
+            java.util.Set<UUID> requestedAdditionalRecipientIds = new java.util.HashSet<>(
+                    cmd.recipientContactIds().subList(1, cmd.recipientContactIds().size()));
+            if (!java.util.Objects.equals(existing.getDescription(), cmd.description())
+                    || !java.util.Objects.equals(existing.getDueDate(), cmd.dueDate())
+                    || !java.util.Objects.equals(existing.getRecipientContactId(), cmd.recipientContactIds().getFirst())
+                    || existingAdditionalRecipientIds.size() != cmd.recipientContactIds().size() - 1
+                    || !existingAdditionalRecipientIds.equals(requestedAdditionalRecipientIds)) {
+                throw new IllegalStateException("This request key was already used for a different client request.");
+            }
+            if (existing.getStatus() == ApprovalStatus.DRAFT) {
+                return send(eventId, existing.getId(), null);
+            }
+            return existing;
+        }
+        conceptBaselineService.requireEditableEvent(eventId);
+
+        UUID primaryContactId = cmd.recipientContactIds().getFirst();
+        Approval approval = create(eventId, new CreateApprovalCommand(
+                ApprovalSubjectType.EVENT_PLAN,
+                null,
+                "Approve the event concept",
+                cmd.description(),
+                cmd.requestedBy(),
+                primaryContactId,
+                cmd.dueDate()));
+        approval.setClientRequestKey(cmd.clientRequestKey());
+        approval = approvalRepository.save(approval);
+        for (UUID contactId : cmd.recipientContactIds().subList(1, cmd.recipientContactIds().size())) {
+            addRecipient(eventId, approval.getId(), contactId);
+        }
+        return send(eventId, approval.getId(), null);
+    }
+
     @Transactional
     public Approval update(UUID eventId, UUID approvalId, UpdateApprovalCommand cmd) {
-        Approval a = load(approvalId);
+        Approval a = loadForUpdate(approvalId);
         requireEvent(a, eventId);
         requireDraft(a);
         if (cmd.title() != null && !cmd.title().isBlank())
@@ -114,9 +202,16 @@ public class ApprovalService {
 
     @Transactional
     public Approval send(UUID eventId, UUID approvalId, String snapshotJson) {
-        Approval a = load(approvalId);
+        Approval initial = load(approvalId);
+        if (initial.getSubjectType() == ApprovalSubjectType.EVENT_PLAN) {
+            conceptBaselineService.lockConceptEvent(eventId);
+        }
+        Approval a = loadForUpdate(approvalId);
         requireEvent(a, eventId);
         requireDraft(a);
+        if (a.getSubjectType() == ApprovalSubjectType.EVENT_PLAN) {
+            conceptBaselineService.requireEditableEvent(eventId);
+        }
         if (a.getRecipientContactId() == null) {
             throw new IllegalStateException("A saved client contact is required before sending");
         }
@@ -148,8 +243,9 @@ public class ApprovalService {
                         ? conceptApprovalSnapshotService.buildSnapshotJson(a.getEventId())
                         : snapshotJson);
         a.setStatus(ApprovalStatus.SENT);
-        a.setSentAt(Instant.now());
-        a.setExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+        Instant sentAt = applicationTime.now();
+        a.setSentAt(sentAt);
+        a.setExpiresAt(sentAt.plus(30, ChronoUnit.DAYS));
         Approval saved = approvalRepository.save(a);
 
         seedPrimaryRecipientRow(saved);
@@ -169,7 +265,7 @@ public class ApprovalService {
      */
     @Transactional
     public ApprovalRecipient addRecipient(UUID eventId, UUID approvalId, UUID contactId) {
-        Approval a = load(approvalId);
+        Approval a = loadForUpdate(approvalId);
         requireEvent(a, eventId);
         requireDraft(a);
         if (recipientRepository.existsByApprovalIdAndContactId(approvalId, contactId)
@@ -189,7 +285,7 @@ public class ApprovalService {
 
     @Transactional
     public void removeRecipient(UUID eventId, UUID approvalId, UUID recipientId) {
-        Approval a = load(approvalId);
+        Approval a = loadForUpdate(approvalId);
         requireEvent(a, eventId);
         requireDraft(a);
         ApprovalRecipient recipient = recipientRepository.findById(recipientId)
@@ -223,7 +319,11 @@ public class ApprovalService {
 
     @Transactional
     public Approval withdraw(UUID eventId, UUID approvalId) {
-        Approval a = load(approvalId);
+        Approval initial = load(approvalId);
+        if (initial.getSubjectType() == ApprovalSubjectType.EVENT_PLAN) {
+            conceptBaselineService.lockConceptEvent(eventId);
+        }
+        Approval a = loadForUpdate(approvalId);
         requireEvent(a, eventId);
         if (a.getStatus() == ApprovalStatus.APPROVED) {
             throw new IllegalStateException("Cannot withdraw an approved request");
@@ -251,16 +351,28 @@ public class ApprovalService {
             String decision,
             String comment) {
         Approval approval = load(approvalId);
+        if (approval.getSubjectType() == ApprovalSubjectType.EVENT_PLAN) {
+            conceptBaselineService.lockConceptEvent(approval.getEventId());
+            approval = loadForUpdate(approvalId);
+        }
         ApprovalRecipient recipient = recipientRepository.findByApprovalIdAndContactId(approvalId, recipientContactId)
                 .orElseThrow(() -> new IllegalArgumentException("Approval does not belong to this client portal"));
         if (recipient.hasDecided()) {
             throw new IllegalStateException("A decision has already been recorded for this recipient");
         }
         validateDecisionState(approval, decision, comment);
+        if (approval.getSubjectType() == ApprovalSubjectType.EVENT_PLAN
+                && "APPROVED".equals(decision)
+                && (approval.getSnapshotJson() == null
+                    || !conceptApprovalSnapshotService.fingerprint(approval.getSnapshotJson())
+                            .equals(conceptApprovalSnapshotService.fingerprint(approval.getEventId())))) {
+            throw new IllegalStateException(
+                    "The Concept changed after this request was sent. Withdraw it and request approval for the current package.");
+        }
 
         recipient.setDecision(decision);
         recipient.setDecisionComment(comment);
-        recipient.setDecidedAt(Instant.now());
+        recipient.setDecidedAt(applicationTime.now());
         recipientRepository.save(recipient);
 
         boolean settles = !"APPROVED".equals(decision)
@@ -278,6 +390,10 @@ public class ApprovalService {
         approval.setDecidedAt(recipient.getDecidedAt());
         approval.setStatus(ApprovalStatus.valueOf(decision));
         Approval saved = approvalRepository.save(approval);
+        if (ApprovalSubjectType.EVENT_PLAN == saved.getSubjectType()
+                && "APPROVED".equals(decision)) {
+            conceptAmendmentService.lockOnApproval(saved.getEventId());
+        }
         eventPublisher.publishEvent(RealtimeSignal.review(saved.getEventId()));
         // Domain event so subject-specific reactions (e.g. budget locking on a
         // granted BUDGET approval) run after this transaction commits without
@@ -336,7 +452,7 @@ public class ApprovalService {
     }
 
     private void validateDecisionState(Approval approval, String decision, String comment) {
-        if (approval.isExpired()) {
+        if (approval.isExpired(applicationTime.now())) {
             throw new IllegalStateException("This approval link has expired");
         }
         if (!approval.isPending()) {
@@ -354,6 +470,11 @@ public class ApprovalService {
 
     private Approval load(UUID approvalId) {
         return approvalRepository.findById(approvalId)
+                .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
+    }
+
+    private Approval loadForUpdate(UUID approvalId) {
+        return approvalRepository.findByIdForUpdate(approvalId)
                 .orElseThrow(() -> new IllegalArgumentException("Approval not found: " + approvalId));
     }
 

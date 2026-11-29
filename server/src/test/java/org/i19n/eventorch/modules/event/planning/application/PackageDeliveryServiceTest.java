@@ -51,11 +51,11 @@ class PackageDeliveryServiceTest {
     void setUp() {
         service = new PackageDeliveryService(
             commercialPort,
-            eventPort,
+            null, eventPort,
             teamMemberPort,
             collaborationService,
             advanceLifecycle,
-            tenantContext
+            null, null, tenantContext
         );
         UUID organizationId = UUID.randomUUID();
         event = new Event();

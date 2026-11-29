@@ -24,6 +24,9 @@ public class BriefUnderstanding extends BaseEntity {
     @Column(name = "plan_id", nullable = false, unique = true)
     private UUID planId;
 
+    @jakarta.persistence.Version
+    private long revision;
+
     @Column(name = "event_id", nullable = false)
     private UUID eventId;
 

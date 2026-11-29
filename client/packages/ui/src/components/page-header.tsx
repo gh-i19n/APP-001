@@ -1,5 +1,5 @@
-import { cn } from "../lib/utils";
 import * as React from "react";
+import { cn } from "../lib/utils";
 
 /**
  * PageHeader — the standard header block at the top of a full page view.
@@ -93,7 +93,7 @@ export const PageHeader: React.FC<PageHeaderProperties> = ({
           </h1>
         ) : null}
         {description ? (
-          <p className="m-0 mt-2 max-w-2xl text-sm font-normal leading-relaxed text-foreground-muted">
+          <p className="m-0 mt-1 max-w-2xl text-sm font-normal leading-relaxed text-foreground-muted">
             {description}
           </p>
         ) : null}

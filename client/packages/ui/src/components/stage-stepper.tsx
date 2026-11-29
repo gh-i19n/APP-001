@@ -1,8 +1,8 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
 import Link from "next/link";
 import { Fragment } from "react";
-import { Icon } from "../lib/icons/icon";
 import { cn } from "../lib/utils";
 
 export type StageStepperStatus = "complete" | "current" | "ready" | "upcoming";

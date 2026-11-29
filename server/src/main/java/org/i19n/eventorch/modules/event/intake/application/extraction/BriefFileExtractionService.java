@@ -9,14 +9,17 @@ import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.apache.poi.sl.extractor.SlideShowExtractor;
 import org.apache.poi.xslf.usermodel.XMLSlideShow;
-import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -36,16 +39,22 @@ public class BriefFileExtractionService {
                 "File exceeds the 50MB limit.");
         }
 
-        String originalName = file.getOriginalFilename();
+        try { return extract(file.getOriginalFilename(), file.getBytes()); }
+        catch (IOException e) { throw new UnsupportedBriefFileException("Could not read the uploaded file."); }
+    }
+
+    public ExtractedFile extract(String originalName, byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_FILE_SIZE_BYTES)
+            throw new UnsupportedBriefFileException("Choose a nonempty file smaller than 50 MB.");
         String extension = extension(originalName);
         if (!SUPPORTED_EXTENSIONS.contains(extension)) {
             throw new UnsupportedBriefFileException(
                 "Only .txt, .doc, .docx, .ppt, .pptx, and .pdf files are supported.");
         }
 
-        try (InputStream stream = file.getInputStream()) {
+        try (InputStream stream = new java.io.ByteArrayInputStream(bytes)) {
             String text = switch (extension) {
-                case "txt" -> new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                case "txt" -> StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(stream.readAllBytes())).toString();
                 case "docx" -> extractDocx(stream);
                 case "doc" -> extractDoc(stream);
                 case "pptx" -> extractPptx(stream);
@@ -54,19 +63,47 @@ public class BriefFileExtractionService {
                 default -> throw new UnsupportedBriefFileException(
                     "Unsupported extension: " + extension);
             };
-            return new ExtractedFile(originalName, extension, normalize(text));
+            String normalized = normalize(text);
+            if (normalized.isBlank()) throw new UnsupportedBriefFileException(
+                "This document has no readable text. Upload a text-based document or paste the brief.");
+            if (normalized.length() > 150000) throw new UnsupportedBriefFileException(
+                "This brief is too long. Please provide a document with at most 150,000 characters.");
+            return new ExtractedFile(originalName, extension, normalized);
         } catch (IOException e) {
-            log.warn("Failed to read uploaded brief file {}: {}", originalName, e.getMessage());
+            log.warn("Brief file could not be read: {}", e.getClass().getSimpleName());
             throw new UnsupportedBriefFileException(
                 "Could not read the uploaded file.");
         }
     }
 
     private String extractDocx(InputStream stream) throws IOException {
-        try (XWPFDocument document = new XWPFDocument(stream);
-             XWPFWordExtractor extractor = new XWPFWordExtractor(document)) {
-            return extractor.getText();
+        try (XWPFDocument document = new XWPFDocument(stream)) {
+            List<String> blocks = new ArrayList<>();
+            document.getBodyElements().forEach(element -> {
+                if (element instanceof XWPFParagraph paragraph) {
+                    appendBlock(blocks, paragraph.getText());
+                } else if (element instanceof XWPFTable table) {
+                    appendTable(blocks, table);
+                }
+            });
+            document.getHeaderList().forEach(header -> appendBlock(blocks, header.getText()));
+            document.getFooterList().forEach(footer -> appendBlock(blocks, footer.getText()));
+            return String.join("\n", blocks);
         }
+    }
+
+    private void appendTable(List<String> blocks, XWPFTable table) {
+        table.getRows().forEach(row -> {
+            List<String> cells = row.getTableCells().stream()
+                .map(cell -> cell.getText().replaceAll("\\s+", " ").trim())
+                .filter(cell -> !cell.isBlank())
+                .toList();
+            if (!cells.isEmpty()) appendBlock(blocks, String.join(" | ", cells));
+        });
+    }
+
+    private void appendBlock(List<String> blocks, String text) {
+        if (text != null && !text.isBlank()) blocks.add(text.trim());
     }
 
     private String extractDoc(InputStream stream) throws IOException {

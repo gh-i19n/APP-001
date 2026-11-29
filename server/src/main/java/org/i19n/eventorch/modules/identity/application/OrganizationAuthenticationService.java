@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.identity.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.identity.application.result.AuthenticationResult;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class OrganizationAuthenticationService {
 
+    private final ApplicationTime applicationTime;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationTokenService authenticationTokenService;
@@ -20,12 +23,14 @@ public class OrganizationAuthenticationService {
 
     @Transactional
     public AuthenticationResult login(String email, String password) {
-        User user = userRepository.findByEmail(email.toLowerCase().trim())
+        User user = userRepository.findByEmailForUpdate(email.toLowerCase().trim())
                                   .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
 
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid email or password");
         }
+
+        user.setLastLoginAt(applicationTime.now());
 
         // Fresh login lands in the default (oldest active) organization; the
         // client can switch afterwards. Refreshes preserve the pinned org.

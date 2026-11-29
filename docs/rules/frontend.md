@@ -50,15 +50,20 @@ independent booleans — the flow must only ever be in one valid state.
    hardcoded or tightly coupled to a single view. Every component must accept
    props and be generalisable.
 
-2. **All components must be grounded in the shared UI package.** Before
+2. **All reusable UI must be grounded in the shared UI package.** Before
    writing any UI component, check the UI package's `components` and `lib`
-   directories for an existing base. All new components must compose from or
-   extend a design-system primitive from that package — unless the user
-   explicitly says otherwise.
+   directories for an existing composition. Applications and workspace
+   packages must never import or render shadcn/Radix primitives directly.
+   Only meaningful reusable compositions in `client/packages/ui/src/components/`
+   may consume the private primitives in `client/packages/ui/src/primitives/`.
+   Do not evade this boundary through aliases, re-exports, or pass-through
+   wrappers. If no suitable composition exists, add a product-neutral shared
+   composition and migrate every consumer.
 
-3. **Domain-specific composition only in feature modules.** Feature views may
-   own components that wire domain data to UI primitives. They may not
-   reinvent base UI from scratch.
+3. **Workflow decisions stay in feature modules.** Features own domain data,
+   permissions, endpoints and workflow decisions. They pass those decisions
+   and data into shared UI compositions rather than wiring shadcn primitives
+   together at feature call sites.
 
 4. **Never duplicate markup across call sites — extract a global component
    (LAW).** If a piece of UI is needed in more than one location, it MUST be
@@ -99,11 +104,9 @@ independent booleans — the flow must only ever be in one valid state.
    pattern impossible to misassemble and collapses every call site to a few
    declarative lines.
 
-   The rare screen a wrapper genuinely cannot express may drop to the
-   primitives, but that is an escape hatch to justify out loud, not a default
-   — and the moment a second screen needs the same "exotic" shape, it becomes
-   a new wrapper or a new prop on the existing one, never a second inline
-   copy.
+   There is no application-level primitive escape hatch. If a required
+   interaction cannot be expressed by the existing shared API, extend or add
+   a meaningful shared composition before using it in a feature.
 
 6. **Known global components — use these, do not re-implement.** Standard
    components such as an inline notice (left accent bar over a tinted
@@ -133,7 +136,7 @@ utility from the UI package's utils (`twMerge(clsx(...))`). This is the
 single approved way to build a class string.
 
 1. **Never build a `className` with a template literal or string
-   concatenation.** Any `` className={`...${cond ? 'a' : 'b'}...`} `` is a
+   concatenation.** Any ``className={`...${cond ? 'a' : 'b'}...`}`` is a
    violation, no matter how short. Pass the parts to `cn()` instead and let
    it handle joining, falsy values, and conflict resolution.
 
@@ -142,7 +145,7 @@ single approved way to build a class string.
    A bare falsy argument is dropped, so `&&` needs no `: ''` fallback.
 
 3. **Why this is mandatory, not stylistic.** `cn()` is `twMerge(clsx(...))`.
-   `twMerge` resolves *conflicting* Tailwind utilities by last-wins, so a
+   `twMerge` resolves _conflicting_ Tailwind utilities by last-wins, so a
    caller's `className` prop can actually override a component's internal
    defaults. String concatenation keeps both classes in the list and lets CSS
    source order decide — which is why an overriding class silently fails to

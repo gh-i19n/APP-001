@@ -53,7 +53,7 @@ class EventPermissionsTaskTest {
         tenantContext, membershipService, teamMemberRepository, planRepository,
         eventRepository, planningIssuePort, serviceRequirementPort, taskPort,
         conceptInternalReviewRepository, coordinationCommercialPort,
-        mock(ProcurementPort.class), mock(AuthorizationAuditService.class)
+        mock(ProcurementPort.class), mock(AuthorizationAuditService.class), null
     );
 
     private final UUID userId = UUID.randomUUID();

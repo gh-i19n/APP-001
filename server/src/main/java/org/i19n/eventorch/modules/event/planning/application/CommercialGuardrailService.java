@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -24,6 +24,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class CommercialGuardrailService {
+
+    private final ApplicationTime applicationTime;
 
     private static final String ENTITY_TYPE = "COMMERCIAL_GUARDRAIL";
 
@@ -92,7 +94,7 @@ public class CommercialGuardrailService {
             .orElseThrow(() -> new IllegalStateException(
                 "Define the commercial guardrail before confirming it."));
         guardrail.setStatus(CommercialGuardrailStatus.CONFIRMED);
-        guardrail.setConfirmedAt(Instant.now());
+        guardrail.setConfirmedAt(applicationTime.now());
         CommercialGuardrail saved = commercialPort.saveGuardrail(guardrail);
         collaborationService.trackActivity(
             event.getOrganizationId(),

@@ -87,12 +87,12 @@ public class PackageDeliverable extends BaseEntity {
     private String submissionNote;
 
     /**
-     * When true (the default), a SUBMITTED deliverable left untouched
+     * When explicitly enabled, a SUBMITTED deliverable left untouched
      * auto-accepts once its window elapses. Set false to require an explicit
      * human sign-off for high-stakes work.
      */
     @Column(name = "deemed_acceptance_enabled", nullable = false)
-    private boolean deemedAcceptanceEnabled = true;
+    private boolean deemedAcceptanceEnabled = false;
 
     /** Tunable N: days from submission before deemed-acceptance (per profile). */
     @Column(name = "deemed_acceptance_days", nullable = false)

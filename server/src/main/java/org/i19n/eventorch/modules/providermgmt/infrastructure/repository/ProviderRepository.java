@@ -12,4 +12,7 @@ public interface ProviderRepository
     extends JpaRepository<Provider, UUID>, JpaSpecificationExecutor<Provider>, ProviderCatalogPort {
 
     Optional<Provider> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    Optional<Provider> findByOrganizationIdAndSupplierOrganizationId(
+        UUID organizationId, UUID supplierOrganizationId);
 }

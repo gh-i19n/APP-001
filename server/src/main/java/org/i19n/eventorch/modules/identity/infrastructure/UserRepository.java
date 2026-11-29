@@ -1,12 +1,11 @@
 package org.i19n.eventorch.modules.identity.infrastructure;
 
+import jakarta.persistence.LockModeType;
 import org.i19n.eventorch.modules.event.planning.application.port.CollaborationUserPort;
 import org.i19n.eventorch.modules.identity.domain.model.User;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,14 +16,13 @@ public interface UserRepository extends JpaRepository<User, UUID>, Collaboration
     /** Global identity lookup — email is the identity key across all organizations. */
     Optional<User> findByEmail(String email);
 
-    /**
-     * Same lookup as {@link #findByEmail}, but takes a row lock (SELECT … FOR
-     * UPDATE) held until the transaction ends. Used by the password-reset
-     * request so concurrent requests for one account are serialised.
-     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.email = :email")
-    Optional<User> findByEmailForUpdate(@Param("email") String email);
+    @Query("select user from User user where user.email = :email")
+    Optional<User> findByEmailForUpdate(String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select user from User user where user.id = :id")
+    Optional<User> findByIdForUpdate(UUID id);
 
     boolean existsByEmail(String email);
 

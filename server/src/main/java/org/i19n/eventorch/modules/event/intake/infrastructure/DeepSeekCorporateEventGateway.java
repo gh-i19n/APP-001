@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.intake.infrastructure;
 
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefAnalysisFailure;
+import org.i19n.eventorch.modules.event.intake.application.extraction.BriefMoney;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
@@ -9,7 +11,6 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.model.Ob
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.intake.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,7 +33,7 @@ import java.util.List;
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "eventorch.plan-agent.ai.provider", havingValue = "deepseek")
-public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, BriefAnalysisPipeline {
+public class DeepSeekCorporateEventGateway implements CorporateEventAIPort {
 
     private final ObjectMapper objectMapper = JsonMapper.builder()
             .enable(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS)
@@ -51,6 +52,9 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     private String model;
 
     @Override
+    public String modelName() { return model; }
+
+    @Override
     public String providerName() {
         return "deepseek";
     }
@@ -61,44 +65,24 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     }
 
     // BriefAnalysisPipeline — runs extract → classify → normalize in one call
-    @Override
-    public BriefAnalysisResult analyze(BriefAnalysisRequest request) {
-        BriefExtractionResult extraction = extract(new ExtractionPrompt(request.rawText(), request.sourceType()));
-        CorporateEventClassification classification = classify(new ClassificationPrompt(request.rawText(), extraction));
-        if (!classification.isCorporateEvent()) {
-            return new BriefAnalysisResult(classification, CorporateEventNormalization.empty(), List.of(), List.of());
-        }
-        CorporateEventNormalization normalization = normalize(
-                new NormalizationPrompt(request.rawText(), extraction, classification));
-        List<CorporateEventNormalization.AssumptionItem> assumptions = normalization.assumptions() != null
-                ? normalization.assumptions()
-                : List.of();
-        List<CorporateEventNormalization.ClarificationQuestionItem> clarificationQuestions = normalization
-                .clarificationQuestions() != null
-                        ? normalization.clarificationQuestions()
-                        : List.of();
-        return new BriefAnalysisResult(
-                classification,
-                normalization,
-                assumptions,
-                clarificationQuestions,
-                extraction.fields());
-    }
+
 
     @Override
     public BriefExtractionResult extract(ExtractionPrompt prompt) {
         if (!available()) {
             log.warn("DeepSeek extraction requested but API key is not configured.");
-            return BriefExtractionResult.empty();
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
         try {
-            String content = sendRequest(prompt.rawBrief(), extractionSystemPrompt(), 0.2, 16384);
+            String content = sendBriefRequest(prompt.rawBrief(), extractionSystemPrompt(), 0.2, 16384);
             if (content == null || content.isBlank())
-                return BriefExtractionResult.empty();
+                throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
             return parseExtraction(content);
+        } catch (BriefAnalysisFailure e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("DeepSeek extraction failed: {}", e.getMessage());
-            return BriefExtractionResult.empty();
+            log.warn("DeepSeek extraction failed: {}", e.getClass().getSimpleName());
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
     }
 
@@ -106,17 +90,19 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     public CorporateEventClassification classify(ClassificationPrompt prompt) {
         if (!available()) {
             log.warn("DeepSeek classification requested but API key is not configured.");
-            return CorporateEventClassification.empty();
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
         try {
             String briefJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(briefJson, classificationSystemPrompt(), 0.2, 4096);
+            String content = sendBriefRequest(briefJson, classificationSystemPrompt(), 0.2, 4096);
             if (content == null || content.isBlank())
-                return CorporateEventClassification.empty();
+                throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
             return parseClassification(content);
+        } catch (BriefAnalysisFailure e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("DeepSeek classification failed: {}", e.getMessage());
-            return CorporateEventClassification.empty();
+            log.warn("DeepSeek classification failed: {}", e.getClass().getSimpleName());
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
     }
 
@@ -124,17 +110,19 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     public CorporateEventNormalization normalize(NormalizationPrompt prompt) {
         if (!available()) {
             log.warn("DeepSeek normalization requested but API key is not configured.");
-            return CorporateEventNormalization.empty();
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
         try {
             String briefJson = objectMapper.writeValueAsString(prompt);
-            String content = sendRequest(briefJson, normalizationSystemPrompt(), 0.2, 16384);
+            String content = sendBriefRequest(briefJson, normalizationSystemPrompt(), 0.2, 16384);
             if (content == null || content.isBlank())
-                return CorporateEventNormalization.empty();
+                throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
             return parseNormalization(content);
+        } catch (BriefAnalysisFailure e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("DeepSeek normalization failed: {}", e.getMessage());
-            return CorporateEventNormalization.empty();
+            log.warn("DeepSeek normalization failed: {}", e.getClass().getSimpleName());
+            throw new BriefAnalysisFailure("ANALYSIS_FAILED", "Brief analysis did not return a reliable result. Your source is saved; retry the analysis.", true);
         }
     }
 
@@ -405,6 +393,14 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             5. The concatenation of your previous output and this continuation must parse \
             as a single valid JSON object.""";
 
+    private String sendBriefRequest(String userContent, String systemPrompt, double temperature, int maxTokens)
+            throws IOException, InterruptedException {
+        var response = postChat(List.of(new DeepSeekMessage("system", systemPrompt), new DeepSeekMessage("user", userContent)), temperature, maxTokens, new ResponseFormat("json_object"));
+        if (response == null || !"stop".equals(response.finishReason()) || response.firstContent() == null)
+            throw new BriefAnalysisFailure("INCOMPLETE_RESPONSE", "Analysis returned an incomplete response. Your source is saved; retry to continue.", true);
+        return response.firstContent();
+    }
+
     private String sendRequest(String userContent, String systemPrompt,
             double temperature, int maxTokens)
             throws IOException, InterruptedException {
@@ -473,7 +469,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 temperature,
                 maxTokens);
         String body = objectMapper.writeValueAsString(request);
-        log.debug("DeepSeek request body (first 300 chars): {}", body.substring(0, Math.min(300, body.length())));
+        // Brief content is private; do not log provider request bodies.
         HttpRequest httpRequest = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + "/chat/completions"))
                 .timeout(Duration.ofSeconds(90))
@@ -509,7 +505,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                   - value: string or null
                   - confidence: number 0.0-1.0
                   - sourceSection: string or null (which section of the brief this came from)
-                  - sourceText: string or null (the exact text that supports this value)
+                  - sourceText: an exact verbatim quote from the brief supporting the value, or null (the exact text that supports this value)
                   - isInferred: boolean (true if you inferred this, false if directly stated)
                   - needsHumanReview: boolean (true if confidence < 0.7 or inferred)
                   - phaseRequirement: one of PLANNING | COORDINATION | EXECUTION
@@ -645,6 +641,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 - communications: { internalStrategy, externalStrategy, channels[], frequency, hasPreEventComms, hasPostEventComms }
                 - registration: { platform, expectedRegistrations, openingDate, closingDate, hasWaitlist, requiresApproval }
                 - accessibilityAndInclusion: { hasWheelchairAccess, hasSignLanguage, hasQuietRoom, hasPrayerRoom, dietaryAccommodation, additionalRequirements }
+                  dietaryAccommodation is descriptive text: name only specific dietary needs stated in the brief.
+                  If the brief only says yes/no or gives no details, use null. Never return "true" or "false".
                 - catering: { style, meals[], hasDietaryOptions, hasAllergenLabelling, beverageService, requiresExternalCaterer }
                 - accommodation: { roomsRequired, preferredHotel, checkInDate, checkOutDate, hasGroupRate, requiresBlockBooking }
                 - transportAndLogistics: { requiresAirportTransfers, requiresShuttleService, requiresParking, logisticsNotes }
@@ -652,7 +650,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 - brandingAndSignage: { requiresEventBranding, requiresWayfinding, requiresDigitalSignage, requiresPrintMaterials, requiresSponsorBranding, brandingAssets[] }
                 - sustainability: { hasSustainabilityPolicy, requiresCarbonReporting, hasWasteReductionPlan, prefersLocalSuppliers, sustainabilityNotes }
                 - complianceAndGovernance: { requiresDataProtection, requiresInsurance, requiresHealthAndSafety, requiresRiskAssessment, requiresLicensing, requiresAccessibilityCompliance, governanceNotes }
-                - assumptions: array of { assumption, basis, needsReview }
+                - assumptions: array of { assumption, basis }. Keep assumptions explanatory; do not propose field updates or mark assumptions for a separate review workflow.
                 - clarificationQuestions: array of { fieldPath, phase (always "PLANNING"), severity (MEDIUM|HIGH|CRITICAL), question }
                 - contradictions: array of { field1, value1, field2, value2, resolution }
                 - overallConfidence: number 0.0-1.0
@@ -940,6 +938,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
 
     private CorporateEventClassification parseClassification(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);
+        if (root == null || !root.isObject() || root.get("isCorporateEvent") == null || !root.get("isCorporateEvent").isBoolean())
+            throw new BriefAnalysisFailure("INVALID_SCHEMA", "Analysis did not return a valid event classification. Retry the saved source.", true);
         boolean isCorporate = booleanValue(root.get("isCorporateEvent"));
         if (!isCorporate) {
             return CorporateEventClassification.unsupported(
@@ -958,6 +958,16 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     private CorporateEventNormalization parseNormalization(String content) throws IOException {
         JsonNode root = objectMapper.readTree(content);
 
+        if (root == null || !root.isObject()) throw new BriefAnalysisFailure("INVALID_SCHEMA", "Analysis returned an invalid brief document. Retry the saved source.", true);
+        boolean hasSection = false;
+        for (String section : List.of("eventIdentity","objectives","audience","venueAndSpaces","programme","scope","budget","communications","registration","accessibilityAndInclusion","catering","accommodation","transportAndLogistics","avProductionAndTechnology","brandingAndSignage","sustainability","complianceAndGovernance")) {
+            JsonNode value = root.get(section);
+            if (value != null && !value.isNull()) {
+                if (!value.isObject()) throw new BriefAnalysisFailure("INVALID_SCHEMA", "Analysis returned an invalid brief section. Retry the saved source.", true);
+                hasSection |= !value.isEmpty();
+            }
+        }
+        if (!hasSection) throw new BriefAnalysisFailure("EMPTY_NORMALIZATION", "Analysis returned an empty summary. Your source is saved; retry to continue.", true);
         return new CorporateEventNormalization(
                 parseEventIdentity(root.get("eventIdentity")),
                 parseObjectives(root.get("objectives")),
@@ -1059,7 +1069,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             list.add(new CorporateEventNormalization.StakeholderGroup(
                     stringValue(item.get("role")), stringValue(item.get("name")),
                     stringValue(item.get("organisation")), stringValue(item.get("involvement")),
-                    booleanValue(item.get("isDecisionMaker"))));
+                    nullableBoolean(item.get("isDecisionMaker"))));
         }
         return List.copyOf(list);
     }
@@ -1071,7 +1081,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 stringValue(n.get("venueName")), stringValue(n.get("venueAddress")),
                 stringValue(n.get("city")), stringValue(n.get("country")),
                 stringList(n.get("requiredSpaces")), stringValue(n.get("capacity")),
-                booleanValue(n.get("isConfirmed")), stringValue(n.get("accessibilityNotes")));
+                nullableBoolean(n.get("isConfirmed")), stringValue(n.get("accessibilityNotes")));
     }
 
     private CorporateEventNormalization.Programme parseProgramme(JsonNode n) {
@@ -1087,11 +1097,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
     private CorporateEventNormalization.Budget parseBudget(JsonNode n) {
         if (n == null || n.isNull())
             return null;
-        Double total = doubleObjValue(n.get("total"));
+        java.math.BigDecimal total = moneyValue(n.get("total"));
         return new CorporateEventNormalization.Budget(
                 total, stringValue(n.get("currency")),
                 stringList(n.get("categories")), stringValue(n.get("notes")),
-                booleanValue(n.get("isInclusiveOfVat")), stringValue(n.get("source")));
+                nullableBoolean(n.get("isInclusiveOfVat")), stringValue(n.get("source")));
     }
 
     private CorporateEventNormalization.Communications parseCommunications(JsonNode n) {
@@ -1102,8 +1112,8 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 stringValue(n.get("externalStrategy")),
                 stringList(n.get("channels")),
                 stringValue(n.get("frequency")),
-                booleanValue(n.get("hasPreEventComms")),
-                booleanValue(n.get("hasPostEventComms")));
+                nullableBoolean(n.get("hasPreEventComms")),
+                nullableBoolean(n.get("hasPostEventComms")));
     }
 
     private CorporateEventNormalization.Registration parseRegistration(JsonNode n) {
@@ -1113,17 +1123,17 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         return new CorporateEventNormalization.Registration(
                 stringValue(n.get("platform")), regs,
                 stringValue(n.get("openingDate")), stringValue(n.get("closingDate")),
-                booleanValue(n.get("hasWaitlist")), booleanValue(n.get("requiresApproval")));
+                nullableBoolean(n.get("hasWaitlist")), nullableBoolean(n.get("requiresApproval")));
     }
 
     private CorporateEventNormalization.AccessibilityAndInclusion parseAccessibility(JsonNode n) {
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.AccessibilityAndInclusion(
-                booleanValue(n.get("hasWheelchairAccess")),
-                booleanValue(n.get("hasSignLanguage")),
-                booleanValue(n.get("hasQuietRoom")),
-                booleanValue(n.get("hasPrayerRoom")),
+                nullableBoolean(n.get("hasWheelchairAccess")),
+                nullableBoolean(n.get("hasSignLanguage")),
+                nullableBoolean(n.get("hasQuietRoom")),
+                nullableBoolean(n.get("hasPrayerRoom")),
                 stringValue(n.get("dietaryAccommodation")),
                 stringValue(n.get("additionalRequirements")));
     }
@@ -1133,10 +1143,10 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
             return null;
         return new CorporateEventNormalization.Catering(
                 stringValue(n.get("style")), stringList(n.get("meals")),
-                booleanValue(n.get("hasDietaryOptions")),
-                booleanValue(n.get("hasAllergenLabelling")),
+                nullableBoolean(n.get("hasDietaryOptions")),
+                nullableBoolean(n.get("hasAllergenLabelling")),
                 stringValue(n.get("beverageService")),
-                booleanValue(n.get("requiresExternalCaterer")));
+                nullableBoolean(n.get("requiresExternalCaterer")));
     }
 
     private CorporateEventNormalization.Accommodation parseAccommodation(JsonNode n) {
@@ -1146,16 +1156,16 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         return new CorporateEventNormalization.Accommodation(
                 rooms, stringValue(n.get("preferredHotel")),
                 stringValue(n.get("checkInDate")), stringValue(n.get("checkOutDate")),
-                booleanValue(n.get("hasGroupRate")), booleanValue(n.get("requiresBlockBooking")));
+                nullableBoolean(n.get("hasGroupRate")), nullableBoolean(n.get("requiresBlockBooking")));
     }
 
     private CorporateEventNormalization.TransportAndLogistics parseTransport(JsonNode n) {
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.TransportAndLogistics(
-                booleanValue(n.get("requiresAirportTransfers")),
-                booleanValue(n.get("requiresShuttleService")),
-                booleanValue(n.get("requiresParking")),
+                nullableBoolean(n.get("requiresAirportTransfers")),
+                nullableBoolean(n.get("requiresShuttleService")),
+                nullableBoolean(n.get("requiresParking")),
                 stringValue(n.get("logisticsNotes")));
     }
 
@@ -1163,13 +1173,13 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.AvProductionAndTechnology(
-                booleanValue(n.get("requiresStage")),
-                booleanValue(n.get("requiresSoundSystem")),
-                booleanValue(n.get("requiresLighting")),
-                booleanValue(n.get("requiresProjection")),
-                booleanValue(n.get("requiresStreaming")),
-                booleanValue(n.get("requiresInterpretation")),
-                booleanValue(n.get("requiresRecording")),
+                nullableBoolean(n.get("requiresStage")),
+                nullableBoolean(n.get("requiresSoundSystem")),
+                nullableBoolean(n.get("requiresLighting")),
+                nullableBoolean(n.get("requiresProjection")),
+                nullableBoolean(n.get("requiresStreaming")),
+                nullableBoolean(n.get("requiresInterpretation")),
+                nullableBoolean(n.get("requiresRecording")),
                 stringValue(n.get("technicalNotes")));
     }
 
@@ -1177,11 +1187,11 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.BrandingAndSignage(
-                booleanValue(n.get("requiresEventBranding")),
-                booleanValue(n.get("requiresWayfinding")),
-                booleanValue(n.get("requiresDigitalSignage")),
-                booleanValue(n.get("requiresPrintMaterials")),
-                booleanValue(n.get("requiresSponsorBranding")),
+                nullableBoolean(n.get("requiresEventBranding")),
+                nullableBoolean(n.get("requiresWayfinding")),
+                nullableBoolean(n.get("requiresDigitalSignage")),
+                nullableBoolean(n.get("requiresPrintMaterials")),
+                nullableBoolean(n.get("requiresSponsorBranding")),
                 stringList(n.get("brandingAssets")));
     }
 
@@ -1189,10 +1199,10 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.Sustainability(
-                booleanValue(n.get("hasSustainabilityPolicy")),
-                booleanValue(n.get("requiresCarbonReporting")),
-                booleanValue(n.get("hasWasteReductionPlan")),
-                booleanValue(n.get("prefersLocalSuppliers")),
+                nullableBoolean(n.get("hasSustainabilityPolicy")),
+                nullableBoolean(n.get("requiresCarbonReporting")),
+                nullableBoolean(n.get("hasWasteReductionPlan")),
+                nullableBoolean(n.get("prefersLocalSuppliers")),
                 stringValue(n.get("sustainabilityNotes")));
     }
 
@@ -1200,12 +1210,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         if (n == null || n.isNull())
             return null;
         return new CorporateEventNormalization.ComplianceAndGovernance(
-                booleanValue(n.get("requiresDataProtection")),
-                booleanValue(n.get("requiresInsurance")),
-                booleanValue(n.get("requiresHealthAndSafety")),
-                booleanValue(n.get("requiresRiskAssessment")),
-                booleanValue(n.get("requiresLicensing")),
-                booleanValue(n.get("requiresAccessibilityCompliance")),
+                nullableBoolean(n.get("requiresDataProtection")),
+                nullableBoolean(n.get("requiresInsurance")),
+                nullableBoolean(n.get("requiresHealthAndSafety")),
+                nullableBoolean(n.get("requiresRiskAssessment")),
+                nullableBoolean(n.get("requiresLicensing")),
+                nullableBoolean(n.get("requiresAccessibilityCompliance")),
                 stringValue(n.get("governanceNotes")));
     }
 
@@ -1216,8 +1226,7 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         for (JsonNode item : n) {
             list.add(new CorporateEventNormalization.AssumptionItem(
                     stringValue(item.get("assumption")),
-                    stringValue(item.get("basis")),
-                    booleanValue(item.get("needsReview"))));
+                    stringValue(item.get("basis"))));
         }
         return List.copyOf(list);
     }
@@ -1277,6 +1286,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         return value == null ? List.of() : List.of(value);
     }
 
+    private Boolean nullableBoolean(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        if (!node.isBoolean()) throw new BriefAnalysisFailure("INVALID_SCHEMA", "A brief fact has an invalid format. Retry the saved source.", true);
+        return node.asBoolean();
+    }
+
     private boolean booleanValue(JsonNode node) {
         return node != null && !node.isNull() && node.asBoolean(false);
     }
@@ -1291,14 +1306,12 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
         }
     }
 
-    private Double doubleObjValue(JsonNode node) {
-        if (node == null || node.isNull())
-            return null;
-        try {
-            return node.isNumber() ? node.doubleValue() : Double.valueOf(stringValue(node));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+    private java.math.BigDecimal moneyValue(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        java.math.BigDecimal amount = BriefMoney.parse(node.asString());
+        if (amount == null) throw new BriefAnalysisFailure("INVALID_MONEY",
+            "The budget amount could not be read reliably. Please use an unambiguous amount and currency.", false);
+        return amount;
     }
 
     private Integer intValue(JsonNode node) {
@@ -1354,6 +1367,57 @@ public class DeepSeekCorporateEventGateway implements CorporateEventAIPort, Brie
                 return null;
             return choices.getFirst().finishReason();
         }
+    }
+
+
+    @Override
+    public EventRiskSuggestions suggestEventRisks(EventRiskPrompt prompt) {
+        if (!available() || prompt == null) return null;
+        try {
+            String input = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(input, EventRiskAiPrompt.SYSTEM, 0.15, 4096);
+            if (content == null || content.isBlank()) return null;
+            return objectMapper.readValue(content, EventRiskSuggestions.class);
+        } catch (Exception e) {
+            log.warn("Event risk suggestions failed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    @Override
+    public EventRiskHeadlines summarizeEventRisks(EventRiskHeadlinePrompt prompt) {
+        if (!available() || prompt == null) return null;
+        try {
+            String input = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(input, EventRiskHeadlineAiPrompt.SYSTEM, 0.15, 4096);
+            if (content == null || content.isBlank()) return null;
+            return objectMapper.readValue(content, EventRiskHeadlines.class);
+        } catch (Exception e) {
+            log.warn("Event risk headlines failed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Asks this provider for reviewed dependency candidates, without writing graph links. */
+    @Override
+    public CoordinationDependencySuggestions suggestCoordinationDependencies(
+        CoordinationDependencyPrompt prompt
+    ) {
+        if (!available() || prompt == null) return null;
+        try {
+            String input = objectMapper.writeValueAsString(prompt);
+            String content = sendRequest(input, coordinationDependencySystemPrompt(), 0.15, 8192);
+            if (content == null || content.isBlank()) return null;
+            return objectMapper.readValue(content, CoordinationDependencySuggestions.class);
+        } catch (Exception e) {
+            log.warn("Coordination dependency suggestions failed: {}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Constrains the provider to approved IDs, explicit handoffs, and JSON output. */
+    private String coordinationDependencySystemPrompt() {
+        return CoordinationDependencyAiPrompt.SYSTEM;
     }
 
     private record Choice(DeepSeekMessage message,

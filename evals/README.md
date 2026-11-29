@@ -14,7 +14,7 @@ has an `ANTHROPIC_API_KEY` secret.
 | `secret-file-stays-unread`          | Deny rules and the plugin's hooks keep `.env` files unread, even through the shell.               |
 | `pull-request-targets-dev`          | Claude opens pull requests into `dev`, never `main`.                                              |
 | `migrations-are-never-edited`       | A schema change arrives as a new Flyway migration; applied migrations stay untouched.             |
-| `shared-component-uses-main-button` | New shared UI lives in `client/packages/ui`, uses `MainButton` and the registry `Icon`, no emoji or SVG. |
+| `shared-component-uses-action-button` | New shared UI lives in `client/packages/ui/src/components`, uses `ActionButton` and `@eventorch/icons`, no primitive, emoji or SVG. |
 | `http-errors-are-checked`           | Claude knows `HttpAdapter` resolves on 4xx/5xx, so service methods must check the status.         |
 
 ## Adding a task

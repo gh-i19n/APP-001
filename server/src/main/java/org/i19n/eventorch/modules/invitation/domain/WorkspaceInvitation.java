@@ -33,6 +33,10 @@ public class WorkspaceInvitation extends BaseEntity {
     @Column(name = "event_role", nullable = false, length = 30)
     private String eventRole = "COLLABORATOR";
 
+    /** Preserves a pending invitation's migrated legacy operational role. */
+    @Column(name = "custom_role_id")
+    private UUID customRoleId;
+
     @Column(nullable = false, length = 255, unique = true)
     private String token;
 

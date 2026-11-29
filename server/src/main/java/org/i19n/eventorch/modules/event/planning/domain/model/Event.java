@@ -24,6 +24,7 @@ import org.i19n.eventorch.shared.TenantAwareEntity;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Entity
@@ -57,8 +58,21 @@ public class Event extends TenantAwareEntity {
     @Column(name = "venue_address", columnDefinition = "TEXT")
     private String venueAddress;
 
-    @Column(nullable = false, length = 50)
-    private String timezone = "UTC";
+    @Column(nullable = true, length = 50)
+    private String timezone;
+
+    /** Null means the event's local timezone is not known yet. */
+    public void setTimezone(String timezone) {
+        if (timezone == null || timezone.isBlank()) {
+            this.timezone = null;
+            return;
+        }
+        try {
+            this.timezone = ZoneId.of(timezone.strip()).getId();
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException("Choose a valid IANA timezone.", exception);
+        }
+    }
 
     @Column(name = "start_date")
     private LocalDate startDate;
@@ -365,36 +379,19 @@ public class Event extends TenantAwareEntity {
             return;
         }
         this.name = eventName.trim();
-        this.slug = generateSlug(this.name, this.getId());
+        // Slugs identify the event in existing URLs, so renaming must not
+        // invalidate links already shared with the team.
+        if (this.slug == null || this.slug.isBlank()) {
+            this.slug = generateSlug(this.name, this.getId());
+        }
         this.eventCode = generateEventCode(this.name, this.getId());
     }
 
-    /**
-     * A service's schedule (any of its bounds) must lie within the event's date range.
-     * Null bounds on either side mean "not enforced for that bound".
-     */
+    /** Checks that an expected service work window has a valid order. */
     public void assertCanScheduleService(LocalDate scheduleStart, LocalDate scheduleEnd) {
         if (scheduleStart != null && scheduleEnd != null && scheduleStart.isAfter(scheduleEnd)) {
             throw new InvalidScheduleException(
                 "Service schedule start (" + scheduleStart + ") cannot be after end (" + scheduleEnd + ").");
-        }
-        if (this.startDate == null) {
-            return;
-        }
-        String range = this.startDate + (this.endDate != null ? " to " + this.endDate : " onwards");
-        if (scheduleStart != null && scheduleStart.isBefore(this.startDate)) {
-            throw new InvalidScheduleException(
-                "Service schedule (" + scheduleStart + ") must be within event dates (" + range + ").");
-        }
-        if (this.endDate != null) {
-            if (scheduleStart != null && scheduleStart.isAfter(this.endDate)) {
-                throw new InvalidScheduleException(
-                    "Service schedule (" + scheduleStart + ") must be within event dates (" + range + ").");
-            }
-            if (scheduleEnd != null && scheduleEnd.isAfter(this.endDate)) {
-                throw new InvalidScheduleException(
-                    "Service schedule end (" + scheduleEnd + ") must be within event dates (" + range + ").");
-            }
         }
     }
 

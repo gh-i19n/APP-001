@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
@@ -13,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -23,6 +23,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class ObjectivePrioritiesService {
+
+    private final ApplicationTime applicationTime;
 
     private final CorporateEventAIPort aiPort;
     private final BriefUnderstandingService briefUnderstandingService;
@@ -72,7 +74,7 @@ public class ObjectivePrioritiesService {
         PlanObjectivesDraft draft = draftRepository.findByPlanId(planId).orElseGet(PlanObjectivesDraft::new);
         draft.setPlanId(planId);
         draft.setItemsJson(serialize(generated));
-        draft.setGeneratedAt(Instant.now());
+        draft.setGeneratedAt(applicationTime.now());
         draft.setAppliedBy(null);
         draft.setAppliedAt(null);
         draft.setDismissedAt(null);
@@ -100,7 +102,7 @@ public class ObjectivePrioritiesService {
         List<PlanObjectiveService.ObjectiveDto> saved = planObjectiveService.saveObjectives(planId, dtos);
 
         draft.setAppliedBy(userId);
-        draft.setAppliedAt(Instant.now());
+        draft.setAppliedAt(applicationTime.now());
         draftRepository.save(draft);
         return saved;
     }
@@ -108,7 +110,7 @@ public class ObjectivePrioritiesService {
     @Transactional
     public void dismissDraft(UUID planId, UUID userId) {
         PlanObjectivesDraft draft = pendingDraftOrThrow(planId);
-        draft.setDismissedAt(Instant.now());
+        draft.setDismissedAt(applicationTime.now());
         draftRepository.save(draft);
     }
 

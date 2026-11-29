@@ -1,12 +1,11 @@
 "use client";
 
-import { Badge } from "@eventorch/ui/components/badge";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Separator } from "@eventorch/ui/components/separator";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { cn } from "@eventorch/ui/lib/utils";
+import { Icon } from "@eventorch/icons";
 import type { ServiceBrief } from "@eventorch/tool-registry";
+import { ActionButton } from "@eventorch/ui/components/action-button";
+import { cn } from "@eventorch/ui/lib/utils";
+import { TextAreaInput } from "@eventorch/ui/components/form-controls";
+import { Tag } from "@eventorch/ui/components/tag";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS } from "../types";
 
@@ -142,7 +141,9 @@ export function DecisionStep({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <p className="text-sm font-medium text-foreground">Final venue selection</p>
+        <p className="text-sm font-medium text-foreground">
+          Final venue selection
+        </p>
         <p className="text-xs text-foreground-muted mt-0.5">
           Select the winning venue to generate the service brief sent to
           coordination.
@@ -163,7 +164,7 @@ export function DecisionStep({
           {candidates.map((c) => {
             const isSelected = state.selectedVenueId === c.id;
             return (
-              <MainButton
+              <ActionButton
                 key={c.id}
                 type="button"
                 variant="ghost"
@@ -180,14 +181,14 @@ export function DecisionStep({
                     <span className="text-sm font-medium text-foreground">
                       {c.name}
                     </span>
-                    <Badge variant="secondary" className="text-xs font-normal">
+                    <Tag variant="secondary" className="text-xs font-normal">
                       {VENUE_TYPE_LABELS[c.type]}
-                    </Badge>
+                    </Tag>
                     {c.shortlisted && (
-                      <Badge className="text-xs bg-accent/10 text-accent border-accent/20">
+                      <Tag className="text-xs bg-accent/10 text-accent border-accent/20">
                         <Icon name="Star" size={9} className="mr-0.5" />
                         Shortlisted
-                      </Badge>
+                      </Tag>
                     )}
                   </div>
                   <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -215,7 +216,7 @@ export function DecisionStep({
                     <Icon name="Check" size={11} className="text-surface" />
                   )}
                 </div>
-              </MainButton>
+              </ActionButton>
             );
           })}
         </div>
@@ -228,7 +229,7 @@ export function DecisionStep({
         >
           Decision notes
         </label>
-        <Textarea
+        <TextAreaInput
           id="decision-notes"
           rows={3}
           placeholder="Why was this venue selected? Key terms agreed, next steps…"
@@ -240,10 +241,8 @@ export function DecisionStep({
         />
       </div>
 
-      <Separator />
-
-      <div className="flex items-center justify-between">
-        <MainButton
+      <div className="flex items-center justify-between pt-2">
+        <ActionButton
           type="button"
           variant="ghost"
           icon={<Icon name="ArrowLeft" size={14} />}
@@ -251,9 +250,9 @@ export function DecisionStep({
           onClick={() => dispatch({ type: "SET_STEP", step: "proposals" })}
         >
           Back
-        </MainButton>
+        </ActionButton>
 
-        <MainButton
+        <ActionButton
           type="button"
           isDisabled={!canGenerate}
           onClick={generateBrief}
@@ -262,7 +261,7 @@ export function DecisionStep({
           isLeftIconVisible
         >
           Generate venue brief
-        </MainButton>
+        </ActionButton>
       </div>
     </div>
   );

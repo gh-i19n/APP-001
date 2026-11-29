@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "../lib/utils";
-import { MainButton } from "../lib/button";
+import { ActionButton } from "./action-button";
 
 export interface RoleOption {
   readonly value: string;
@@ -34,7 +34,7 @@ export function RoleSelector({
       {options.map((option) => {
         const isSelected = value === option.value;
         return (
-          <MainButton
+          <ActionButton
             key={option.value}
             type="button"
             variant="ghost"
@@ -58,7 +58,9 @@ export function RoleSelector({
               <span
                 className={cn(
                   "mt-0.5 size-4 shrink-0 rounded-full border-2 transition-colors",
-                  isSelected ? "border-foreground bg-foreground" : "border-border",
+                  isSelected
+                    ? "border-foreground bg-foreground"
+                    : "border-border",
                 )}
               />
             </div>
@@ -67,7 +69,7 @@ export function RoleSelector({
                 {option.hint}
               </div>
             ) : null}
-          </MainButton>
+          </ActionButton>
         );
       })}
     </div>

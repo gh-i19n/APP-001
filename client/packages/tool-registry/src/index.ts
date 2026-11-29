@@ -1,7 +1,7 @@
 export type {
-  ServiceCategory,
   ServiceBrief,
   ServiceBriefField,
+  ServiceCategory,
   WorkspaceTool,
   WorkspaceToolProps,
 } from "./types";

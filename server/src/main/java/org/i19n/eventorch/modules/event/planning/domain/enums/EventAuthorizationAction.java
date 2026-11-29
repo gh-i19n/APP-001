@@ -9,6 +9,7 @@ package org.i19n.eventorch.modules.event.planning.domain.enums;
  */
 public enum EventAuthorizationAction {
     VIEW_EVENT,
+    VIEW_CONTROL_CENTRE,
     EDIT_CONCEPT,
     MANAGE_TEAM,
     GOVERN_COORDINATION,
@@ -18,6 +19,7 @@ public enum EventAuthorizationAction {
     SUBMIT_PACKAGE_FOR_REVIEW,
     CONFIRM_PACKAGE_PLAN,
     MANAGE_ASSIGNED_DELIVERY,
+    MANAGE_SERVICE_SOURCING,
     ACCEPT_PACKAGE_OUTPUT,
     MANAGE_COMMERCIALS,
     MANAGE_RISKS,

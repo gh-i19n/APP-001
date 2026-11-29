@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.application.extraction.catalog.
 import org.i19n.eventorch.modules.event.planning.application.extraction.DependencyGraphValidator;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningDashboardSnapshotPort;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
@@ -17,6 +18,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CostCategory;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ReadinessStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.DependencyEdge;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanObjective;
@@ -89,7 +91,11 @@ public class PlanningDashboardSnapshotService {
         List<ServiceRequirement> services = data.services();
         List<DeliveryPackage> packages = data.packages();
         List<DependencyEdge> dependencies = data.dependencies();
-        List<RiskItem> risks = data.risks();
+        List<RiskItem> risks = data.risks().stream()
+            .filter(item -> item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CANDIDATE
+                && item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.DISMISSED
+                && item.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CLOSED)
+            .toList();
         List<PlannerAssumption> assumptions = data.assumptions();
         List<PlanObjective> objectives = data.objectives();
         BriefUnderstandingResponse understanding = briefUnderstandingService.get(planId);
@@ -187,7 +193,8 @@ public class PlanningDashboardSnapshotService {
                         plan.getUpdatedAt(),
                         plan.getApprovedAt(),
                         planProgressPercent,
-                        event != null && event.isConceptLocked()),
+                        event != null && event.isConceptLocked(),
+                        event != null ? event.getStageStatus(EventStage.COORDINATION) : StageStatus.NOT_STARTED),
                 buildReadiness(planProgressPercent, canApprove),
                 coordinationHandover,
                 new PlanningDashboardSnapshotResponse.DefinitionOfDone(canApprove, doneItems),

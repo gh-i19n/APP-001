@@ -17,6 +17,8 @@ public record PlanningIssueResponse(
     String severity,
     String status,
     String source,
+    boolean briefClarification,
+    boolean briefVersionContradiction,
     String expectedAnswerType,
     String answerSchemaJson,
     String affectedObjectsJson,
@@ -40,13 +42,19 @@ public record PlanningIssueResponse(
     Instant updatedAt
 ) {
     public static PlanningIssueResponse from(PlanningIssue issue) {
+        return from(issue, null);
+    }
+
+    /** Maps overdue state only when the owning event's local date is known. */
+    public static PlanningIssueResponse from(PlanningIssue issue, LocalDate eventToday) {
         boolean isOpen = issue.getStatus() == PlanningIssue.PlanningIssueStatus.OPEN
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ANSWERED
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.REOPENED
             || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ESCALATED;
         boolean overdue = issue.getDueDate() != null
             && isOpen
-            && issue.getDueDate().isBefore(LocalDate.now());
+            && eventToday != null
+            && issue.getDueDate().isBefore(eventToday);
         ResolutionMode mode = issue.getResolutionMode();
         ResolutionItemType itemType = issue.getResolutionItemType();
         GapType gap = issue.getGapType();
@@ -55,6 +63,8 @@ public record PlanningIssueResponse(
             issue.getQuestion(), issue.getReason(),
             issue.getSeverity().name(), issue.getStatus().name(),
             issue.getSource().name(),
+            issue.isBriefClarification(),
+            issue.isBriefVersionContradiction(),
             issue.getExpectedAnswerType(),
             issue.getAnswerSchemaJson(), issue.getAffectedObjectsJson(),
             issue.getReadinessWeight(), issue.getResolutionStrategy(),

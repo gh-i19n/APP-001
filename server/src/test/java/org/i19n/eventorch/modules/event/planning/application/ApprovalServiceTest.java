@@ -75,7 +75,7 @@ class ApprovalServiceTest {
 
     private ApprovalService newService() {
         return new ApprovalService(
-                approvalRepository,
+                null, approvalRepository,
                 recipientRepository,
                 clientContactRepository,
                 externalPortalAccessService,
@@ -86,7 +86,7 @@ class ApprovalServiceTest {
                 approvalRequestEmailService,
                 commercialGuardrailService,
                 conceptInternalReviewService,
-                stageReadinessService);
+                stageReadinessService, null, null);
     }
 
     private Approval conceptDraft(UUID eventId) {

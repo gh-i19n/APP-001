@@ -99,6 +99,9 @@ public class PlanningIssue extends BaseEntity {
     @Column(name = "proposed_value", columnDefinition = "TEXT")
     private String proposedValue;
 
+    @Column(name = "brief_version_contradiction", nullable = false)
+    private boolean briefVersionContradiction;
+
     public enum PlanningIssueSeverity { LOW, MEDIUM, HIGH, CRITICAL }
 
     public enum PlanningIssueStatus {
@@ -111,4 +114,14 @@ public class PlanningIssue extends BaseEntity {
     }
 
     public enum PlanningIssueSource { AI_INFERRED, SYSTEM_RULE, USER_CREATED, IMPORTED_FROM_TEMPLATE }
+
+    /** Only same-identity brief revisions belong to the Brief contradictions workflow. */
+    public boolean isBriefClarification() {
+        return briefVersionContradiction;
+    }
+
+    public boolean isUnsettled() {
+        return status != PlanningIssueStatus.RESOLVED
+            && status != PlanningIssueStatus.DISMISSED;
+    }
 }

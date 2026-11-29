@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeliverable;
@@ -11,7 +12,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +33,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AdvanceDeliveryLifecycleService {
+
+    private final ApplicationTime applicationTime;
 
     private static final String ENTITY_TYPE = "DELIVERY_PACKAGE";
 
@@ -108,7 +110,7 @@ public class AdvanceDeliveryLifecycleService {
             }
             engagement.setLifecycleStatus(next);
             if (next == ServiceEngagementStatus.ACCEPTED) {
-                engagement.setAcceptedAt(Instant.now());
+                engagement.setAcceptedAt(applicationTime.now());
             }
         }
     }

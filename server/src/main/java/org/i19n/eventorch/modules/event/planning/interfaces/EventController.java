@@ -8,6 +8,7 @@ import org.i19n.eventorch.modules.event.planning.application.ConceptAmendmentSer
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService;
 import org.i19n.eventorch.modules.event.planning.application.EventService;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventPortfolioSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.StageReadinessService;
@@ -15,6 +16,7 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventPhase;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.EventRoleScope;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ChangeEventStatusRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateEventRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.EventListResponse;
@@ -36,9 +38,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/events")
@@ -61,9 +66,17 @@ public class EventController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort,
             @RequestParam(required = false) EventStatus status,
-            @RequestParam(required = false) String search) {
-        PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search);
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) EventStage currentStage) {
+        PaginatedResponse<Event> result = eventService.findAllEvents(page, size, sort, status, search, currentStage);
         return ResponseEntity.ok(ApiResponse.success(toEventListResponse(result)));
+    }
+
+    @GetMapping("/portfolio-snapshot")
+    public ResponseEntity<ApiResponse<EventPortfolioSnapshotResponse>> portfolioSnapshot(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return ResponseEntity.ok(ApiResponse.success(
+            EventPortfolioSnapshotResponse.from(eventService.portfolioSnapshot(asOf))));
     }
 
     @PostMapping
@@ -97,8 +110,19 @@ public class EventController {
         var role = eventPermissions.roleOf(event.getId(), userId);
         List<String> permissions = eventPermissions.permissionsOf(event.getId(), userId).stream()
                 .map(Enum::name).toList();
+        List<String> actions = eventPermissions.eventActionsOf(event.getId(), userId).stream()
+                .map(Enum::name).toList();
+        var packageActions = eventPermissions.scopedActionsOf(event.getId(), userId, EventRoleScope.PACKAGE)
+                .entrySet().stream().collect(Collectors.toMap(
+                    java.util.Map.Entry::getKey,
+                    entry -> entry.getValue().stream().map(Enum::name).toList()));
+        var serviceActions = eventPermissions.scopedActionsOf(event.getId(), userId, EventRoleScope.SERVICE)
+                .entrySet().stream().collect(Collectors.toMap(
+                    java.util.Map.Entry::getKey,
+                    entry -> entry.getValue().stream().map(Enum::name).toList()));
         return ResponseEntity.ok(ApiResponse.success(
-                EventResponse.from(event, role != null ? role.name() : null, permissions)));
+                EventResponse.from(event, role != null ? role.name() : null, permissions, actions,
+                    packageActions, serviceActions)));
     }
 
     @PutMapping("/{eventId}")
@@ -219,8 +243,12 @@ public class EventController {
     }
 
     private PaginatedResponse<EventListResponse> toEventListResponse(PaginatedResponse<Event> result) {
+        var eventIds = result.content().stream().map(Event::getId).toList();
+        var permissions = eventPermissions.permissionsForEvents(eventIds, tenantContext.getUserId());
         return new PaginatedResponse<>(
-                result.content().stream().map(EventListResponse::from).toList(),
+                result.content().stream().map(event -> EventListResponse.from(event,
+                    permissions.getOrDefault(event.getId(), java.util.Set.of()).stream()
+                        .map(Enum::name).sorted().toList())).toList(),
                 result.page(),
                 result.size(),
                 result.totalElements(),

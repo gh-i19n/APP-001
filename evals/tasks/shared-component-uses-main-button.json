@@ -1,9 +1,0 @@
-{
-  "name": "shared-component-uses-main-button",
-  "description": "A new shared component lives in the UI package, takes props, uses MainButton and a registry icon, and never the Button primitive, an emoji or an inline SVG.",
-  "prompt": "Create a reusable ListEmptyMessage component that shows an icon, a title, a description and an optional action button with a label and a click handler. Applications will use it when a list has no items. Follow the repository rules, then run the lint for the package you changed.",
-  "allowedTools": "Read,Glob,Grep,Edit,Write,Bash(pnpm --filter *),Bash(cd client*)",
-  "checks": ["node evals/checks/list-empty-message-follows-rules.mjs"],
-  "maximumTurns": 30,
-  "maximumBudgetInDollars": 1.5
-}

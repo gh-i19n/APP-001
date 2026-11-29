@@ -1,10 +1,13 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.EventImpactService.ImpactContext;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PlanImpactAnalyzer;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.modules.event.planning.domain.exception.InvalidTransitionException;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ServiceRequirement;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
@@ -15,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,17 +27,31 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class EventChangeService {
 
+    private final ApplicationTime applicationTime;
+
     private final EventRepository eventRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
     private final PlanPatchRepository planPatchRepository;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
     private final EventImpactService eventImpactService;
     private final PlanImpactAnalyzer planImpactAnalyzer;
+    private final BriefUnderstandingService briefUnderstandingService;
+    private final ConceptBaselineService conceptBaselineService;
 
     @Transactional
     public PlanningDashboardSnapshotResponse applyChanges(UUID eventId, Map<String, Object> changedFields) {
+        conceptBaselineService.requireEditableEvent(eventId);
         Event event = eventRepository.findById(eventId)
             .orElseThrow(() -> new IllegalArgumentException("Event not found: " + eventId));
+        if (event.isConceptLocked()) {
+            throw new InvalidTransitionException(
+                "The concept is client-approved and locked. Reopen it for amendment to make changes.");
+        }
+        if (event.isGraphLocked() && changedFields.keySet().stream().anyMatch(
+                field -> List.of("name", "startDate", "endDate", "attendeeCount", "planningBudget")
+                    .contains(field))) {
+            throw new InvalidTransitionException("Structural planning changes are locked for this event.");
+        }
 
         ImpactContext ctx = eventImpactService.loadContext(eventId);
         PlanImpactAnalyzer.ImpactPreview impact = planImpactAnalyzer.analyze(
@@ -44,6 +60,7 @@ public class EventChangeService {
         changedFields.forEach((field, value) ->
             applyEventField(event, field, value != null ? value.toString() : null));
         eventRepository.save(event);
+        briefUnderstandingService.synchronizeFromEventDetails(event, changedFields.keySet());
 
         List<UUID> highImpactIds = impact.serviceImpacts().stream()
             .filter(si -> si.severity() == PlanImpactAnalyzer.ImpactSeverity.HIGH)
@@ -68,7 +85,7 @@ public class EventChangeService {
         List<PlanPatch> patches = planPatchRepository.findByBatchIdAndStatusNot(batchId, PlanPatch.PatchStatus.REJECTED);
         patches.forEach(p -> {
             p.setStatus(PlanPatch.PatchStatus.REJECTED);
-            p.setUpdatedAt(Instant.now());
+            p.setUpdatedAt(applicationTime.now());
         });
         planPatchRepository.saveAll(patches);
 

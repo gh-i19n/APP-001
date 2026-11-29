@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
@@ -56,6 +57,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class BudgetEstimateService {
+
+    private final ApplicationTime applicationTime;
 
     private final CorporateEventAIPort aiPort;
     private final BudgetEstimateAnalyzer analyzer;
@@ -473,7 +476,7 @@ public class BudgetEstimateService {
         estimate.setGivenBudgetSnapshot(givenBudget != null ? givenBudget.amount() : null);
 
         int versionNumber = estimate.getLatestVersionNumber() + 1;
-        Instant approvedAt = Instant.now();
+        Instant approvedAt = applicationTime.now();
 
         BudgetEstimateVersion version = new BudgetEstimateVersion();
         version.setEstimateId(estimate.getId());

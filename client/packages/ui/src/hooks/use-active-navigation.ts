@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import type { AnyIconName } from '@eventorch/ui/lib/icons/types';
-import { usePathname } from 'next/navigation';
-import { useMemo } from 'react';
+import type { AnyIconName } from "@eventorch/icons";
+import { usePathname } from "next/navigation";
+import { useMemo } from "react";
 
 export interface NavigationItem {
   name: string;
@@ -17,21 +17,21 @@ export interface NavigationItem {
 }
 
 export const useActiveNavigation = <TItem extends NavigationItem>(
-  items: readonly TItem[]
+  items: readonly TItem[],
 ) => {
   const pathname = usePathname();
 
   return useMemo(() => {
-    const path = pathname || '/';
+    const path = pathname || "/";
 
     return items.map((item) => {
-      const isActive = path === item.url || path.startsWith(item.url + '/');
+      const isActive = path === item.url || path.startsWith(item.url + "/");
 
       // Check if any sub-items are active
       const hasActiveSubItem =
         item.subItems?.some(
           (subItem) =>
-            path === subItem.url || path.startsWith(subItem.url + '/')
+            path === subItem.url || path.startsWith(subItem.url + "/"),
         ) || false;
 
       return {
@@ -39,7 +39,7 @@ export const useActiveNavigation = <TItem extends NavigationItem>(
         isActive: isActive || hasActiveSubItem,
         subItems: item.subItems?.map((subItem) => ({
           ...subItem,
-          isActive: path === subItem.url || path.startsWith(subItem.url + '/'),
+          isActive: path === subItem.url || path.startsWith(subItem.url + "/"),
         })),
       };
     });

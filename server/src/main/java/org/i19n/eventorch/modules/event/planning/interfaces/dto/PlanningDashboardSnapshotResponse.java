@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ReadinessStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementLifecycle;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
+import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -62,7 +63,8 @@ public record PlanningDashboardSnapshotResponse(
         Instant updatedAt,
         Instant approvedAt,
         Integer planProgressPercent,
-        boolean conceptLocked
+        boolean conceptLocked,
+        StageStatus coordinationStageStatus
     ) {}
 
     public record Readiness(

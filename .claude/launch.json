@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "eventorch-app",
+      "name": "planner",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--dir", "client", "dev"],
       "port": 3003

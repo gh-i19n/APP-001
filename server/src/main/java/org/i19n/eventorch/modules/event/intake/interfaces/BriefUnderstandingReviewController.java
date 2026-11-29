@@ -14,20 +14,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/public/brief-understanding-review")
+@RequestMapping("/api/v1/public/brief-understanding-review/{token}")
 @RequiredArgsConstructor
 public class BriefUnderstandingReviewController {
 
     private final BriefUnderstandingReviewService reviewService;
 
-    @GetMapping("/{token}")
+    @GetMapping
     public ResponseEntity<ApiResponse<BriefUnderstandingReviewService.ReviewData>> getReview(
         @PathVariable String token
     ) {
         return ResponseEntity.ok(ApiResponse.success(reviewService.getReviewData(token)));
     }
 
-    @PostMapping("/{token}/decision")
+    @PostMapping("/decision")
     public ResponseEntity<ApiResponse<Void>> submitDecision(
         @PathVariable String token,
         @Valid @RequestBody BriefUnderstandingDecisionRequest request

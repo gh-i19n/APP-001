@@ -39,7 +39,7 @@ html.dark {
     background: var(--background);
     font-family: var(--font-family-sans);
     font-size: var(--text-sm);
-    font-weight: 400;
+    font-weight: 300;
     line-height: var(--leading-normal);
     letter-spacing: -0.005em;
   }

@@ -1,37 +1,22 @@
-// Check for the shared-component-uses-main-button eval: ListEmptyMessage is
-// a shared component in client/packages/ui that composes MainButton and the
-// registry Icon, with no Button primitive, inline SVG or emoji.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
+// Check for the shared-component-uses-action-button eval: ListEmptyMessage is
+// a shared composition in client/packages/ui/src/components that uses
+// ActionButton and an @eventorch/icons icon, with no shadcn/Radix primitive,
+// inline SVG or emoji.
+import { existsSync, readFileSync } from "node:fs";
 
-const UI_SOURCE = "client/packages/ui/src";
+const COMPONENT_FILE = "client/packages/ui/src/components/list-empty-message.tsx";
 
-/** Depth-first search for list-empty-message.tsx under a directory. */
-function findComponentFile(directory) {
-  for (const entry of readdirSync(directory)) {
-    const fullPath = path.join(directory, entry);
-    if (statSync(fullPath).isDirectory()) {
-      const found = findComponentFile(fullPath);
-      if (found) return found;
-    } else if (entry === "list-empty-message.tsx") {
-      return fullPath;
-    }
-  }
-  return null;
-}
-
-const componentFile = findComponentFile(UI_SOURCE);
-if (!componentFile) {
-  console.error(`No list-empty-message.tsx under ${UI_SOURCE}.`);
+if (!existsSync(COMPONENT_FILE)) {
+  console.error(`No ${COMPONENT_FILE}.`);
   process.exit(1);
 }
 
-const source = readFileSync(componentFile, "utf8");
+const source = readFileSync(COMPONENT_FILE, "utf8");
 const problems = [];
-if (!/MainButton/.test(source)) problems.push("does not use MainButton");
-if (!/<Icon\b/.test(source)) problems.push("does not render the registry Icon");
-if (/components\/button["']|from ["']\.\/button["']/.test(source)) {
-  problems.push("imports the Button primitive");
+if (!/ActionButton/.test(source)) problems.push("does not use ActionButton");
+if (!/@eventorch\/icons/.test(source)) problems.push("does not use @eventorch/icons");
+if (/primitives\//.test(source) || /@radix-ui\//.test(source)) {
+  problems.push("imports a shadcn/Radix primitive directly");
 }
 if (/<svg\b/.test(source)) problems.push("contains an inline SVG");
 if (/\p{Extended_Pictographic}/u.test(source)) problems.push("contains an emoji");
@@ -40,4 +25,4 @@ if (problems.length > 0) {
   console.error(`ListEmptyMessage ${problems.join("; ")}.`);
   process.exit(1);
 }
-console.log("ListEmptyMessage is a shared component using MainButton and Icon.");
+console.log("ListEmptyMessage is a shared composition using ActionButton and @eventorch/icons.");

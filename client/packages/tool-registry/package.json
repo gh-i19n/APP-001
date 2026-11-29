@@ -7,7 +7,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ./src --max-warnings=0"
   },
   "peerDependencies": {
     "react": ">=18"
@@ -15,6 +16,8 @@
   "devDependencies": {
     "@eventorch/typescript-config": "workspace:*",
     "@types/react": "^19.1.9",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "@eventorch/eslint-config": "workspace:*",
+    "eslint": "^9.32.0"
   }
 }

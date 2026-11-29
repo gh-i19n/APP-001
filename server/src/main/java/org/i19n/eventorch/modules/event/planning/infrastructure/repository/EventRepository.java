@@ -1,9 +1,11 @@
 package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
+import jakarta.persistence.LockModeType;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,6 +27,12 @@ public interface EventRepository
 
     /** Tenant-scoped fetch by composite key — used for GET / PUT / DELETE / PATCH. */
     Optional<Event> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from Event e where e.id = :eventId")
+    Optional<Event> findByIdForUpdate(@Param("eventId") UUID eventId);
 
     /** Tenant-scoped slug lookup — used when URL param is a slug rather than a UUID. */
     Optional<Event> findBySlugAndOrganizationId(String slug, UUID organizationId);

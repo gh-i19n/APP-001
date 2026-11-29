@@ -1,24 +1,16 @@
 "use client";
 
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Badge } from "@eventorch/ui/components/badge";
-import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
-import { Separator } from "@eventorch/ui/components/separator";
-import { Textarea } from "@eventorch/ui/components/textarea";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
+import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
 import { cn } from "@eventorch/ui/lib/utils";
+import {
+  FormControlLabel,
+  TextAreaInput,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
+import { Tag } from "@eventorch/ui/components/tag";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS, type VenueCandidate } from "../types";
-
-function formatCurrency(n: number | null): string {
-  if (n === null) return "—";
-  return new Intl.NumberFormat("en-GB", {
-    style: "currency",
-    currency: "GBP",
-    maximumFractionDigits: 0,
-  }).format(n);
-}
 
 interface ProposalRowProps {
   readonly candidate: VenueCandidate;
@@ -36,25 +28,32 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
     <div
       className={cn(
         "flex flex-col gap-3 p-4 rounded-lg border transition-colors",
-        c.shortlisted ? "border-accent/40 bg-accent/5" : "border-border bg-surface",
+        c.shortlisted
+          ? "border-accent/40 bg-accent/5"
+          : "border-border bg-surface",
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium text-foreground">{c.name}</span>
-            <Badge variant="secondary" className="text-xs font-normal">
+            <span className="text-sm font-medium text-foreground">
+              {c.name}
+            </span>
+            <Tag variant="secondary" className="text-xs font-normal">
               {VENUE_TYPE_LABELS[c.type]}
-            </Badge>
+            </Tag>
             {c.rfpSentAt && (
-              <Badge variant="outline" className="text-xs text-success border-success/30">
+              <Tag
+                variant="outline"
+                className="text-xs text-success border-success/30"
+              >
                 RFP sent
-              </Badge>
+              </Tag>
             )}
             {c.shortlisted && (
-              <Badge className="text-xs bg-accent text-surface border-accent/20">
+              <Tag className="text-xs bg-accent text-surface border-accent/20">
                 Shortlisted
-              </Badge>
+              </Tag>
             )}
           </div>
           <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -62,7 +61,7 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
             {c.location}
           </p>
         </div>
-        <MainButton
+        <ActionButton
           type="button"
           variant="ghost"
           size="sm"
@@ -77,11 +76,11 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
           )}
         >
           {c.shortlisted ? "Shortlisted" : "Shortlist"}
-        </MainButton>
+        </ActionButton>
       </div>
 
       {!hasProposal ? (
-        <MainButton
+        <ActionButton
           type="button"
           variant="ghost"
           size="sm"
@@ -93,14 +92,14 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
           className="h-auto gap-1.5 text-xs text-foreground-muted hover:text-foreground self-start border border-dashed border-border rounded-md px-3 py-1.5 shadow-none transition-colors"
         >
           Mark proposal received
-        </MainButton>
+        </ActionButton>
       ) : (
         <div className="grid grid-cols-3 gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`pval-${c.id}`} className="text-xs">
+            <FormControlLabel htmlFor={`pval-${c.id}`} className="text-xs">
               Proposal value (£)
-            </Label>
-            <Input
+            </FormControlLabel>
+            <TextInput
               id={`pval-${c.id}`}
               type="number"
               min={0}
@@ -114,10 +113,10 @@ function ProposalRow({ candidate: c, onUpdate }: ProposalRowProps) {
             />
           </div>
           <div className="col-span-2 flex flex-col gap-1.5">
-            <Label htmlFor={`pnotes-${c.id}`} className="text-xs">
+            <FormControlLabel htmlFor={`pnotes-${c.id}`} className="text-xs">
               Notes / key differentiators
-            </Label>
-            <Textarea
+            </FormControlLabel>
+            <TextAreaInput
               id={`pnotes-${c.id}`}
               rows={2}
               placeholder="Includes DDR, AV, breakout rooms…"
@@ -150,7 +149,9 @@ export function ProposalsStep() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="text-sm font-medium text-foreground">Proposals received</p>
+        <p className="text-sm font-medium text-foreground">
+          Proposals received
+        </p>
         <p className="text-xs text-foreground-muted mt-0.5">
           Mark which venues responded and log their proposal values. Shortlist
           your top contenders.
@@ -190,10 +191,8 @@ export function ProposalsStep() {
         </div>
       )}
 
-      <Separator />
-
-      <div className="flex items-center justify-between">
-        <MainButton
+      <div className="flex items-center justify-between pt-2">
+        <ActionButton
           type="button"
           variant="ghost"
           icon={<Icon name="ArrowLeft" size={14} />}
@@ -201,8 +200,8 @@ export function ProposalsStep() {
           onClick={() => dispatch({ type: "SET_STEP", step: "rfp" })}
         >
           Back
-        </MainButton>
-        <MainButton
+        </ActionButton>
+        <ActionButton
           type="button"
           isDisabled={!hasAnyProposal}
           icon={<Icon name="ArrowRight" size={14} />}
@@ -210,7 +209,7 @@ export function ProposalsStep() {
           onClick={() => dispatch({ type: "SET_STEP", step: "decision" })}
         >
           Make decision
-        </MainButton>
+        </ActionButton>
       </div>
     </div>
   );

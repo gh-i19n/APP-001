@@ -5,7 +5,6 @@ import java.util.UUID;
 
 public record PlanningIssueEscalationStatus(
     UUID escalationId,
-    String token,
     String clientEmail,
     String clientName,
     String status,

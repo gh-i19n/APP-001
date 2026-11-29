@@ -1,6 +1,0 @@
-@import "tailwindcss";
-@import "@eventorch/ui/globals.css";
-
-@source "./**/*.{ts,tsx}";
-@source "../src/**/*.{ts,tsx}";
-@source "../../../packages/ui/src/**/*.{ts,tsx}";

@@ -30,9 +30,15 @@ public interface CoordinationCommercialPort {
 
     Optional<CoordinationPlan> findPlanByEventId(UUID eventId);
 
+    /** Locks the plan row while validating and changing its dependency graph. */
+    Optional<CoordinationPlan> lockPlanByEventId(UUID eventId);
+
     CoordinationPlan savePlan(CoordinationPlan plan);
 
     Optional<DeliveryPackage> findPackageByIdAndEventId(UUID packageId, UUID eventId);
+
+    /** Serializes template repair for one package so concurrent retries cannot seed the same item. */
+    Optional<DeliveryPackage> lockPackageForTemplateRepair(UUID packageId, UUID eventId);
 
     List<DeliveryPackage> findPackagesByPlanId(UUID coordinationPlanId);
 
@@ -89,6 +95,8 @@ public interface CoordinationCommercialPort {
 
     Optional<ServiceEngagement> findEngagementByIdAndPackageId(UUID engagementId, UUID packageId);
 
+    Optional<ServiceEngagement> lockEngagementByIdAndPackageId(UUID engagementId, UUID packageId);
+
     ServiceEngagement saveEngagement(ServiceEngagement engagement);
 
     List<ServiceDependency> findServiceDependenciesByPlanId(UUID coordinationPlanId);
@@ -106,6 +114,8 @@ public interface CoordinationCommercialPort {
 
     PackageDeliverable saveDeliverable(PackageDeliverable deliverable);
 
+    void deleteDeliverable(PackageDeliverable deliverable);
+
     /** Every SUBMITTED, deemed-enabled deliverable across all events, for the
      *  daily deemed-acceptance sweep (which runs outside any tenant scope). */
     List<PackageDeliverable> findSubmittedDeemedCandidates();
@@ -114,6 +124,9 @@ public interface CoordinationCommercialPort {
     Optional<DeliveryPackage> findPackageById(UUID packageId);
 
     List<CommercialLedgerEntry> findLedgerEntriesByBudgetId(UUID budgetId);
+
+    /** Loads append-only commercial facts for one accountable package. */
+    List<CommercialLedgerEntry> findLedgerEntriesByPackageId(UUID packageId);
 
     CommercialLedgerEntry saveLedgerEntry(CommercialLedgerEntry entry);
 

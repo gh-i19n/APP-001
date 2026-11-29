@@ -48,7 +48,7 @@ class ClientPortalServiceTest {
             eventPort,
             planPort,
             reviewTokenPort,
-            collaborationService
+            collaborationService, null
         );
     }
 

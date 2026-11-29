@@ -14,10 +14,15 @@ public record UserNotificationResponse(
     String body,
     String entityType,
     UUID entityId,
+    String eventName,
     Instant readAt,
     Instant createdAt
 ) {
     public static UserNotificationResponse from(UserNotification notification) {
+        return from(notification, null);
+    }
+
+    public static UserNotificationResponse from(UserNotification notification, String eventName) {
         return new UserNotificationResponse(
             notification.getId(),
             notification.getEventId(),
@@ -27,6 +32,7 @@ public record UserNotificationResponse(
             notification.getBody(),
             notification.getEntityType(),
             notification.getEntityId(),
+            eventName,
             notification.getReadAt(),
             notification.getCreatedAt()
         );

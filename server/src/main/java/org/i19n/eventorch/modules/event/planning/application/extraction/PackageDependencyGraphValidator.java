@@ -15,7 +15,7 @@ import java.util.UUID;
  * Validates the package dependency graph without loading or saving data.
  *
  * The command service supplies the current edges, keeping this subsystem
- * stateless and preventing circular blockers from entering Coordination.
+ * stateless and preventing circular prerequisites from entering Coordination.
  */
 @Component
 public class PackageDependencyGraphValidator {
@@ -37,7 +37,7 @@ public class PackageDependencyGraphValidator {
 
         if (canReach(successorPackageId, predecessorPackageId, outgoing, new HashSet<>())) {
             throw new IllegalArgumentException(
-                "This dependency would create a circular package blocker."
+                "This dependency would create a circular package prerequisite."
             );
         }
     }

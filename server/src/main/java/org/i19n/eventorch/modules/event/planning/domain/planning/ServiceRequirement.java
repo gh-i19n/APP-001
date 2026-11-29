@@ -17,7 +17,6 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirement
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceTiming;
 import org.i19n.eventorch.shared.BaseEntity;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity

@@ -14,6 +14,8 @@ spring:
     properties:
       hibernate:
         '[default_schema]': eventorch
+        jdbc:
+          time_zone: UTC
     open-in-view: false
   flyway:
     enabled: ${SPRING_FLYWAY_ENABLED:true}

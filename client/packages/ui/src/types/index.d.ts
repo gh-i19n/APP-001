@@ -3,7 +3,7 @@ declare global {
     id: number;
     title: string;
     href: string;
-    type: 'link' | 'dropdown';
+    type: "link" | "dropdown";
     subLinks?: Array<{
       id: number;
       title: string;

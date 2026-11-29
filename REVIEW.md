@@ -23,9 +23,10 @@ Review the diff once for each pass and tag every finding with its pass.
    workflow `run:` script.
 3. **[policy]** Compliance with `AGENTS.md`, `CLAUDE.md`, `docs/rules/` and the
    change's `docs/changes/` records: hexagonal layer boundaries and controller
-   size, registry icons through `Icon`, `MainButton`, single-component
-   wrappers instead of compound primitives in feature code, `cn()` for class
-   names, edited applied migrations, and behaviour the specification did not
+   size, feature-owned code in `src/features/`, icons from `@eventorch/icons`,
+   GitLab illustrations from `@eventorch/ui` (never an icon beside one),
+   `ActionButton` and other `@eventorch/ui/components/*` compositions instead
+   of shadcn/Radix primitives, no divider lines, `cn()` for class names, edited applied migrations, and behaviour the specification did not
    ask for.
 
 ## Severity

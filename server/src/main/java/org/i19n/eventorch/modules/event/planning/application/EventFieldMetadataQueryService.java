@@ -22,11 +22,18 @@ public class EventFieldMetadataQueryService {
         String confirmationStatus,
         BigDecimal confidence,
         String sourceEvidence,
-        Instant updatedAt
+        Instant updatedAt,
+        UUID sourceDocumentId,
+        String authoringOrigin,
+        String authoringDisposition
     ) {}
 
     public List<FieldMetadataDto> getFieldMetadata(UUID eventId) {
-        return fieldMetadataRepository.findByEventIdOrderByFieldPathAsc(eventId).stream()
+        var newest = new java.util.LinkedHashMap<String,org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata>();
+        fieldMetadataRepository.findByEventIdOrderByFieldPathAsc(eventId).stream()
+            .sorted(java.util.Comparator.comparing(org.i19n.eventorch.modules.event.intake.domain.planning.EventFieldMetadata::getUpdatedAtMeta).reversed())
+            .forEach(m -> newest.putIfAbsent(org.i19n.eventorch.modules.event.intake.application.extraction.BriefFactCompiler.PATHS.getOrDefault(m.getFieldPath(),m.getFieldPath()), m));
+        return newest.values().stream()
             .map(m -> new FieldMetadataDto(
                 m.getId(),
                 m.getFieldPath(),
@@ -34,7 +41,10 @@ public class EventFieldMetadataQueryService {
                 m.getConfirmationStatus().name(),
                 m.getConfidence(),
                 m.getSourceEvidence(),
-                m.getUpdatedAtMeta()
+                m.getUpdatedAtMeta(),
+                m.getSourceBriefId(),
+                m.getAuthoringOrigin(),
+                m.getAuthoringDisposition()
             ))
             .toList();
     }

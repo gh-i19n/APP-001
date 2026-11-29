@@ -3,11 +3,13 @@ package org.i19n.eventorch.modules.event.planning.application;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.PackageDependencyGraphValidator;
+import org.i19n.eventorch.modules.event.planning.application.extraction.PackageSubmissionReadinessEvaluator;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.application.port.EventTeamMemberPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageEventCoverage;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDependency;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDecision;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageTeamMember;
@@ -30,15 +32,18 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -60,6 +65,7 @@ public class DeliveryPackageCommandService {
     private final CoordinationInitializationService initializationService;
     private final PackageWorkflowNotificationService packageNotifications;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
 
     @Autowired
     public DeliveryPackageCommandService(
@@ -72,7 +78,8 @@ public class DeliveryPackageCommandService {
         PackageDeliveryService packageDeliveryService,
         CoordinationInitializationService initializationService,
         PackageWorkflowNotificationService packageNotifications,
-        TenantContext tenantContext
+        TenantContext tenantContext,
+        ApplicationTime applicationTime
     ) {
         this.commercialPort = commercialPort;
         this.eventPort = eventPort;
@@ -84,6 +91,7 @@ public class DeliveryPackageCommandService {
         this.initializationService = initializationService;
         this.packageNotifications = packageNotifications;
         this.tenantContext = tenantContext;
+        this.applicationTime = applicationTime;
     }
 
     /** Compatibility constructor for focused command tests that do not exercise notifications. */
@@ -100,7 +108,8 @@ public class DeliveryPackageCommandService {
     ) {
         this(commercialPort, eventPort, teamMemberPort, collaborationService,
             packageDependencyGraphValidator, packageCommercialService, packageDeliveryService,
-            initializationService, null, tenantContext);
+            initializationService, null, tenantContext,
+            ApplicationTime.systemUtc());
     }
 
     /**
@@ -111,8 +120,12 @@ public class DeliveryPackageCommandService {
     @Transactional
     public DeliveryPackage create(String eventIdOrSlug, CreatePackageCommand command) {
         Event event = requireEvent(eventIdOrSlug);
+        requireOpenCoordination(event);
         validateCreate(event, command);
         CoordinationPlan plan = initializationService.initialize(event).plan();
+        CoordinationPlan lockedPlan = commercialPort.lockPlanByEventId(event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+        if (lockedPlan.invalidateDependencySetup()) commercialPort.savePlan(lockedPlan);
 
         UUID packageId = UUID.randomUUID();
         DeliveryPackage deliveryPackage = new DeliveryPackage();
@@ -137,9 +150,8 @@ public class DeliveryPackageCommandService {
         deliveryPackage.setSourceReference(trimToNull(command.sourceReference()));
         deliveryPackage.setTargetStartDate(command.targetStartDate());
         deliveryPackage.setTargetEndDate(command.targetEndDate());
-        deliveryPackage.setScheduleWindow(command.scheduleWindow() == null
-            ? PackageScheduleWindow.PRE_EVENT
-            : command.scheduleWindow());
+        // The package phase is a summary of its services, never a planner input.
+        deliveryPackage.setScheduleWindow(null);
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
 
         PackageTeamMember accountable = null;
@@ -180,6 +192,7 @@ public class DeliveryPackageCommandService {
                 .ifPresent(member -> packageNotifications.notifyLeadAssigned(
                     event, saved, member, tenantContext.getUserId()));
         }
+        refreshPackageEventCoverage(saved);
         return saved;
     }
 
@@ -190,6 +203,19 @@ public class DeliveryPackageCommandService {
         PackageTeamMember accountable,
         TemplateContentsCommand command
     ) {
+        requireDistinctTemplateNames(
+            command.providerServices().stream().map(InitialProviderService::name).toList(),
+            "provider services");
+        requireDistinctTemplateNames(
+            command.deliverables().stream().map(InitialDeliverable::name).toList(),
+            "package-level deliverables");
+        for (InitialProviderService service : command.providerServices()) {
+            requireDistinctTemplateNames(
+                (service.deliverables() == null
+                    ? List.<InitialDeliverable>of() : service.deliverables()).stream()
+                    .map(InitialDeliverable::name).toList(),
+                "deliverables for " + service.name());
+        }
         for (InitialBudgetPurpose purpose : command.budgetPurposes()) {
             packageCommercialService.allocate(
                 eventIdOrSlug,
@@ -203,23 +229,54 @@ public class DeliveryPackageCommandService {
             );
         }
         for (InitialProviderService service : command.providerServices()) {
-            packageDeliveryService.createEngagement(
-                eventIdOrSlug,
-                deliveryPackage.getId(),
-                new PackageDeliveryService.CreateEngagementCommand(
-                    service.name(), service.brief(), service.estimatedAmount(), null, null,
-                    accountable == null ? null : accountable.getId(),
-                    deliveryPackage.getTargetEndDate(),
-                    deliveryPackage.getScheduleWindow()
-                )
-            );
+            var existing = commercialPort.findActiveEngagementsByPackageId(
+                    deliveryPackage.getId()).stream()
+                .filter(item -> templateKey(item.getName()).equals(templateKey(service.name())))
+                .findFirst().orElse(null);
+            if (existing == null) {
+                packageDeliveryService.createEngagement(
+                    eventIdOrSlug,
+                    deliveryPackage.getId(),
+                    new PackageDeliveryService.CreateEngagementCommand(
+                        service.name(), service.brief(), service.completionCheck(),
+                        null,
+                        service.estimatedAmount(), null, null,
+                        accountable == null ? null : accountable.getId(),
+                        service.targetDeliveryDate() == null
+                            ? deliveryPackage.getTargetEndDate()
+                            : service.targetDeliveryDate(),
+                        service.scheduleWindow(),
+                        serviceDeliverableCommands(service.deliverables(), accountable, deliveryPackage)
+                    )
+                );
+            } else {
+                var linkedNames = commercialPort.findDeliverablesByPackageId(
+                        deliveryPackage.getId()).stream()
+                    .filter(item -> existing.getId().equals(item.getServiceEngagementId()))
+                    .map(item -> templateKey(item.getName()))
+                    .collect(java.util.stream.Collectors.toSet());
+                for (InitialDeliverable deliverable : service.deliverables() == null
+                    ? List.<InitialDeliverable>of() : service.deliverables()) {
+                    if (linkedNames.add(templateKey(deliverable.name()))) {
+                        packageDeliveryService.createDeliverable(
+                            eventIdOrSlug, deliveryPackage.getId(),
+                            new PackageDeliveryService.CreateDeliverableCommand(
+                                existing.getId(), deliverable.name(), deliverable.description(),
+                                deliverable.acceptanceCriteria(),
+                                accountable == null ? null : accountable.getId(),
+                                deliveryPackage.getTargetEndDate(), null, null, null
+                            )
+                        );
+                    }
+                }
+            }
         }
         for (InitialDeliverable deliverable : command.deliverables()) {
             packageDeliveryService.createDeliverable(
                 eventIdOrSlug,
                 deliveryPackage.getId(),
                 new PackageDeliveryService.CreateDeliverableCommand(
-                    null, deliverable.name(), null, deliverable.acceptanceCriteria(),
+                    null, deliverable.name(), deliverable.description(), deliverable.acceptanceCriteria(),
                     accountable == null ? null : accountable.getId(),
                     deliveryPackage.getTargetEndDate(),
                     null, null, null
@@ -239,6 +296,22 @@ public class DeliveryPackageCommandService {
         }
     }
 
+    private List<PackageDeliveryService.ServiceDeliverableCommand> serviceDeliverableCommands(
+        List<InitialDeliverable> deliverables,
+        PackageTeamMember accountable,
+        DeliveryPackage deliveryPackage
+    ) {
+        if (deliverables == null) return List.of();
+        return deliverables.stream().map(item ->
+            new PackageDeliveryService.ServiceDeliverableCommand(
+                null, item.name(), item.description(), item.acceptanceCriteria(),
+                accountable == null ? null : accountable.getId(),
+                deliveryPackage.getTargetEndDate(), deliveryPackage.getScheduleWindow(),
+                false, null
+            )
+        ).toList();
+    }
+
     /** Fills missing records on an older template package without duplicating existing work. */
     @Transactional
     public DeliveryPackage applyTemplateContents(
@@ -247,25 +320,58 @@ public class DeliveryPackageCommandService {
         TemplateContentsCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        // Seeding template contents is operational setup, so it is refused on an
-        // archived package the same as any other change.
+        requireOpenCoordination(event);
+        commercialPort.lockPackageForTemplateRepair(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+        // The package lock stays held until the missing records are committed.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         PackageTeamMember accountable = commercialPort.findActivePackageTeam(packageId).stream()
             .filter(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE)
             .findFirst()
             .orElse(null);
-        boolean hasDeliverables =
-            !commercialPort.findDeliverablesByPackageId(packageId).isEmpty();
+        var allocationLabels = commercialPort.findActiveAllocationsByPackageId(packageId).stream()
+            .map(item -> templateKey(item.getLabel())).collect(java.util.stream.Collectors.toSet());
+        var existingServices = commercialPort.findActiveEngagementsByPackageId(packageId).stream()
+            .collect(java.util.stream.Collectors.toMap(
+                item -> templateKey(item.getName()), item -> item, (first, ignored) -> first));
+        var existingDeliverables = commercialPort.findDeliverablesByPackageId(packageId);
+        var packageDeliverableNames = existingDeliverables.stream()
+            .filter(item -> item.getServiceEngagementId() == null)
+            .map(item -> templateKey(item.getName())).collect(java.util.stream.Collectors.toSet());
+        var taskTitles = collaborationService
+            .listTasks(event.getOrganizationId(), event.getId(), "COORDINATION").stream()
+            .filter(item -> packageId.equals(item.getParentContextId())
+                && "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .map(item -> templateKey(item.getTitle()))
+            .collect(java.util.stream.Collectors.toSet());
         TemplateContentsCommand missingOnly = new TemplateContentsCommand(
-            commercialPort.findActiveAllocationsByPackageId(packageId).isEmpty()
-                ? command.budgetPurposes() : List.of(),
-            commercialPort.findActiveEngagementsByPackageId(packageId).isEmpty()
-                ? command.providerServices() : List.of(),
-            !hasDeliverables
-                ? command.deliverables() : List.of(),
-            !hasDeliverables
-                ? command.tasks() : List.of()
+            command.budgetPurposes().stream()
+                .filter(item -> allocationLabels.add(templateKey(item.label()))).toList(),
+            command.providerServices().stream()
+                .map(item -> {
+                    ServiceEngagement existing = existingServices.get(templateKey(item.name()));
+                    if (existing == null) return item;
+                    var linkedNames = existingDeliverables.stream()
+                        .filter(output -> existing.getId().equals(output.getServiceEngagementId()))
+                        .map(output -> templateKey(output.getName()))
+                        .collect(java.util.stream.Collectors.toSet());
+                    var missingDeliverables = (item.deliverables() == null
+                        ? List.<InitialDeliverable>of() : item.deliverables()).stream()
+                        .filter(output -> linkedNames.add(templateKey(output.name()))).toList();
+                    return missingDeliverables.isEmpty() ? null : new InitialProviderService(
+                        item.name(), item.brief(), item.estimatedAmount(), null,
+                        item.targetDeliveryDate(), item.scheduleWindow(), missingDeliverables);
+                })
+                .filter(Objects::nonNull).toList(),
+            command.deliverables().stream()
+                .filter(item -> packageDeliverableNames.add(templateKey(item.name()))).toList(),
+            command.tasks().stream()
+                .filter(item -> taskTitles.add(templateKey(item.title()))).toList()
         );
+        if (missingOnly.budgetPurposes().isEmpty() && missingOnly.providerServices().isEmpty()
+            && missingOnly.deliverables().isEmpty() && missingOnly.tasks().isEmpty()) {
+            return deliveryPackage;
+        }
         createTemplateContents(eventIdOrSlug, deliveryPackage, accountable, missingOnly);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -278,7 +384,41 @@ public class DeliveryPackageCommandService {
             "Missing template setup added to " + deliveryPackage.getName(),
             null
         );
+        refreshPackageEventCoverage(deliveryPackage);
         return deliveryPackage;
+    }
+
+    /** Keeps the package's persisted event coverage derived from its services. */
+    private void refreshPackageEventCoverage(DeliveryPackage deliveryPackage) {
+        var coverage = PackageEventCoverage.fromServices(
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()));
+        if (deliveryPackage.getScheduleWindow() != coverage) {
+            deliveryPackage.setScheduleWindow(coverage);
+            commercialPort.savePackage(deliveryPackage);
+        }
+    }
+
+    private static String templateKey(String value) {
+        return value.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private void requireDistinctTemplateNames(List<String> names, String scope) {
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            if (name == null || name.isBlank() || !seen.add(templateKey(name))) {
+                throw new IllegalArgumentException("Use a different name for each " + scope + ".");
+            }
+        }
+    }
+
+    private static void requireOpenCoordination(Event event) {
+        StageStatus status = event.getStageStatus(EventStage.COORDINATION);
+        if (!event.isConceptLocked()
+            || event.getStageStatus(EventStage.CONCEPT) != StageStatus.COMPLETE
+            || (status != StageStatus.IN_PROGRESS && status != StageStatus.READY_FOR_GATE)) {
+            throw new IllegalStateException(
+                "Approve the Concept and open Coordination before changing the delivery plan.");
+        }
     }
 
     /** Adds or updates one package-team member while preserving ended history. */
@@ -357,7 +497,16 @@ public class DeliveryPackageCommandService {
                 "Complete Coordination before starting package delivery.");
         }
         validateTransition(deliveryPackage, target);
-        if (target == DeliveryPackageStatus.PLANNED
+        if (previous != target && (target == DeliveryPackageStatus.DRAFT
+            || target == DeliveryPackageStatus.PLANNED
+            || target == DeliveryPackageStatus.READY
+            || target == DeliveryPackageStatus.CANCELLED)) {
+            CoordinationPlan lockedPlan = commercialPort.lockPlanByEventId(event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Coordination plan not found."));
+            if (lockedPlan.invalidateDependencySetup()) commercialPort.savePlan(lockedPlan);
+        }
+        if ((target == DeliveryPackageStatus.PLANNED
+                && previous != DeliveryPackageStatus.READY)
             || target == DeliveryPackageStatus.READY
             || target == DeliveryPackageStatus.ACTIVE) {
             validateReady(deliveryPackage);
@@ -377,10 +526,10 @@ public class DeliveryPackageCommandService {
         }
         if (target == DeliveryPackageStatus.ACCEPTED) {
             ensurePackageCanBeAccepted(deliveryPackage);
-            deliveryPackage.setAcceptedAt(Instant.now());
+            deliveryPackage.setAcceptedAt(applicationTime.now());
         }
         if (target == DeliveryPackageStatus.CLOSED) {
-            deliveryPackage.setClosedAt(Instant.now());
+            deliveryPackage.setClosedAt(applicationTime.now());
         }
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackPackageActivity(
@@ -475,7 +624,7 @@ public class DeliveryPackageCommandService {
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
             .forEach(item -> {
                 item.setStatus("CANCELLED");
-                item.setCompletedAt(Instant.now());
+                item.setCompletedAt(applicationTime.now());
                 collaborationService.saveTask(item);
             });
     }
@@ -491,7 +640,7 @@ public class DeliveryPackageCommandService {
                 item.setStatus(PackageDecisionStatus.WAIVED);
                 item.setResolution("Package cancelled: " + cancellationReason);
                 item.setResolvedBy(tenantContext.getUserId());
-                item.setResolvedAt(Instant.now());
+                item.setResolvedAt(applicationTime.now());
                 commercialPort.saveDecision(item);
             });
         commercialPort.findDependenciesByPlanId(deliveryPackage.getCoordinationPlanId()).stream()
@@ -568,7 +717,7 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " is " + saved.getHealth()
+            saved.getName() + " was reported as " + saved.getHealth()
                 + (saved.getHealthReason() == null ? "" : ": " + saved.getHealthReason()),
             null
         );
@@ -605,7 +754,7 @@ public class DeliveryPackageCommandService {
         return saved;
     }
 
-    /** Updates package target dates and event-time placement together. */
+    /** Updates the shared package and service readiness window. */
     @Transactional
     public DeliveryPackage schedule(
         String eventIdOrSlug,
@@ -616,15 +765,11 @@ public class DeliveryPackageCommandService {
         // Scheduling is operational work; an archived package cannot be
         // re-placed on the timeline.
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
-        validateSchedule(command.targetStartDate(), command.targetEndDate());
-        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
-        validateReadinessOutsideEvent(event, command.targetEndDate());
-        if (command.scheduleWindow() == null) {
-            throw new IllegalArgumentException("Package schedule window is required.");
-        }
+        validateSchedule(event, command.targetStartDate(), command.targetEndDate());
+        validateChildReadinessDates(
+            event, deliveryPackage, command.targetStartDate(), command.targetEndDate());
         deliveryPackage.setTargetStartDate(command.targetStartDate());
         deliveryPackage.setTargetEndDate(command.targetEndDate());
-        deliveryPackage.setScheduleWindow(command.scheduleWindow());
         DeliveryPackage saved = commercialPort.savePackage(deliveryPackage);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -634,10 +779,96 @@ public class DeliveryPackageCommandService {
             ENTITY_TYPE,
             saved.getId(),
             tenantContext.getUserId(),
-            saved.getName() + " moved to " + saved.getScheduleWindow(),
+            saved.getName() + " readiness window updated",
             null
         );
         return saved;
+    }
+
+    private org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff reviewedHandoff(HandoffInput input) {
+        return new org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff(
+            input.scope(), input.prerequisite(), input.waitingWork(), null, null, null,
+            "PLANNER_REVIEWED", tenantContext.getUserId(), applicationTime.now());
+    }
+
+    /** A handoff does not constrain whole-package dates. A whole-package FS sequence does. */
+    public static void validateSequence(
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff,
+        DeliveryPackage predecessor, DeliveryPackage successor, DependencyType type, int lag
+    ) {
+        if (!"PACKAGE_SEQUENCE".equals(handoff.scope())) return;
+        if (type != DependencyType.FS || lag < 0 || predecessor.getTargetEndDate() == null
+            || successor.getTargetStartDate() == null
+            || !predecessor.getTargetEndDate().plusDays(lag).isBefore(successor.getTargetStartDate()))
+            throw new IllegalArgumentException("A whole-package sequence needs the first package to finish before the second starts. Use a specific handoff for parallel preparation.");
+    }
+
+    /** Re-reviews one saved decision without replacing its endpoints or erasing its history. */
+    @Transactional
+    public void reviewDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        long version, boolean blocking, String reason, HandoffInput input) {
+        if (input == null) throw new IllegalArgumentException("A prepared dependency is required.");
+        updateReviewedDependency(eventIdOrSlug, dependencyId, serviceLink, version, blocking, reason, reviewedHandoff(input));
+    }
+
+    /** Accepts the server's prepared explanation without asking the planner to rewrite it. */
+    @Transactional
+    public void reviewSuggestedDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        Long version, boolean blocking, String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff) {
+        if (version == null) throw new IllegalStateException("Check dependencies again before accepting this suggestion.");
+        updateReviewedDependency(eventIdOrSlug, dependencyId, serviceLink, version, blocking, reason, handoff);
+    }
+
+    private void updateReviewedDependency(String eventIdOrSlug, UUID dependencyId, boolean serviceLink,
+        long version, boolean blocking, String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff) {
+        Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan plan = requireLockedCoordinationPlan(event);
+        if (reason == null || reason.isBlank() || reason.length() > 1000 || handoff == null)
+            throw new IllegalArgumentException("A prepared dependency and explanation are required.");
+        Object previous;
+        UUID packageId;
+        if (serviceLink) {
+            ServiceDependency link = commercialPort.findServiceDependencyByIdAndEventId(dependencyId, event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+            if (!plan.getId().equals(link.getCoordinationPlanId())) throw new NoSuchElementException("Service dependency not found.");
+            if (link.getVersion() != version) throw new org.springframework.dao.OptimisticLockingFailureException("This link changed. Reload before reviewing it.");
+            if (link.getStatus() == PackageDependencyStatus.WAIVED) throw new IllegalStateException("This link was removed. Restore it before accepting a suggestion.");
+            if (!"HANDOFF".equals(handoff.scope())) throw new IllegalArgumentException("Service links describe specific handoffs.");
+            var from = commercialPort.findEngagementByIdAndEventId(link.getPredecessorServiceId(), event.getId()).orElseThrow();
+            var to = commercialPort.findEngagementByIdAndEventId(link.getSuccessorServiceId(), event.getId()).orElseThrow();
+            requireDependencyPackage(event, from.getDeliveryPackageId());
+            requireDependencyPackage(event, to.getDeliveryPackageId());
+            packageId = from.getDeliveryPackageId();
+            previous = java.util.Map.of("reason", Objects.toString(link.getReason(), ""), "blocking", link.isBlocking(),
+                "status", link.getStatus().name(), "handoff", link.getHandoff() == null ? "UNREVIEWED" : link.getHandoff());
+            link.setHandoff(handoff); link.setReason(reason.strip()); link.setBlocking(blocking);
+            if (link.getStatus() == PackageDependencyStatus.SATISFIED) link.setStatus(PackageDependencyStatus.ACTIVE);
+            commercialPort.saveServiceDependency(link);
+        } else {
+            PackageDependency link = commercialPort.findDependencyByIdAndEventId(dependencyId, event.getId())
+                .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
+            if (!plan.getId().equals(link.getCoordinationPlanId())) throw new NoSuchElementException("Package dependency not found.");
+            if (link.getVersion() != version) throw new org.springframework.dao.OptimisticLockingFailureException("This link changed. Reload before reviewing it.");
+            if (link.getStatus() == PackageDependencyStatus.WAIVED) throw new IllegalStateException("This link was removed. Restore it before accepting a suggestion.");
+            var from = requireDependencyPackage(event, link.getPredecessorPackageId());
+            var to = requireDependencyPackage(event, link.getSuccessorPackageId());
+            validateSequence(handoff, from, to, link.getDependencyType(), link.getLagDays());
+            packageId = from.getId();
+            previous = java.util.Map.of("reason", Objects.toString(link.getReason(), ""), "blocking", link.isBlocking(),
+                "status", link.getStatus().name(), "handoff", link.getHandoff() == null ? "UNREVIEWED" : link.getHandoff());
+            link.setHandoff(handoff); link.setReason(reason.strip()); link.setBlocking(blocking);
+            if (link.getStatus() == PackageDependencyStatus.SATISFIED) {
+                link.setStatus(PackageDependencyStatus.ACTIVE); link.setFulfillmentNote(null);
+            }
+            commercialPort.saveDependency(link);
+        }
+        collaborationService.trackPackageActivity(event.getOrganizationId(), event.getId(), packageId,
+            "DEPENDENCY_REVIEWED", serviceLink ? "SERVICE_DEPENDENCY" : "PACKAGE_DEPENDENCY", dependencyId,
+            tenantContext.getUserId(), "Dependency handoff reviewed",
+            tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(java.util.Map.of(
+                "previous", previous, "review", handoff, "reason", reason.strip(), "blocking", blocking)));
     }
 
     /** Creates a planner-facing package dependency edge in the Coordination graph. */
@@ -647,13 +878,20 @@ public class DeliveryPackageCommandService {
         CreateDependencyCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage predecessor = requirePackage(event, command.predecessorPackageId());
-        DeliveryPackage successor = requirePackage(event, command.successorPackageId());
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new IllegalArgumentException("Describe the handoff required between these packages.");
+        }
+        DeliveryPackage predecessor = requireDependencyPackage(event, command.predecessorPackageId());
+        DeliveryPackage successor = requireDependencyPackage(event, command.successorPackageId());
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A package cannot depend on itself.");
         }
         if (!predecessor.getCoordinationPlanId().equals(successor.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both packages must belong to the same Coordination plan.");
+        }
+        if (!lockedPlan.getId().equals(predecessor.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both packages must belong to this event's Coordination plan.");
         }
         packageDependencyGraphValidator.requireAcyclic(
             commercialPort.findDependenciesByPlanId(predecessor.getCoordinationPlanId()),
@@ -679,6 +917,11 @@ public class DeliveryPackageCommandService {
             ? Priority.MEDIUM
             : command.criticality());
         dependency.setReason(trimToNull(command.reason()));
+        if (command.handoff() != null) {
+            var handoff = reviewedHandoff(command.handoff());
+            validateSequence(handoff, predecessor, successor, dependency.getDependencyType(), dependency.getLagDays());
+            dependency.setHandoff(handoff);
+        }
         PackageDependency saved = commercialPort.saveDependency(dependency);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(),
@@ -688,13 +931,15 @@ public class DeliveryPackageCommandService {
             "PACKAGE_DEPENDENCY",
             saved.getId(),
             tenantContext.getUserId(),
-            predecessor.getName() + " blocks " + successor.getName(),
+            predecessor.getName() + (dependency.isBlocking() ? " provides a required handoff to " : " coordinates with ")
+                + successor.getName(),
             null
         );
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), successor.getId(),
             "PACKAGE_DEPENDENCY_CREATED", "PACKAGE_DEPENDENCY", saved.getId(),
-            tenantContext.getUserId(), predecessor.getName() + " blocks "
+            tenantContext.getUserId(), predecessor.getName()
+                + (dependency.isBlocking() ? " provides a required handoff to " : " coordinates with ")
                 + successor.getName(), null);
         return saved;
     }
@@ -706,6 +951,10 @@ public class DeliveryPackageCommandService {
         CreateServiceDependencyCommand command
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (command.reason() == null || command.reason().isBlank()) {
+            throw new IllegalArgumentException("Describe the service handoff required.");
+        }
         ServiceEngagement predecessor = commercialPort
             .findEngagementByIdAndEventId(command.predecessorServiceId(), event.getId())
             .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
@@ -715,13 +964,13 @@ public class DeliveryPackageCommandService {
         if (predecessor.getId().equals(successor.getId())) {
             throw new IllegalArgumentException("A service cannot depend on itself.");
         }
-        DeliveryPackage predecessorPackage = requirePackage(event, predecessor.getDeliveryPackageId());
-        DeliveryPackage successorPackage = requirePackage(event, successor.getDeliveryPackageId());
+        DeliveryPackage predecessorPackage = requireDependencyPackage(event, predecessor.getDeliveryPackageId());
+        DeliveryPackage successorPackage = requireDependencyPackage(event, successor.getDeliveryPackageId());
         if (!predecessorPackage.getCoordinationPlanId().equals(successorPackage.getCoordinationPlanId())) {
             throw new IllegalArgumentException("Both services must belong to the same Coordination plan.");
         }
-        if (!predecessorPackage.getId().equals(successorPackage.getId())) {
-            throw new IllegalArgumentException("Service dependencies must connect services within the same package.");
+        if (!lockedPlan.getId().equals(predecessorPackage.getCoordinationPlanId())) {
+            throw new IllegalArgumentException("Both services must belong to this event's Coordination plan.");
         }
         List<ServiceDependency> existing = commercialPort
             .findServiceDependenciesByPlanId(predecessorPackage.getCoordinationPlanId());
@@ -738,12 +987,29 @@ public class DeliveryPackageCommandService {
         dependency.setEventId(event.getId());
         dependency.setPredecessorServiceId(predecessor.getId());
         dependency.setSuccessorServiceId(successor.getId());
+        dependency.setBlocking(command.blocking());
         dependency.setReason(trimToNull(command.reason()));
+        if (command.handoff() != null) {
+            var handoff = reviewedHandoff(command.handoff());
+            if (!org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff.HANDOFF.equals(handoff.scope()))
+                throw new IllegalArgumentException("A service link describes a specific handoff, not a whole-package sequence.");
+            dependency.setHandoff(handoff);
+        }
         ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
         collaborationService.trackPackageActivity(
-            event.getOrganizationId(), event.getId(), successorPackage.getId(),
+            event.getOrganizationId(), event.getId(), predecessorPackage.getId(),
             "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
-            tenantContext.getUserId(), predecessor.getName() + " enables " + successor.getName(), null);
+            tenantContext.getUserId(), predecessor.getName()
+                + (dependency.isBlocking() ? " enables " : " coordinates with ")
+                + successor.getName(), null);
+        if (!predecessorPackage.getId().equals(successorPackage.getId())) {
+            collaborationService.trackPackageActivity(
+                event.getOrganizationId(), event.getId(), successorPackage.getId(),
+                "SERVICE_DEPENDENCY_CREATED", "SERVICE_DEPENDENCY", saved.getId(),
+                tenantContext.getUserId(), predecessor.getName()
+                    + (dependency.isBlocking() ? " enables " : " coordinates with ")
+                    + successor.getName(), null);
+        }
         return saved;
     }
 
@@ -752,12 +1018,44 @@ public class DeliveryPackageCommandService {
         String eventIdOrSlug, UUID dependencyId, PackageDependencyStatus status
     ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
         if (status == null) throw new IllegalArgumentException("Dependency status is required.");
         ServiceDependency dependency = commercialPort
             .findServiceDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Service dependency not found."));
+        if (!lockedPlan.getId().equals(dependency.getCoordinationPlanId())) {
+            throw new NoSuchElementException("Service dependency not found.");
+        }
+        ServiceEngagement predecessor = commercialPort
+            .findEngagementByIdAndEventId(dependency.getPredecessorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Enabling service not found."));
+        ServiceEngagement successor = commercialPort
+            .findEngagementByIdAndEventId(dependency.getSuccessorServiceId(), event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Dependent service not found."));
+        requireDependencyPackage(event, predecessor.getDeliveryPackageId());
+        requireDependencyPackage(event, successor.getDeliveryPackageId());
+        if (dependency.getStatus() == status) return dependency;
+        if (status == PackageDependencyStatus.ACTIVE) {
+            requireServiceDependencyAcyclic(
+                commercialPort.findServiceDependenciesByPlanId(lockedPlan.getId()),
+                dependency.getPredecessorServiceId(),
+                dependency.getSuccessorServiceId());
+        }
         dependency.setStatus(status);
-        return commercialPort.saveServiceDependency(dependency);
+        ServiceDependency saved = commercialPort.saveServiceDependency(dependency);
+        collaborationService.trackPackageActivity(
+            event.getOrganizationId(), event.getId(), predecessor.getDeliveryPackageId(),
+            "SERVICE_DEPENDENCY_STATUS_CHANGED", "SERVICE_DEPENDENCY", saved.getId(),
+            tenantContext.getUserId(), predecessor.getName() + " → " + successor.getName()
+                + " is " + status.name().toLowerCase(), null);
+        if (!predecessor.getDeliveryPackageId().equals(successor.getDeliveryPackageId())) {
+            collaborationService.trackPackageActivity(
+                event.getOrganizationId(), event.getId(), successor.getDeliveryPackageId(),
+                "SERVICE_DEPENDENCY_STATUS_CHANGED", "SERVICE_DEPENDENCY", saved.getId(),
+                tenantContext.getUserId(), predecessor.getName() + " → " + successor.getName()
+                    + " is " + status.name().toLowerCase(), null);
+        }
+        return saved;
     }
 
     private void requireServiceDependencyAcyclic(
@@ -789,14 +1087,51 @@ public class DeliveryPackageCommandService {
         UUID dependencyId,
         PackageDependencyStatus status
     ) {
+        return setDependencyStatus(eventIdOrSlug, dependencyId, status, null);
+    }
+
+    /** Records dependency state and requires a planner note for fulfillment. */
+    @Transactional
+    public PackageDependency setDependencyStatus(
+        String eventIdOrSlug,
+        UUID dependencyId,
+        PackageDependencyStatus status,
+        String fulfillmentNote
+    ) {
         Event event = requireEvent(eventIdOrSlug);
+        CoordinationPlan lockedPlan = requireLockedCoordinationPlan(event);
+        if (status == null) throw new IllegalArgumentException("Dependency status is required.");
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
-        if (status == PackageDependencyStatus.SATISFIED
-            && dependency.getOwnerPackageMemberId() == null) {
-            throw new IllegalStateException(
-                "Assign the enabling package member before satisfying this dependency.");
+        if (!lockedPlan.getId().equals(dependency.getCoordinationPlanId())) {
+            throw new NoSuchElementException("Package dependency not found.");
+        }
+        requireDependencyPackage(event, dependency.getPredecessorPackageId());
+        requireDependencyPackage(event, dependency.getSuccessorPackageId());
+        if (status == PackageDependencyStatus.ACTIVE
+            && dependency.getStatus() != PackageDependencyStatus.ACTIVE) {
+            packageDependencyGraphValidator.requireAcyclic(
+                commercialPort.findDependenciesByPlanId(lockedPlan.getId()),
+                dependency.getPredecessorPackageId(),
+                dependency.getSuccessorPackageId());
+        }
+        if (status == PackageDependencyStatus.SATISFIED) {
+            if (dependency.getOwnerPackageMemberId() == null) {
+                throw new IllegalStateException(
+                    "Assign the enabling package member before recording this handoff as fulfilled.");
+            }
+            String note = trimToNull(fulfillmentNote);
+            if (note == null) {
+                throw new IllegalArgumentException(
+                    "Add a note describing the completed handoff before marking it fulfilled.");
+            }
+            if (note.length() > 1000) {
+                throw new IllegalArgumentException("The fulfillment note must be 1000 characters or fewer.");
+            }
+            dependency.setFulfillmentNote(note);
+        } else {
+            dependency.setFulfillmentNote(null);
         }
         dependency.setStatus(status);
         PackageDependency saved = commercialPort.saveDependency(dependency);
@@ -829,7 +1164,10 @@ public class DeliveryPackageCommandService {
         UUID ownerPackageMemberId
     ) {
         Event event = requireEvent(eventIdOrSlug);
-        DeliveryPackage predecessor = requirePackage(event, packageId);
+        // Handoff ownership is an operational coordination field. A confirmed
+        // plan may still need its team to carry that work through, so only
+        // closed or archived packages are immutable here.
+        DeliveryPackage predecessor = requireDependencyPackage(event, packageId);
         PackageDependency dependency = commercialPort
             .findDependencyByIdAndEventId(dependencyId, event.getId())
             .orElseThrow(() -> new NoSuchElementException("Package dependency not found."));
@@ -863,6 +1201,13 @@ public class DeliveryPackageCommandService {
         DeliveryPackage deliveryPackage = requireMutablePackage(event, packageId);
         if (command.title() == null || command.title().isBlank() || command.dueDate() == null) {
             throw new IllegalArgumentException("Decision and needed-by date are required.");
+        }
+        if (isOutsidePackageWindow(
+                command.dueDate(), deliveryPackage.getTargetStartDate(), deliveryPackage.getTargetEndDate())
+            || event.getStartDate() == null
+            || !command.dueDate().isBefore(event.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Decision deadlines must be inside the package readiness window and before the event starts.");
         }
         PackageTeamMember owner = requireCoordinationOwner(
             event, deliveryPackage, command.ownerPackageMemberId());
@@ -943,7 +1288,7 @@ public class DeliveryPackageCommandService {
         decision.setStatus(status);
         decision.setResolution(resolution.trim());
         decision.setResolvedBy(tenantContext.getUserId());
-        decision.setResolvedAt(Instant.now());
+        decision.setResolvedAt(applicationTime.now());
         PackageDecision saved = commercialPort.saveDecision(decision);
         collaborationService.trackPackageActivity(
             event.getOrganizationId(), event.getId(), packageId,
@@ -1016,7 +1361,7 @@ public class DeliveryPackageCommandService {
         if (current != null) {
             assertMembershipCanEnd(event, deliveryPackage, current);
             current.setActive(false);
-            current.setEndedAt(Instant.now());
+            current.setEndedAt(applicationTime.now());
             commercialPort.savePackageTeamMember(current);
             deactivatedExisting = true;
         }
@@ -1034,7 +1379,7 @@ public class DeliveryPackageCommandService {
         member.setTeamMemberId(teamMemberId);
         member.setRole(role);
         member.setResponsibility(responsibility.trim());
-        member.setJoinedAt(Instant.now());
+        member.setJoinedAt(applicationTime.now());
         return commercialPort.savePackageTeamMember(member);
     }
 
@@ -1147,21 +1492,34 @@ public class DeliveryPackageCommandService {
     }
 
     /**
-     * Resolves a package and refuses any operational change once it is archived
-     * (CANCELLED) or closed. An archived package's tasks, health, schedule,
-     * team, services, outputs, decisions, and dependencies are frozen history —
-     * only lifecycle restore (through {@code transition}) may touch it again, so
-     * that path deliberately resolves the package with the unguarded
-     * {@link #requirePackage} instead of this helper. Every other mutation runs
-     * through here so the read-only rule is enforced in one place rather than
-     * re-checked per command.
+     * Resolves a package and refuses planning changes after its plan is approved.
+     * An archived package's tasks, health, schedule, team, services, outputs,
+     * decisions, and dependencies are frozen history — only lifecycle restore
+     * (through {@code transition}) may touch it again, so that path deliberately
+     * resolves the package with the unguarded {@link #requirePackage} instead of
+     * this helper. Every other mutation runs through here so the read-only rule
+     * is enforced in one place rather than re-checked per command.
      */
     private DeliveryPackage requireMutablePackage(Event event, UUID packageId) {
         DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.READY) {
+            throw new IllegalStateException(
+                "The approved plan is locked. Reopen the package before changing its planning data.");
+        }
         if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
             throw new IllegalStateException(
                 "Archived or closed packages cannot be changed.");
+        }
+        return deliveryPackage;
+    }
+
+    /** Dependency links are event-level coordination records, not package edits. */
+    private DeliveryPackage requireDependencyPackage(Event event, UUID packageId) {
+        DeliveryPackage deliveryPackage = requirePackage(event, packageId);
+        if (deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED
+            || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.CLOSED) {
+            throw new IllegalStateException("Archived or closed packages cannot be linked.");
         }
         return deliveryPackage;
     }
@@ -1252,64 +1610,76 @@ public class DeliveryPackageCommandService {
             throw new IllegalArgumentException(
                 "The Package Lead must have an active Eventorch account.");
         }
-        validateSchedule(command.targetStartDate(), command.targetEndDate());
-        validatePreparationStartsBeforeEvent(event, command.targetStartDate());
-        validateReadinessOutsideEvent(event, command.targetEndDate());
+        validateSchedule(event, command.targetStartDate(), command.targetEndDate());
+        validateInitialEstimateCapacity(command);
+    }
+
+    /** Keeps reviewed provider estimates within the package budget at creation time. */
+    private void validateInitialEstimateCapacity(CreatePackageCommand command) {
+        List<InitialProviderService> services = command.providerServices() == null
+            ? List.of() : command.providerServices();
+        List<InitialBudgetPurpose> purposes = command.budgetPurposes() == null
+            ? List.of() : command.budgetPurposes();
+        BigDecimal estimateTotal = BigDecimal.ZERO;
+        for (InitialProviderService service : services) {
+            if (service == null || service.estimatedAmount() == null
+                || service.estimatedAmount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException(
+                    "Provider service estimates must be zero or greater.");
+            }
+            estimateTotal = estimateTotal.add(service.estimatedAmount());
+        }
+        boolean fundingIsResolved = command.budgetTreatment() != null
+            && command.budgetTreatment() != PackageBudgetTreatment.TO_BE_ESTIMATED;
+        if (!fundingIsResolved) {
+            if (estimateTotal.signum() <= 0 && purposes.isEmpty()) {
+                return;
+            }
+            throw new IllegalArgumentException(
+                "Choose a funding source before setting aside the package budget.");
+        }
+        if (purposes.isEmpty()) {
+            throw new IllegalArgumentException(
+                "Set a package budget before creating this package.");
+        }
+        BigDecimal packageBudget = BigDecimal.ZERO;
+        for (InitialBudgetPurpose purpose : purposes) {
+            if (purpose == null || purpose.amount() == null
+                || purpose.amount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException(
+                    "Package budget amounts must be zero or greater.");
+            }
+            packageBudget = packageBudget.add(purpose.amount());
+        }
+        if (packageBudget.compareTo(estimateTotal) < 0) {
+            throw new IllegalArgumentException(
+                "The package budget must cover the provider service estimates.");
+        }
     }
 
     /** Enforces the minimum package definition before work becomes executable. */
     private void validateReady(DeliveryPackage deliveryPackage) {
-        if (deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.UNDECIDED) {
-            throw new IllegalStateException("Choose how the package will be delivered.");
-        }
-        if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.TO_BE_ESTIMATED) {
-            throw new IllegalStateException("Define the package's budget treatment.");
-        }
-        if (deliveryPackage.getTargetStartDate() == null || deliveryPackage.getTargetEndDate() == null) {
-            throw new IllegalStateException("Set the package preparation start and target dates.");
-        }
-        boolean hasOwner = commercialPort.findActivePackageTeam(deliveryPackage.getId()).stream()
-            .anyMatch(item -> item.getRole() == PackageTeamRole.ACCOUNTABLE);
-        if (!hasOwner) {
-            throw new IllegalStateException("Assign exactly one accountable package owner.");
-        }
-        var deliverables = commercialPort.findDeliverablesByPackageId(deliveryPackage.getId());
-        if (deliverables.isEmpty()) {
-            throw new IllegalStateException("Define at least one accepted-output deliverable.");
-        }
-        if (deliverables.stream().anyMatch(item -> item.getOwnerPackageMemberId() == null)) {
-            throw new IllegalStateException(
-                "Assign a preparation owner to every package deliverable.");
-        }
-        var engagements = commercialPort.findActiveEngagementsByPackageId(
-            deliveryPackage.getId());
-        if ((deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.EXTERNAL
-                || deliveryPackage.getDeliveryStrategy() == DeliveryStrategy.HYBRID)
-            && engagements.isEmpty()) {
-            throw new IllegalStateException(
-                "External and hybrid packages require a service engagement.");
-        }
-        if (engagements.stream().anyMatch(item -> item.getEstimatedAmount() == null
-            || (item.getEstimatedAmount().signum() <= 0
-                && (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET
-                    || deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CLIENT_DIRECT)))) {
-            throw new IllegalStateException("Estimate every supplier service before submitting the package plan.");
-        }
-        if (deliveryPackage.getBudgetTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET) {
-            BigDecimal allocated = commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()).stream()
-                .filter(item -> item.getFundingTreatment() == PackageBudgetTreatment.CONTROLLED_BUDGET)
-                .map(item -> item.getAmount() == null ? BigDecimal.ZERO : item.getAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal estimated = engagements.stream().map(item -> item.getEstimatedAmount())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (allocated.signum() <= 0 || allocated.compareTo(estimated) < 0) {
-                throw new IllegalStateException("Set aside a package budget covering the supplier estimates.");
-            }
-        }
-        if (engagements.stream()
-            .anyMatch(item -> item.getCoordinatorPackageMemberId() == null)) {
-            throw new IllegalStateException(
-                "Assign an internal coordinator to every provider service.");
+        var packageTasks = collaborationService
+            .listTasks(tenantContext.getOrganizationId(), deliveryPackage.getEventId(), "COORDINATION")
+            .stream()
+            .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .filter(item -> deliveryPackage.getId().equals(item.getParentContextId()))
+            .toList();
+        LocalDate eventStart = eventPort.findEventById(deliveryPackage.getEventId())
+            .map(Event::getStartDate)
+            .orElse(null);
+        var readiness = PackageSubmissionReadinessEvaluator.evaluate(
+            deliveryPackage,
+            commercialPort.findActivePackageTeam(deliveryPackage.getId()),
+            commercialPort.findActiveAllocationsByPackageId(deliveryPackage.getId()),
+            commercialPort.findActiveEngagementsByPackageId(deliveryPackage.getId()),
+            commercialPort.findDeliverablesByPackageId(deliveryPackage.getId()),
+            packageTasks,
+            commercialPort.findDecisionsByPackageId(deliveryPackage.getId()),
+            eventStart);
+        var blocker = readiness.firstBlocker();
+        if (blocker != null) {
+            throw new IllegalStateException(blocker.detail());
         }
     }
 
@@ -1332,17 +1702,25 @@ public class DeliveryPackageCommandService {
             throw new IllegalStateException(
                 "Use the package cancellation workflow and provide a reason.");
         }
-        if (current == DeliveryPackageStatus.CANCELLED) {
-            if (target != DeliveryPackageStatus.PLANNED) {
+        boolean allowed = switch (current) {
+            case DRAFT -> target == DeliveryPackageStatus.PLANNED;
+            case PLANNED -> target == DeliveryPackageStatus.READY
+                || target == DeliveryPackageStatus.DRAFT;
+            case READY -> target == DeliveryPackageStatus.DRAFT
+                || target == DeliveryPackageStatus.ACTIVE;
+            case ACTIVE -> target == DeliveryPackageStatus.DELIVERED;
+            case DELIVERED -> target == DeliveryPackageStatus.ACCEPTED;
+            case ACCEPTED -> target == DeliveryPackageStatus.CLOSED;
+            case CANCELLED -> target == DeliveryPackageStatus.PLANNED;
+            case CLOSED -> false;
+        };
+        if (!allowed) {
+            if (current == DeliveryPackageStatus.CANCELLED) {
                 throw new IllegalStateException(
                     "Restore a cancelled package to planning before progressing it.");
             }
-            return;
-        }
-        if (target != DeliveryPackageStatus.CANCELLED
-            && Math.abs(target.ordinal() - current.ordinal()) != 1) {
             throw new IllegalStateException(
-                "Move the package one stage at a time.");
+                "That package lifecycle change is not allowed from its current stage.");
         }
         if (target == DeliveryPackageStatus.CLOSED
             && current != DeliveryPackageStatus.ACCEPTED) {
@@ -1352,6 +1730,15 @@ public class DeliveryPackageCommandService {
 
     /** Ensures sign-off has no unfinished output, decision, or package blocker. */
     private void ensurePackageCanBeAccepted(DeliveryPackage deliveryPackage) {
+        boolean unfinishedService = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> item.getLifecycleStatus() != ServiceEngagementStatus.ACCEPTED
+                && item.getLifecycleStatus() != ServiceEngagementStatus.CLOSED
+                && item.getLifecycleStatus() != ServiceEngagementStatus.CANCELLED);
+        if (unfinishedService) {
+            throw new IllegalStateException(
+                "Complete or cancel every provider service before accepting the package.");
+        }
         boolean incomplete = commercialPort
             .findDeliverablesByPackageId(deliveryPackage.getId()).stream()
             .anyMatch(item -> item.getStatus() != PackageDeliverableStatus.ACCEPTED
@@ -1382,6 +1769,13 @@ public class DeliveryPackageCommandService {
             .orElseThrow(() -> new NoSuchElementException("Event not found."));
     }
 
+    /** Takes the plan-scoped graph lock before validating or changing a dependency. */
+    private CoordinationPlan requireLockedCoordinationPlan(Event event) {
+        return commercialPort.lockPlanByEventId(event.getId())
+            .orElseThrow(() -> new NoSuchElementException(
+                "Coordination plan not found for this event."));
+    }
+
     /** Normalizes the small provenance vocabulary while preserving extension. */
     private String normalizeSource(String value) {
         return value == null || value.isBlank()
@@ -1394,49 +1788,80 @@ public class DeliveryPackageCommandService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    /** Keeps all schedule commands using the same date-order rule. */
+    /** Keeps package and service readiness within the pre-event window. */
     private void validateSchedule(
+        Event event,
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate
     ) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = applicationTime.todayForEvent(event);
+        boolean hasAnyDate = targetStartDate != null || targetEndDate != null;
+        if (hasAnyDate && (targetStartDate == null || targetEndDate == null)) {
+            throw new IllegalArgumentException(
+                "Set both the preparation start and ready-by dates, or clear both.");
+        }
+        if (hasAnyDate && event.getStartDate() == null) {
+            throw new IllegalArgumentException(
+                "Set the event start date before scheduling package readiness.");
+        }
         if (targetStartDate != null && targetStartDate.isBefore(today)) {
-            throw new IllegalArgumentException("Package preparation cannot start in the past.");
+            throw new IllegalArgumentException("Package preparation window cannot start in the past.");
         }
         if (targetEndDate != null && targetEndDate.isBefore(today)) {
-            throw new IllegalArgumentException("Package readiness date cannot be in the past.");
+            throw new IllegalArgumentException("Package ready-by date cannot be in the past.");
         }
         if (targetStartDate != null && targetEndDate != null
             && targetEndDate.isBefore(targetStartDate)) {
             throw new IllegalArgumentException("Package end date cannot precede its start date.");
         }
-    }
-
-    /** Ensures package preparation begins before the event starts. */
-    private void validatePreparationStartsBeforeEvent(
-        Event event,
-        java.time.LocalDate targetStartDate
-    ) {
-        if (event.getStartDate() == null || targetStartDate == null) return;
-        if (!targetStartDate.isBefore(event.getStartDate())) {
+        if (targetEndDate != null && !targetEndDate.isBefore(event.getStartDate())) {
             throw new IllegalArgumentException(
-                "Package preparation must start before the event begins."
-            );
+                "The package and its services must be ready before the event starts.");
         }
     }
 
-    /** Keeps package readiness dates outside the live event window. */
-    private void validateReadinessOutsideEvent(
+    /** Rejects a package-window change that would strand dated child records outside it. */
+    private void validateChildReadinessDates(
         Event event,
-        java.time.LocalDate targetEndDate
+        DeliveryPackage deliveryPackage,
+        LocalDate targetStartDate,
+        LocalDate targetEndDate
     ) {
-        if (event.getStartDate() == null || event.getEndDate() == null || targetEndDate == null) return;
-        if (!targetEndDate.isBefore(event.getStartDate())
-            && !targetEndDate.isAfter(event.getEndDate())) {
+        boolean serviceOutsideWindow = commercialPort
+            .findActiveEngagementsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getTargetDeliveryDate(), targetStartDate, targetEndDate));
+        boolean outputOutsideWindow = commercialPort
+            .findDeliverablesByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        boolean taskOutsideWindow = collaborationService.findTasksByParent(
+                event.getOrganizationId(), event.getId(), ENTITY_TYPE, deliveryPackage.getId())
+            .stream()
+            .filter(item -> "DELIVERY_PACKAGE_TASK".equals(item.getContextType()))
+            .filter(item -> !"CANCELLED".equals(item.getStatus()))
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        boolean decisionOutsideWindow = commercialPort
+            .findDecisionsByPackageId(deliveryPackage.getId()).stream()
+            .anyMatch(item -> isOutsidePackageWindow(
+                item.getDueDate(), targetStartDate, targetEndDate));
+        if (serviceOutsideWindow || outputOutsideWindow || taskOutsideWindow
+            || decisionOutsideWindow) {
             throw new IllegalArgumentException(
-                "Package readiness date cannot fall during the event."
-            );
+                "Move every service, task, output, and decision date inside the new package window before saving it.");
         }
+        packageDeliveryService.validatePackageRfpDeadlines(
+            deliveryPackage, targetStartDate, targetEndDate);
+    }
+
+    private boolean isOutsidePackageWindow(
+        LocalDate date,
+        LocalDate targetStartDate,
+        LocalDate targetEndDate
+    ) {
+        return date != null && (targetStartDate == null || targetEndDate == null
+            || date.isBefore(targetStartDate) || date.isAfter(targetEndDate));
     }
 
     /** Inputs needed to create an outcome package from approved scope. */
@@ -1469,10 +1894,22 @@ public class DeliveryPackageCommandService {
     public record InitialBudgetPurpose(String label, BigDecimal amount) {}
 
     /** One reviewed provider need and its estimate within the package ceiling. */
-    public record InitialProviderService(String name, String brief, BigDecimal estimatedAmount) {}
+    public record InitialProviderService(
+        String name,
+        String brief,
+        BigDecimal estimatedAmount,
+        String completionCheck,
+        java.time.LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow,
+        List<InitialDeliverable> deliverables
+    ) {}
 
     /** One reviewed deliverable supplied by a package template. */
-    public record InitialDeliverable(String name, String acceptanceCriteria) {}
+    public record InitialDeliverable(
+        String name,
+        String description,
+        String acceptanceCriteria
+    ) {}
 
     /** One reviewed planning task supplied by a package template. */
     public record InitialTask(String title) {}
@@ -1498,7 +1935,7 @@ public class DeliveryPackageCommandService {
         String note
     ) {}
 
-    /** Moves a package on the timeline and 5C projection axis. */
+    /** Updates only the package preparation window; coverage is derived from services. */
     public record SchedulePackageCommand(
         java.time.LocalDate targetStartDate,
         java.time.LocalDate targetEndDate,
@@ -1514,14 +1951,31 @@ public class DeliveryPackageCommandService {
         Boolean blocking,
         Priority criticality,
         String reason,
-        UUID ownerPackageMemberId
-    ) {}
+        UUID ownerPackageMemberId,
+        HandoffInput handoff
+    ) {
+        public CreateDependencyCommand(UUID predecessorPackageId, UUID successorPackageId,
+            DependencyType dependencyType, Integer lagDays, Boolean blocking, Priority criticality,
+            String reason, UUID ownerPackageMemberId) {
+            this(predecessorPackageId, successorPackageId, dependencyType, lagDays, blocking,
+                criticality, reason, ownerPackageMemberId, null);
+        }
+    }
 
     public record CreateServiceDependencyCommand(
         UUID predecessorServiceId,
         UUID successorServiceId,
-        String reason
-    ) {}
+        boolean blocking,
+        String reason,
+        HandoffInput handoff
+    ) {
+        public CreateServiceDependencyCommand(UUID predecessorServiceId, UUID successorServiceId,
+            boolean blocking, String reason) {
+            this(predecessorServiceId, successorServiceId, blocking, reason, null);
+        }
+    }
+
+    public record HandoffInput(String scope, String prerequisite, String waitingWork) {}
 
     /** Opens one package decision with a named coordinator and deadline. */
     public record CreateDecisionCommand(

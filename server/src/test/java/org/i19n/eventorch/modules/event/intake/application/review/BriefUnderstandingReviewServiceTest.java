@@ -69,7 +69,7 @@ class BriefUnderstandingReviewServiceTest {
             issueResolutionService,
             externalPortalAccessService,
             eventPublisher,
-            collaborationService
+            collaborationService, null
         );
     }
 

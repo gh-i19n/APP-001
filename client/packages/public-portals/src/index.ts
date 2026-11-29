@@ -1,18 +1,24 @@
-export { ClientPortal } from "./views/client-portal";
-export { VendorPortal } from "./views/vendor-portal";
-export { HttpAdapter } from "./http/http-adapter";
-export { BigIdeaReviewService } from "./services/big-idea-review.service";
-export { BriefUnderstandingReviewService } from "./services/brief-understanding-review.service";
+export { ClientPortal } from "./features/client-workspace/components/client-portal";
+export { ClientWorkspaceShell } from "./features/client-workspace/components/client-workspace-shell";
 export {
   useBigIdeaReview,
-  useSubmitBigIdeaDecision,
   useDownloadBigIdeaReview,
-} from "./hooks/use-big-idea-review";
+  useSubmitBigIdeaDecision,
+} from "./features/concept-review/hooks/use-big-idea-review";
 export {
   useBriefUnderstandingReview,
   useSubmitBriefUnderstandingDecision,
-} from "./hooks/use-brief-understanding-review";
+} from "./features/concept-review/hooks/use-brief-understanding-review";
+export {
+  BigIdeaReviewNotFoundError,
+  BigIdeaReviewService,
+} from "./features/concept-review/services/big-idea-review.service";
+export { BriefUnderstandingReviewService } from "./features/concept-review/services/brief-understanding-review.service";
 export type {
   BigIdeaReviewData,
   BriefUnderstandingReviewData,
-} from "./types/review";
+} from "./features/concept-review/types/review";
+export { QuoteRequestPortal } from "./features/quote-requests/components/quote-request-portal";
+export { VendorPortal } from "./features/vendor-workspace/components/vendor-portal";
+export { VendorWorkspaceShell } from "./features/vendor-workspace/components/vendor-workspace-shell";
+export { HttpAdapter } from "./infrastructure/http/http-adapter";

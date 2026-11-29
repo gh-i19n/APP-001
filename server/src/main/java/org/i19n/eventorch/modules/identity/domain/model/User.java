@@ -45,4 +45,8 @@ public class User extends BaseEntity {
 
     @Column(name = "user_type")
     private String userType;
+
+    /** Incremented whenever credentials change so issued access tokens can be invalidated. */
+    @Column(name = "credentials_version", nullable = false)
+    private long credentialsVersion = 0L;
 }

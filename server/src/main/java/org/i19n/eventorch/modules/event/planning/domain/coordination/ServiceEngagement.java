@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
+import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute;
+import org.i19n.eventorch.modules.event.planning.domain.enums.DirectBookingStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageScheduleWindow;
 import org.i19n.eventorch.shared.BaseEntity;
 
@@ -42,6 +44,43 @@ public class ServiceEngagement extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String brief;
 
+    /** Explicit service-level acceptance route when no separate output is handed over. */
+    @Column(name = "completion_check", columnDefinition = "TEXT")
+    private String completionCheck;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sourcing_route", nullable = false, length = 30)
+    private ServiceSourcingRoute sourcingRoute = ServiceSourcingRoute.UNDECIDED;
+
+    /** Recorded agreement or arrangement reference for a non-RFP route or contract. */
+    @Column(name = "fulfilment_reference", columnDefinition = "TEXT")
+    private String fulfilmentReference;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "direct_booking_status", nullable = false, length = 30)
+    private DirectBookingStatus directBookingStatus = DirectBookingStatus.NONE;
+
+    @Column(name = "direct_booking_provider_name", length = 255)
+    private String directBookingProviderName;
+
+    @Column(name = "direct_booking_amount", precision = 20, scale = 2)
+    private BigDecimal directBookingAmount;
+
+    @Column(name = "direct_booking_offer_document_id")
+    private UUID directBookingOfferDocumentId;
+
+    @Column(name = "direct_booking_agreement_document_id")
+    private UUID directBookingAgreementDocumentId;
+
+    @Column(name = "direct_booking_decision_reason", columnDefinition = "TEXT")
+    private String directBookingDecisionReason;
+
+    @Column(name = "direct_booking_reviewed_by")
+    private UUID directBookingReviewedBy;
+
+    @Column(name = "direct_booking_reviewed_at")
+    private Instant directBookingReviewedAt;
+
     /** Planner's estimate for this provider service within the package ceiling. */
     @Column(name = "estimated_amount", precision = 20, scale = 2)
     private BigDecimal estimatedAmount;
@@ -65,8 +104,8 @@ public class ServiceEngagement extends BaseEntity {
 
     /** Where this service work sits relative to the event. */
     @Enumerated(EnumType.STRING)
-    @Column(name = "schedule_window", nullable = false, length = 20)
-    private PackageScheduleWindow scheduleWindow = PackageScheduleWindow.PRE_EVENT;
+    @Column(name = "schedule_window", length = 20)
+    private PackageScheduleWindow scheduleWindow;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;

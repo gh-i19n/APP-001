@@ -1,7 +1,7 @@
 ---
 change: draft-password-reset
 stage: verification
-status: draft
+status: superseded
 date: 2026-11-29
 ---
 

@@ -1,10 +1,10 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment } from "react";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { Button } from "./button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,7 +12,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "./breadcrumb";
+} from "../primitives/breadcrumb";
 
 export interface BreadcrumbTrailItem {
   readonly label: string;
@@ -54,16 +54,16 @@ export function BreadcrumbTrail({
     <Breadcrumb aria-label={ariaLabel} className={className}>
       <BreadcrumbList className="flex-nowrap">
         {handleBack ? (
-          <BreadcrumbItem className="shrink-0">
+          <BreadcrumbItem className="mr-3 shrink-0">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-6 w-6 -ml-1.5 p-0 text-foreground-muted hover:text-foreground"
+              className="size-8 rounded-full bg-surface-subtle p-0 text-foreground hover:bg-surface-hover"
               aria-label="Go back"
               onClick={handleBack}
             >
-              <Icon name="ArrowLeft" size={14} />
+              <Icon name="ChevronLeft" size={18} />
             </Button>
           </BreadcrumbItem>
         ) : null}

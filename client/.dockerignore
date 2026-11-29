@@ -31,3 +31,6 @@
 # local file. See the ci.yml commit for the same reasoning applied to CI.
 **/.env
 **/.env.local
+
+# Local reference artwork is not part of application images.
+.illustration-library/

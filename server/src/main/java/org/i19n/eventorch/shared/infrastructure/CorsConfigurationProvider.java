@@ -13,7 +13,7 @@ import java.util.List;
 @Configuration
 public class CorsConfigurationProvider {
 
-    @Value("${cors.allowed-origin-patterns:http://localhost:3000,http://localhost:3003}")
+    @Value("${cors.allowed-origin-patterns:http://localhost:3003,http://localhost:3004,http://localhost:3008}")
     private String allowedOriginPatterns;
 
     @Bean

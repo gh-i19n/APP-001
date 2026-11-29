@@ -7,20 +7,15 @@ import org.i19n.eventorch.modules.event.planning.application.EventService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.export.BriefUnderstandingExportService;
 import org.i19n.eventorch.modules.event.planning.application.PlanningDashboardSnapshotService;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.PlanningPlanGeneration;
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
 import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.intake.application.review.BriefUnderstandingReviewService;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.*;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.AcknowledgeAssumptionRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.BigIdeaReviewLinkResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CorporateEventPlanResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CoordinationProposalStatusResponse;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.DismissContradictionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreatePlanningDependencyRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateReviewLinkRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateServiceRequirementRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.PatchUobSectionRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateServiceRequirementTimingRequest;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
@@ -28,6 +23,7 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalo
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CapabilityCatalogResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingResponse;
 import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewStatusResponse;
+import org.i19n.eventorch.modules.event.intake.interfaces.dto.BriefUnderstandingReviewLinkResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
 import jakarta.validation.Valid;
@@ -48,7 +44,6 @@ public class CorporateEventPlanController {
 
     private final CorporatePlanGenerationService planGenerationService;
     private final BriefUnderstandingService briefUnderstandingService;
-    private final ApplyBriefUnderstandingEditService applyBriefUnderstandingEditService;
     private final BriefUnderstandingReviewService briefUnderstandingReviewService;
     private final BriefUnderstandingExportService briefUnderstandingExportService;
     private final PlanningDashboardSnapshotService dashboardSnapshotService;
@@ -66,6 +61,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get the current Understanding of the Brief")
     @GetMapping("/{planId}/understanding")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> getBriefUnderstanding(@PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(briefUnderstandingService.get(planId)));
     }
@@ -88,46 +84,16 @@ public class CorporateEventPlanController {
     @Operation(summary = "Send the Understanding of the Brief to clients for confirmation")
     @PostMapping("/{planId}/understanding/review-link")
     @PreAuthorize("@eventPerms.canByPlan(#planId, 'APPROVE_PLAN')")
-    public ResponseEntity<ApiResponse<BigIdeaReviewLinkResponse>> createUnderstandingReviewLink(
+    public ResponseEntity<ApiResponse<BriefUnderstandingReviewLinkResponse>> createUnderstandingReviewLink(
             @PathVariable UUID planId,
             @Valid @RequestBody CreateReviewLinkRequest request) {
-        List<BigIdeaReviewToken> tokens = briefUnderstandingReviewService.createAndSend(
-                planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
+        BriefUnderstandingReviewService.ReviewSendResult result = briefUnderstandingReviewService.createAndSend(
+            planId, tenantContext.getOrganizationId(), tenantContext.getUserId(), request.clientEmails());
         return ResponseEntity.ok(ApiResponse.success(
-                new BigIdeaReviewLinkResponse(tokens.getFirst().getBatchId(), tokens.size())));
-    }
-
-    @Operation(summary = "Patch a section in the draft Understanding of the Brief")
-    @PatchMapping("/{planId}/understanding/draft")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> patchUnderstandingDraftSection(
-            @PathVariable UUID planId,
-            @Valid @RequestBody PatchUobSectionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                applyBriefUnderstandingEditService.patchDraftSection(
-                        planId, request.sectionKey(), request.fields())));
-    }
-
-    @Operation(summary = "Dismiss an intra-document contradiction in the draft Understanding of the Brief")
-    @PostMapping("/{planId}/understanding/draft/contradictions/dismiss")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> dismissContradiction(
-            @PathVariable UUID planId,
-            @Valid @RequestBody DismissContradictionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                briefUnderstandingService.dismissContradiction(
-                        planId, request.toContradictionItem())));
-    }
-
-    @Operation(summary = "Acknowledge an assumption in the draft Understanding of the Brief")
-    @PostMapping("/{planId}/understanding/draft/assumptions/acknowledge")
-    @PreAuthorize("@eventPerms.canByPlan(#planId, 'EDIT_PLAN')")
-    public ResponseEntity<ApiResponse<BriefUnderstandingResponse>> acknowledgeAssumption(
-            @PathVariable UUID planId,
-            @Valid @RequestBody AcknowledgeAssumptionRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(
-                briefUnderstandingService.acknowledgeAssumption(
-                        planId, request.toAssumptionItem())));
+                new BriefUnderstandingReviewLinkResponse(
+                    result.sentTokens().getFirst().getBatchId(),
+                    result.sentTokens().size(),
+                    result.failedRecipients())));
     }
 
     @Operation(summary = "Confirm one chapter of the Brief Understanding")
@@ -163,6 +129,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get the latest client review status for the Understanding of the Brief")
     @GetMapping("/{planId}/understanding/review-status")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<BriefUnderstandingReviewStatusResponse>> getUnderstandingReviewStatus(
             @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(
@@ -214,6 +181,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get Planning Phase dashboard snapshot")
     @GetMapping("/{planId}/dashboard-snapshot")
+    @PreAuthorize("@eventPerms.canByPlan(#planId, 'READ')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshot(
             @PathVariable UUID planId) {
         return ResponseEntity.ok(ApiResponse.success(dashboardSnapshotService.getByPlanId(planId)));
@@ -221,6 +189,7 @@ public class CorporateEventPlanController {
 
     @Operation(summary = "Get Planning Phase dashboard snapshot for an event (UUID or slug)")
     @GetMapping("/events/{eventId}/dashboard-snapshot")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> getDashboardSnapshotByEvent(
             @PathVariable String eventId) {
         Event event = eventService.findEventByIdOrSlug(eventId);

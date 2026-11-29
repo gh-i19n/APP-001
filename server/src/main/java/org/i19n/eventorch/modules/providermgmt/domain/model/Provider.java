@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.i19n.eventorch.modules.providermgmt.domain.enums.ProviderCategory;
 import org.i19n.eventorch.shared.TenantAwareEntity;
+import java.util.UUID;
 
 @Entity
 @Table(name = "providers")
@@ -48,4 +49,8 @@ public class Provider extends TenantAwareEntity {
 
     @Column
     private Integer rating;
+
+    /** Set only when this planner record was saved from a registered supplier profile. */
+    @Column(name = "supplier_organization_id")
+    private UUID supplierOrganizationId;
 }

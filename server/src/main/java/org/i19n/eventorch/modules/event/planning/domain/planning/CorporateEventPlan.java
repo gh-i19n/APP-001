@@ -30,6 +30,9 @@ import java.util.UUID;
 @NoArgsConstructor
 public class CorporateEventPlan extends BaseEntity {
 
+    @jakarta.persistence.Version
+    private long revision;
+
     @Column(name = "event_id")
     private UUID eventId;
 

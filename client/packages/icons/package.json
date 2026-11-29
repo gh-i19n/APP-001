@@ -1,0 +1,29 @@
+{
+  "name": "@eventorch/icons",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./glyphs": "./src/glyphs.ts"
+  },
+  "scripts": {
+    "lint": "eslint ./src --max-warnings=0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "^3.47.0"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "devDependencies": {
+    "@eventorch/eslint-config": "workspace:*",
+    "@eventorch/typescript-config": "workspace:*",
+    "@types/node": "^20.19.9",
+    "@types/react": "^19.1.9",
+    "eslint": "^9.32.0",
+    "typescript": "^5.9.2"
+  }
+}

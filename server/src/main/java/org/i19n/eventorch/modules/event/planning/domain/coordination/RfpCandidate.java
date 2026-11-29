@@ -33,6 +33,9 @@ public class RfpCandidate extends BaseEntity {
     @Column(name = "provider_id", nullable = false)
     private UUID providerId;
 
+    @Column(name = "supplier_organization_id")
+    private UUID supplierOrganizationId;
+
     @Column(name = "provider_name", nullable = false, length = 255)
     private String providerName;
 
@@ -51,4 +54,16 @@ public class RfpCandidate extends BaseEntity {
 
     @Column(name = "responded_at")
     private Instant respondedAt;
+
+    @Column(name = "invitation_token_hash", length = 64)
+    private String invitationTokenHash;
+
+    @Column(name = "invitation_expires_at")
+    private Instant invitationExpiresAt;
+
+    @Column(name = "invitation_opened_at")
+    private Instant invitationOpenedAt;
+
+    @Column(name = "response_note", columnDefinition = "TEXT")
+    private String responseNote;
 }
