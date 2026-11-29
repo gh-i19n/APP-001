@@ -242,6 +242,17 @@ function RiskRegister({ eventId }: { readonly eventId: string }) {
               onClick={async () => {
                 try {
                   const result = await actions.suggestWithAi();
+                  // A successful run can add nothing: the AI may raise no
+                  // risks, or only risks already recorded or dismissed on
+                  // this event, which the service skips. Say so, rather
+                  // than announcing suggestions that do not exist.
+                  if (result.candidateCount === 0) {
+                    toast.info(
+                      "No new risks to review. The AI checked your packages and dependency links and found nothing beyond what is already recorded or dismissed.",
+                    );
+                    return;
+                  }
+                  const suggestionSummary = `${result.candidateCount} risk ${result.candidateCount === 1 ? "suggestion is" : "suggestions are"} waiting for review.`;
                   const pending = result.risks.filter(
                     (risk) =>
                       riskQueueHeadline(risk) ===
@@ -253,12 +264,10 @@ function RiskRegister({ eventId }: { readonly eventId: string }) {
                     );
                   } else if (!result.headlinesRefreshed) {
                     toast.warning(
-                      "AI suggestions are ready. Some risk headlines could not be prepared.",
+                      `${suggestionSummary} Some risk headlines could not be prepared.`,
                     );
                   } else {
-                    toast.success(
-                      "AI suggestions and headlines are ready for review.",
-                    );
+                    toast.success(suggestionSummary);
                   }
                 } catch {
                   toast.error(
