@@ -80,7 +80,12 @@ export function StageGateView({
   const blueprint = usePlannerEventBlueprint(eventId);
   const authorization = useEventAuthorization(eventId);
   const canManageLifecycle = canEventAction(
-    authorization.data ? { role: authorization.data.myEventRole, permissions: authorization.data.myPermissions } : null,
+    authorization.data
+      ? {
+          role: authorization.data.myEventRole,
+          permissions: authorization.data.myPermissions,
+        }
+      : null,
     "MANAGE_LIFECYCLE",
   );
   const readiness = useStageReadiness(eventId, stageNavigation.stage);
@@ -99,7 +104,10 @@ export function StageGateView({
   const ready = readiness.data?.ready ?? false;
   const groups = readiness.data?.groups ?? [];
   const isMutating =
-    startStage.isPending || markReady.isPending || completeStage.isPending || handover.isPending;
+    startStage.isPending ||
+    markReady.isPending ||
+    completeStage.isPending ||
+    handover.isPending;
 
   const runTransition = (
     mutation: typeof startStage | typeof markReady | typeof completeStage,
@@ -135,58 +143,68 @@ export function StageGateView({
             : description}
         </p>
         {gateOwner ? (
-          <p className="mt-1 text-xs text-foreground-muted">Waiting on: {gateOwner}</p>
+          <p className="mt-1 text-xs text-foreground-muted">
+            Waiting on: {gateOwner}
+          </p>
         ) : null}
-
 
         {showLifecycleControls && stage !== "coordination" ? (
           <div className="mt-6 flex flex-wrap gap-2">
             {!canManageLifecycle && status !== "COMPLETE" ? (
-            <p className="m-0 text-xs text-foreground-muted">Lifecycle progression is managed by the Lead Planner.</p>
+              <p className="m-0 text-xs text-foreground-muted">
+                Lifecycle progression is managed by the Lead Planner.
+              </p>
             ) : null}
             {canManageLifecycle && status === "NOT_STARTED" ? (
-            <MainButton
-              disabled={!eventId || isMutating}
-              onClick={() =>
-                runTransition(startStage, "Unable to start the stage.")
-              }
-              size="sm"
-            >
-              Start {stageNavigation.label}
-            </MainButton>
+              <MainButton
+                disabled={!eventId || isMutating}
+                onClick={() =>
+                  runTransition(startStage, "Unable to start the stage.")
+                }
+                size="sm"
+              >
+                Start {stageNavigation.label}
+              </MainButton>
             ) : null}
-            {canManageLifecycle && stage !== "coordination" && status === "IN_PROGRESS" ? (
-            <MainButton
-              disabled={!eventId || isMutating || (evaluated && !ready)}
-              onClick={() =>
-                runTransition(
-                  markReady,
-                  "Unable to mark this stage as ready.",
-                )
-              }
-              size="sm"
-              variant="outline"
-            >
-              Mark as ready
-            </MainButton>
+            {canManageLifecycle && status === "IN_PROGRESS" ? (
+              <MainButton
+                disabled={!eventId || isMutating || (evaluated && !ready)}
+                onClick={() =>
+                  runTransition(
+                    markReady,
+                    "Unable to mark this stage as ready.",
+                  )
+                }
+                size="sm"
+                variant="outline"
+              >
+                Mark as ready
+              </MainButton>
             ) : null}
-            {canManageLifecycle && (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
-            <MainButton
-              disabled={!eventId || isMutating || readiness.isLoading || readiness.isError || (evaluated && !ready)}
-              onClick={() =>
-                runTransition(completeStage, "Unable to complete the stage.")
-              }
-              size="sm"
-            >
-              <Icon name="TickCircle" size={15} />
-              Complete {stageNavigation.label}
-            </MainButton>
+            {canManageLifecycle &&
+            (status === "IN_PROGRESS" || status === "READY_FOR_GATE") ? (
+              <MainButton
+                disabled={
+                  !eventId ||
+                  isMutating ||
+                  readiness.isLoading ||
+                  readiness.isError ||
+                  (evaluated && !ready)
+                }
+                onClick={() =>
+                  runTransition(completeStage, "Unable to complete the stage.")
+                }
+                size="sm"
+              >
+                <Icon name="TickCircle" size={15} />
+                Complete {stageNavigation.label}
+              </MainButton>
             ) : null}
             {status === "COMPLETE" ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-foreground-muted">
-              <Icon className="text-primary" name="TickCircle" size={15} />
-              This stage is complete.
-            </span>
+              <span className="inline-flex items-center gap-1.5 text-sm text-foreground-muted">
+                <Icon className="text-primary" name="TickCircle" size={15} />
+                This stage is complete.
+              </span>
             ) : null}
           </div>
         ) : null}
@@ -200,18 +218,25 @@ export function StageGateView({
             <Card className="border border-border bg-surface">
               <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
                 <div className="flex max-w-2xl items-start gap-3">
-                  <Icon className="mt-0.5 text-primary" name="TickCircle" size={16} />
+                  <Icon
+                    className="mt-0.5 text-primary"
+                    name="TickCircle"
+                    size={16}
+                  />
                   <div>
                     <p className="m-0 text-sm font-semibold text-foreground">
                       Coordination baseline approved
                     </p>
                     <p className="m-0 mt-1 text-sm text-foreground-muted">
-                      Package work can continue, but any change from the approved plan is reviewed and resolved in Control.
+                      Package work can continue, but any change from the
+                      approved plan is reviewed and resolved in Control.
                     </p>
                   </div>
                 </div>
                 <MainButton
-                  href={eventId ? `/events/${eventId}/control/centre` : undefined}
+                  href={
+                    eventId ? `/events/${eventId}/control/centre` : undefined
+                  }
                   icon={<Icon name="ArrowRight2" size={14} />}
                   isRightIconVisible
                 >
@@ -239,9 +264,13 @@ export function StageGateView({
                         <li className="flex items-start gap-2" key={check.code}>
                           <Icon
                             className={
-                              check.complete ? "text-primary" : "text-foreground-muted"
+                              check.complete
+                                ? "text-primary"
+                                : "text-foreground-muted"
                             }
-                            name={check.complete ? "TickCircle" : "RecordCircle"}
+                            name={
+                              check.complete ? "TickCircle" : "RecordCircle"
+                            }
                             size={15}
                           />
                           <span className="min-w-0">
@@ -280,7 +309,11 @@ export function StageGateView({
           ) : (
             <Card className="border border-border bg-surface">
               <CardContent className="flex items-start gap-3 pt-6">
-                <Icon className="mt-0.5 text-foreground-muted" name="InfoCircle" size={16} />
+                <Icon
+                  className="mt-0.5 text-foreground-muted"
+                  name="InfoCircle"
+                  size={16}
+                />
                 <p className="m-0 text-sm leading-relaxed text-foreground-muted">
                   This stage is reviewed manually — there&apos;s no automatic
                   checklist for it yet. Confirm everything looks right, then
@@ -294,7 +327,7 @@ export function StageGateView({
         stage === "coordination" &&
         status !== "COMPLETE" ? (
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-6">
-            {!canManageLifecycle && status !== "COMPLETE" ? (
+            {!canManageLifecycle ? (
               <p className="m-0 text-xs text-foreground-muted">
                 Final approval is completed by the Lead Planner.
               </p>

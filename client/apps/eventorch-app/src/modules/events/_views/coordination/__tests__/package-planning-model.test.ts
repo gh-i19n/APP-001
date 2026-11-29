@@ -9,9 +9,7 @@ import {
  * Creates the smallest complete delivery package fixture the planning model
  * needs. Tests can override only the fields that drive a specific inference.
  */
-function packageFixture(
-  overrides: Partial<DeliveryPackage>,
-): DeliveryPackage {
+function packageFixture(overrides: Partial<DeliveryPackage>): DeliveryPackage {
   return {
     id: "pkg",
     version: 1,
@@ -22,6 +20,8 @@ function packageFixture(
     deliveryStrategy: "EXTERNAL",
     lifecycleStatus: "PLANNED",
     health: "ON_TRACK",
+    healthReason: null,
+    reviewFeedback: null,
     budgetTreatment: "CONTROLLED_BUDGET",
     reportingCategory: null,
     sourceType: "manual",
@@ -187,11 +187,7 @@ describe("wouldCreatePackageDependencyCycle", () => {
 
   it("rejects a reverse edge when a non-waived path already exists", () => {
     expect(
-      wouldCreatePackageDependencyCycle(
-        [dependency],
-        "package-b",
-        "package-a",
-      ),
+      wouldCreatePackageDependencyCycle([dependency], "package-b", "package-a"),
     ).toBe(true);
   });
 

@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -32,6 +34,10 @@ class CompleteStageServiceTest {
     @Mock
     private StageReadinessService stageReadinessService;
 
+    /** Added to CompleteStageService in 4dbb6a23 for the Coordination baseline gate. */
+    @Mock
+    private CoordinationCommercialQueryService coordinationQueryService;
+
     @InjectMocks
     private CompleteStageService completeStageService;
 
@@ -55,6 +61,21 @@ class CompleteStageServiceTest {
         PlanningDashboardSnapshotResponse.ReadinessGroup group =
             new PlanningDashboardSnapshotResponse.ReadinessGroup("PLAN_FOUNDATION", "Plan foundation", List.of(incompleteCheck));
         return new StageReadinessResponse(EventStage.CONCEPT, StageStatus.IN_PROGRESS, true, false, List.of(group));
+    }
+
+    /**
+     * Stubs a Coordination workspace whose plan is baselined, so the
+     * "Approved Coordination baseline" gate (4dbb6a23) is met and each test
+     * stays focused on the readiness checks it is about.
+     */
+    private void givenBaselinedCoordinationPlan() {
+        CoordinationPlan plan = mock(CoordinationPlan.class);
+        when(plan.getStatus()).thenReturn(CoordinationPlanStatus.BASELINED);
+        when(plan.getLatestBaselineVersion()).thenReturn(1);
+        CoordinationCommercialQueryService.Workspace workspace =
+            mock(CoordinationCommercialQueryService.Workspace.class);
+        when(workspace.coordinationPlan()).thenReturn(plan);
+        when(coordinationQueryService.getWorkspace("event-1")).thenReturn(workspace);
     }
 
     private StageReadinessResponse coordinationReadyResponse() {
@@ -131,6 +152,7 @@ class CompleteStageServiceTest {
     void completingCoordinationWithUnmetReadinessThrowsWithLabels() {
         when(stageReadinessService.evaluate("event-1", EventStage.COORDINATION))
             .thenReturn(coordinationNotReadyResponse());
+        givenBaselinedCoordinationPlan();
 
         assertThatThrownBy(() -> completeStageService.completeStage("event-1", EventStage.COORDINATION))
             .isInstanceOf(StageGateBlockedException.class)
@@ -145,6 +167,7 @@ class CompleteStageServiceTest {
         Event completedEvent = mock(Event.class);
         when(stageReadinessService.evaluate("event-1", EventStage.COORDINATION))
             .thenReturn(coordinationReadyResponse());
+        givenBaselinedCoordinationPlan();
         when(eventService.completeStage("event-1", EventStage.COORDINATION)).thenReturn(completedEvent);
 
         Event result = completeStageService.completeStage("event-1", EventStage.COORDINATION);

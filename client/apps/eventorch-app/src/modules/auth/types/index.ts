@@ -38,6 +38,17 @@ export interface LoginPayload {
   password: string;
 }
 
+/** Body of POST /authentication/password-reset/request. */
+export interface PasswordResetRequestPayload {
+  email: string;
+}
+
+/** Body of POST /authentication/password-reset/confirm. */
+export interface PasswordResetConfirmPayload {
+  token: string;
+  newPassword: string;
+}
+
 export interface RegisterOrganizationPayload {
   email: string;
   password: string;

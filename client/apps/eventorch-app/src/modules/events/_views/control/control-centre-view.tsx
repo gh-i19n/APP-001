@@ -1,6 +1,5 @@
 "use client";
 
-
 import { cn } from "@eventorch/ui/lib/utils";
 import { Badge } from "@eventorch/ui/components/badge";
 import { Card, CardContent } from "@eventorch/ui/components/card";
@@ -11,7 +10,10 @@ import { formatCurrency } from "@eventorch/ui/lib/utils";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useControlCentre } from "../../hooks/use-planner-event";
-import type { ControlCentreDto, ControlExceptionDto } from "../../types/control";
+import type {
+  ControlCentreDto,
+  ControlExceptionDto,
+} from "../../types/control";
 import { DesignShell } from "../dashboards/shared/design-shell";
 
 function exceptionHref(
@@ -24,8 +26,7 @@ function exceptionHref(
   if (exception.entityType === "TASK") return `/events/${eventId}/my-work`;
   if (exception.entityType === "APPROVAL")
     return `/events/${eventId}/control/approvals`;
-  if (exception.entityType === "BUDGET")
-    return `/events/${eventId}/budget`;
+  if (exception.entityType === "BUDGET") return `/events/${eventId}/budget`;
   return `/events/${eventId}/control/centre`;
 }
 
@@ -70,7 +71,10 @@ function ExceptionRow({
       >
         <span
           aria-hidden
-          className={cn("mt-1.5 size-2 shrink-0 rounded-full", critical ? "bg-danger" : "bg-warning")}
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            critical ? "bg-danger" : "bg-warning",
+          )}
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
@@ -86,7 +90,7 @@ function ExceptionRow({
               </span>
             ) : null}
             {exception.reapprovalRequired ? (
-              <Badge className="px-2 py-0.5" variant="neutralOutline">
+              <Badge className="px-2 py-0.5" variant="outline">
                 Reapproval required
               </Badge>
             ) : null}
@@ -175,17 +179,13 @@ export function ControlCentreView() {
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-6">
           <div className="mb-5 flex flex-wrap gap-3">
             <div className="rounded-lg border border-border bg-surface px-4 py-3">
-              <p className="m-0 text-xs text-foreground-muted">
-                Critical
-              </p>
+              <p className="m-0 text-xs text-foreground-muted">Critical</p>
               <p className="m-0 mt-1 font-mono text-2xl text-foreground">
                 {centre.data?.criticalCount ?? "—"}
               </p>
             </div>
             <div className="rounded-lg border border-border bg-surface px-4 py-3">
-              <p className="m-0 text-xs text-foreground-muted">
-                Warnings
-              </p>
+              <p className="m-0 text-xs text-foreground-muted">Warnings</p>
               <p className="m-0 mt-1 font-mono text-2xl text-foreground">
                 {centre.data?.warningCount ?? "—"}
               </p>
@@ -196,7 +196,12 @@ export function ControlCentreView() {
                   Budget variance
                 </p>
                 <p
-                  className={cn("m-0 mt-1 font-mono text-2xl", Number(financials.variance) > 0 ? "text-danger" : "text-foreground")}
+                  className={cn(
+                    "m-0 mt-1 font-mono text-2xl",
+                    Number(financials.variance) > 0
+                      ? "text-danger"
+                      : "text-foreground",
+                  )}
                 >
                   {formatCurrency(
                     Number(financials.variance),
@@ -286,7 +291,7 @@ export function ControlCentreView() {
                                 packageSecuredCount ===
                                 supplierPackage.services.length
                                   ? "success"
-                                  : "neutralOutline"
+                                  : "outline"
                               }
                             >
                               {packageSecuredCount} of{" "}
@@ -321,7 +326,9 @@ export function ControlCentreView() {
                                     ) : service.targetDeliveryDate ? (
                                       <p className="m-0 mt-1.5 text-xs text-foreground-muted">
                                         Service required{" "}
-                                        {displayDate(service.targetDeliveryDate)}
+                                        {displayDate(
+                                          service.targetDeliveryDate,
+                                        )}
                                       </p>
                                     ) : null}
                                   </div>

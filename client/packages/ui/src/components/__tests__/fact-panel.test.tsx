@@ -58,7 +58,11 @@ describe("FactPanel", () => {
 
     expect(factGrid?.className).toContain("xl:grid-cols-4");
     expect(factCards).toHaveLength(2);
-    expect(factCards?.[0]?.className).toContain("min-h-36");
+    // Each tile is its own bordered card. (The minimum height this test once
+    // checked was removed deliberately in 0672a366; the grid keeps tiles equal.)
+    expect(factCards?.[0]?.className).toContain("rounded-lg");
+    expect(factCards?.[0]?.className).toContain("border-border");
+    expect(factCards?.[0]?.className).toContain("bg-surface");
     expect(screen.getByText("All essentials confirmed.")).toBeTruthy();
   });
 

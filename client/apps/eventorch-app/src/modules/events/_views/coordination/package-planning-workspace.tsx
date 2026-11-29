@@ -519,6 +519,7 @@ function PackagePlanningCanvas({
     orientation,
     overlays,
     packages,
+    planningIncompletePackageIds,
     relatedPackageIds,
     selectedPackageId,
     selectedServiceId,
@@ -704,7 +705,6 @@ function PackagePlanningCanvas({
     selectedPackageId,
     selectedServiceId,
     serviceDependencies,
-    planningIncompletePackageIds,
     showSuggestions,
     visibleSuggestions,
   ]);
