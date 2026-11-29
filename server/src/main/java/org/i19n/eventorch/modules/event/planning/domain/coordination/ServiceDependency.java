@@ -22,6 +22,10 @@ import java.util.UUID;
 @NoArgsConstructor
 public class ServiceDependency extends BaseEntity {
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "handoff_details", columnDefinition = "jsonb")
+    private DependencyHandoff handoff;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -41,6 +45,9 @@ public class ServiceDependency extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PackageDependencyStatus status = PackageDependencyStatus.ACTIVE;
+
+    @Column(nullable = false)
+    private boolean blocking = true;
 
     @Column(columnDefinition = "TEXT")
     private String reason;

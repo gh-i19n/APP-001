@@ -16,7 +16,7 @@
 #   docker compose up -d postgres # just the database, like before this file
 #                                  # grew backend/frontend services — this
 #                                  # still works exactly as it always did
-
+name: eventorch
 services:
   postgres:
     image: postgres:16-alpine
@@ -52,10 +52,10 @@ services:
       SPRING_DATASOURCE_USERNAME: eventorch
       SPRING_DATASOURCE_PASSWORD: eventorch_dev
       JWT_SECRET: local-dev-secret-key-must-be-32-chars-long
-      CORS_ALLOWED_ORIGINS: http://localhost:3003
+      CORS_ALLOWED_ORIGIN_PATTERNS: http://localhost:3003,http://localhost:3004,http://localhost:3008
       APP_URL: http://localhost:3003
       CLIENT_PORTAL_URL: http://localhost:3004
-      VENDOR_PORTAL_URL: http://localhost:3005
+      VENDOR_PORTAL_URL: http://localhost:3008
     depends_on:
       postgres:
         # Wait for Postgres to report healthy (see its healthcheck above),
@@ -81,7 +81,7 @@ services:
         NEXT_PUBLIC_API_URL: http://localhost:8080
         NEXT_PUBLIC_WS_URL: ws://localhost:8080/ws
         NEXT_PUBLIC_PORTAL_URL: http://localhost:3004
-        NEXT_PUBLIC_VENDOR_URL: http://localhost:3005
+        NEXT_PUBLIC_VENDOR_URL: http://localhost:3008
         # Only needed so `next build`'s page-data collection step doesn't
         # throw while evaluating the BFF route handlers (see the comment
         # in the frontend Dockerfile) — the value that actually matters at

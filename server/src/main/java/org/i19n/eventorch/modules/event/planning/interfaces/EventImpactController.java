@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/planning/plans")
+@RequestMapping("/api/v1/planning/plans/events/{eventId}")
 @RequiredArgsConstructor
 public class EventImpactController {
 
@@ -32,7 +32,7 @@ public class EventImpactController {
     }
 
     @Operation(summary = "Preview cascading downstream effects before applying event field changes")
-    @PostMapping("/events/{eventId}/preview-impact")
+    @PostMapping("/preview-impact")
     public ResponseEntity<ApiResponse<PlanImpactPreviewDto>> previewImpact(
             @PathVariable String eventId,
             @RequestBody Map<String, Object> body) {
@@ -51,7 +51,7 @@ public class EventImpactController {
     }
 
     @Operation(summary = "Blast radius for an unresolved clarification question")
-    @GetMapping("/events/{eventId}/issues/{issueId}/blast-radius")
+    @GetMapping("/issues/{issueId}/blast-radius")
     public ResponseEntity<ApiResponse<PlanImpactPreviewDto>> issueBlastRadius(
             @PathVariable String eventId,
             @PathVariable UUID issueId) {
@@ -63,7 +63,7 @@ public class EventImpactController {
     }
 
     @Operation(summary = "Apply event field changes and cascade service status to NEEDS_REVIEW")
-    @PostMapping("/events/{eventId}/apply-changes")
+    @PostMapping("/apply-changes")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> applyChanges(
             @PathVariable String eventId,
@@ -77,7 +77,7 @@ public class EventImpactController {
     }
 
     @Operation(summary = "Revert all patches from a batch")
-    @PostMapping("/events/{eventId}/revert-changes")
+    @PostMapping("/revert-changes")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<PlanningDashboardSnapshotResponse>> revertChanges(
             @PathVariable String eventId,

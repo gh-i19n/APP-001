@@ -559,7 +559,7 @@ public class PlanningServiceNormalizer {
                 stakeholder.name(),
                 stakeholder.organisation(),
                 stakeholder.involvement(),
-                stakeholder.isDecisionMaker(),
+                Boolean.TRUE.equals(stakeholder.isDecisionMaker()),
                 validRefs(stakeholder.ownsServiceIds(), serviceRefs, "service", label, warnings)
             ));
         }
@@ -703,15 +703,6 @@ public class PlanningServiceNormalizer {
             } else {
                 warnings.add(owner + " references unknown " + type + ": " + ref);
             }
-        }
-        return List.copyOf(values);
-    }
-
-    private List<String> resolveReferences(List<String> refs, Map<String, String> validRefs) {
-        List<String> values = new ArrayList<>();
-        for (String ref : safe(refs)) {
-            String value = resolveReference(ref, validRefs);
-            if (value != null) values.add(value);
         }
         return List.copyOf(values);
     }

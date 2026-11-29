@@ -6,22 +6,22 @@
  * This file does NOT import jest-dom to avoid issues with Playwright and other tools
  */
 
-export * from '@testing-library/react';
+export * from "@testing-library/react";
 export {
+  fireEvent,
   render,
   screen,
-  fireEvent,
   waitFor,
   within,
-} from '@testing-library/react';
+} from "@testing-library/react";
 export {
-  describe,
-  it,
-  test,
-  expect,
-  beforeEach,
+  afterAll,
   afterEach,
   beforeAll,
-  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  test,
   vi,
-} from 'vitest';
+} from "vitest";

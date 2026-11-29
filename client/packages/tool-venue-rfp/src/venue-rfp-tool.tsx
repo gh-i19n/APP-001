@@ -1,19 +1,18 @@
 "use client";
 
-import { lazy } from "react";
 import type {
   WorkspaceTool,
   WorkspaceToolProps,
 } from "@eventorch/tool-registry";
-import type { VenueRequirements } from "./types";
-import { WizardProvider } from "./context";
-import { WizardProgress } from "./components/wizard-progress";
-import { RequirementsStep } from "./components/requirements-step";
+import { lazy } from "react";
 import { CandidatesStep } from "./components/candidates-step";
-import { RfpStep } from "./components/rfp-step";
-import { ProposalsStep } from "./components/proposals-step";
 import { DecisionStep } from "./components/decision-step";
-import { useWizard } from "./context";
+import { ProposalsStep } from "./components/proposals-step";
+import { RequirementsStep } from "./components/requirements-step";
+import { RfpStep } from "./components/rfp-step";
+import { WizardProgress } from "./components/wizard-progress";
+import { useWizard, WizardProvider } from "./context";
+import type { VenueRequirements } from "./types";
 
 function VenueRfpWizard({ serviceId, onBriefGenerated }: WorkspaceToolProps) {
   const { state } = useWizard();

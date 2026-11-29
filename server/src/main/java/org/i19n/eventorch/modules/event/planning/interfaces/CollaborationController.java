@@ -9,11 +9,13 @@ import org.i19n.eventorch.modules.event.planning.interfaces.dto.ActivityEntryRes
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.AddWorkCommentRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.CreateTaskRequest;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UpdateTaskRequest;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.UserNotificationFeedResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.UserNotificationResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.WorkCommentResponse;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.TaskResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,6 +41,7 @@ public class CollaborationController {
     private final EventService eventService;
     private final TenantContext tenantContext;
     private final SseEmitterRegistry emitterRegistry;
+    private final ApplicationTime applicationTime;
 
     @GetMapping("/stream")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
@@ -52,13 +55,16 @@ public class CollaborationController {
     public ResponseEntity<ApiResponse<List<TaskResponse>>> myWork(
         @PathVariable String eventId
     ) {
-        UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
+        var event = eventService.findEventByIdOrSlug(eventId);
         var items = collaborationService.listMyWork(
             tenantContext.getOrganizationId(),
-            resolvedId,
+            event.getId(),
             tenantContext.getUserId()
         );
-        return ResponseEntity.ok(ApiResponse.success(items.stream().map(TaskResponse::from).toList()));
+        var eventToday = applicationTime.todayForEventIfKnown(event).orElse(null);
+        return ResponseEntity.ok(ApiResponse.success(
+            items.stream().map(item -> TaskResponse.from(item, eventToday)).toList()
+        ));
     }
 
     @GetMapping("/tasks")
@@ -67,13 +73,16 @@ public class CollaborationController {
         @PathVariable String eventId,
         @RequestParam(required = false) String stage
     ) {
-        UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
+        var event = eventService.findEventByIdOrSlug(eventId);
         var items = collaborationService.listTasks(
             tenantContext.getOrganizationId(),
-            resolvedId,
+            event.getId(),
             stage
         );
-        return ResponseEntity.ok(ApiResponse.success(items.stream().map(TaskResponse::from).toList()));
+        var eventToday = applicationTime.todayForEventIfKnown(event).orElse(null);
+        return ResponseEntity.ok(ApiResponse.success(
+            items.stream().map(item -> TaskResponse.from(item, eventToday)).toList()
+        ));
     }
 
     @GetMapping("/activity")
@@ -88,17 +97,23 @@ public class CollaborationController {
 
     @GetMapping("/notifications")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
-    public ResponseEntity<ApiResponse<List<UserNotificationResponse>>> notifications(
-        @PathVariable String eventId
+    public ResponseEntity<ApiResponse<UserNotificationFeedResponse>> notifications(
+        @PathVariable String eventId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "25") int size,
+        @RequestParam(defaultValue = "false") boolean unreadOnly
     ) {
         UUID resolvedId = eventService.findEventByIdOrSlug(eventId).getId();
         var notifications = collaborationService.listNotifications(
             tenantContext.getOrganizationId(),
             resolvedId,
-            tenantContext.getUserId()
+            tenantContext.getUserId(),
+            page,
+            size,
+            unreadOnly
         );
         return ResponseEntity.ok(ApiResponse.success(
-            notifications.stream().map(UserNotificationResponse::from).toList()
+            UserNotificationFeedResponse.from(notifications)
         ));
     }
 
@@ -150,7 +165,9 @@ public class CollaborationController {
             request.priority()
         );
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.success(TaskResponse.from(task)));
+            .body(ApiResponse.success(TaskResponse.from(
+                task, applicationTime.todayForEventIfKnown(event).orElse(null)
+            )));
     }
 
     @PatchMapping("/tasks/{taskId}")
@@ -179,7 +196,9 @@ public class CollaborationController {
             request.clearDueDate(),
             request.priority()
         );
-        return ResponseEntity.ok(ApiResponse.success(TaskResponse.from(task)));
+        return ResponseEntity.ok(ApiResponse.success(TaskResponse.from(
+            task, applicationTime.todayForEventIfKnown(event).orElse(null)
+        )));
     }
 
     @GetMapping("/conversations/{contextType}/{contextId}/comments")

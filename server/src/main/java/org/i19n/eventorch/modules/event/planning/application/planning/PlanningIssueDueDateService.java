@@ -6,6 +6,7 @@ import org.i19n.eventorch.modules.event.planning.application.port.EventCollabora
 import org.i19n.eventorch.modules.event.planning.application.port.PlanningIssuePort;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningIssueResponse;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ public class PlanningIssueDueDateService {
     private final PlanningIssuePort issueRepository;
     private final EventCollaborationPort eventRepository;
     private final EventCollaborationService collaborationService;
+    private final ApplicationTime applicationTime;
 
     @Transactional
     public PlanningIssueResponse setDueDate(
@@ -43,6 +45,7 @@ public class PlanningIssueDueDateService {
             "CLARIFICATION_DUE_DATE_CHANGED",
             dueDate == null ? "Clarification due date cleared" : "Clarification due date updated"
         );
-        return PlanningIssueResponse.from(saved);
+        return PlanningIssueResponse.from(
+            saved, applicationTime.todayForEventIfKnown(event).orElse(null));
     }
 }

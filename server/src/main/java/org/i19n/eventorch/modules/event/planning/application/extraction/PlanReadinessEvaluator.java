@@ -20,7 +20,6 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.PlanningDashboardSnapshotResponse;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -476,6 +475,9 @@ public class PlanReadinessEvaluator {
                 || issue.getSeverity() == PlanningIssue.PlanningIssueSeverity.MEDIUM)
             .toList();
         List<RiskItem> severeRisksWithoutMitigation = safeList(context.risks()).stream()
+            .filter(risk -> risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CANDIDATE
+                && risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.DISMISSED
+                && risk.getStatus() != org.i19n.eventorch.modules.event.planning.domain.enums.RiskStatus.CLOSED)
             .filter(risk -> risk.getImpact() == Priority.HIGH || risk.getImpact() == Priority.CRITICAL)
             .filter(risk -> risk.getMitigation() == null || risk.getMitigation().isBlank())
             .toList();
@@ -904,7 +906,7 @@ public class PlanReadinessEvaluator {
     }
 
     private String risksRoute(UUID eventId) {
-        return eventId == null ? null : "/events/" + eventId + "/control/risks";
+        return eventId == null ? null : "/events/" + eventId + "/coordination/risks";
     }
 
     private String dependenciesRoute(UUID eventId) {
@@ -967,10 +969,4 @@ public class PlanReadinessEvaluator {
         return values == null ? List.of() : values;
     }
 
-    private String serviceWorkspaceRoute(UUID eventId, UUID serviceId) {
-        if (eventId == null || serviceId == null) {
-            return servicesRoute(eventId);
-        }
-        return "/events/" + eventId + "/services/" + serviceId;
-    }
 }

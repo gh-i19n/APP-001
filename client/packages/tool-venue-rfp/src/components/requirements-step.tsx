@@ -1,21 +1,25 @@
 "use client";
 
+import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
+import { FormField } from "@eventorch/ui/components/inputs/form-field";
+import {
+  CheckboxControl,
+  FormControlLegend,
+  FormControlSet,
+  FormControlLabel,
+  TextInput,
+} from "@eventorch/ui/components/form-controls";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Checkbox } from "@eventorch/ui/components/checkbox";
-import { Input } from "@eventorch/ui/components/input";
-import { Label } from "@eventorch/ui/components/label";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
-import { FormField } from "@eventorch/ui/lib/inputs/form-field";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useWizard } from "../context";
+import { generateRfpDocument } from "../generate-rfp";
 import {
   VENUE_TYPE_LABELS,
   type VenueRequirements,
   type VenueType,
 } from "../types";
-import { generateRfpDocument } from "../generate-rfp";
 
 const schema = z
   .object({
@@ -153,15 +157,15 @@ export function RequirementsStep() {
         </div>
 
         {/* Venue types — multi-checkbox; no FormField equivalent */}
-        <div className="flex flex-col gap-3">
-          <Label>Preferred venue types *</Label>
+        <FormControlSet className="flex flex-col gap-3">
+          <FormControlLegend>Preferred venue types *</FormControlLegend>
           <div className="grid grid-cols-3 gap-2">
             {ALL_VENUE_TYPES.map(([key, label]) => (
               <label
                 key={key}
                 className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface hover:bg-surface-subtle cursor-pointer text-sm text-foreground"
               >
-                <Checkbox
+                <CheckboxControl
                   checked={venueTypes.includes(key)}
                   onCheckedChange={(checked) => {
                     const next = checked
@@ -179,18 +183,18 @@ export function RequirementsStep() {
               {form.formState.errors.venueTypes.message}
             </p>
           )}
-        </div>
+        </FormControlSet>
 
         {/* Facilities — boolean checkboxes; no FormField equivalent */}
-        <div className="flex flex-col gap-3">
-          <Label>Facilities required</Label>
+        <FormControlSet className="flex flex-col gap-3">
+          <FormControlLegend>Facilities required</FormControlLegend>
           <div className="grid grid-cols-2 gap-2">
             {FACILITY_FIELDS.map(({ name, label }) => (
               <label
                 key={name}
                 className="flex items-center gap-2 p-2.5 rounded-md border border-border bg-surface cursor-pointer text-sm text-foreground"
               >
-                <Checkbox
+                <CheckboxControl
                   checked={form.watch(name)}
                   onCheckedChange={(val) => form.setValue(name, !!val)}
                 />
@@ -201,13 +205,13 @@ export function RequirementsStep() {
 
           {breakoutRoomsNeeded && (
             <div className="flex items-center gap-3 pl-1">
-              <Label
+              <FormControlLabel
                 htmlFor="breakoutRoomCount"
                 className="text-sm whitespace-nowrap"
               >
                 Number of breakout rooms
-              </Label>
-              <Input
+              </FormControlLabel>
+              <TextInput
                 id="breakoutRoomCount"
                 type="number"
                 min={1}
@@ -216,7 +220,7 @@ export function RequirementsStep() {
               />
             </div>
           )}
-        </div>
+        </FormControlSet>
 
         <FormField
           name="accessibilityRequirements"
@@ -232,14 +236,14 @@ export function RequirementsStep() {
           placeholder="Anything else venues should know about this event…"
         />
 
-        <div className="flex justify-end pt-2 border-t border-border">
-          <MainButton
+        <div className="flex justify-end pt-2">
+          <ActionButton
             type="submit"
             icon={<Icon name="ArrowRight" size={14} />}
             isRightIconVisible
           >
             Save requirements
-          </MainButton>
+          </ActionButton>
         </div>
       </form>
     </FormProvider>

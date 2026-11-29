@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventRole;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventToolActivation;
@@ -18,6 +19,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ToolActivationService {
+
+    private final ApplicationTime applicationTime;
 
     private final ToolRegistry toolRegistry;
     private final EventToolActivationRepository activationRepository;
@@ -82,12 +85,11 @@ public class ToolActivationService {
                     a.setEventId(eventId);
                     a.setToolId(toolId);
                     a.setActivatedBy(activatedBy);
-                    a.setActivatedAt(Instant.now());
                     return a;
                 });
         activation.setActive(true);
         activation.setActivatedBy(activatedBy);
-        activation.setActivatedAt(Instant.now());
+        activation.setActivatedAt(applicationTime.now());
         return activationRepository.save(activation);
     }
 

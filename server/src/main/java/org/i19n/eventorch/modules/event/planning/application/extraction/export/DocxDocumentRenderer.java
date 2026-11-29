@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application.extraction.export;
 
 import org.apache.poi.xwpf.usermodel.*;
+import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.i19n.eventorch.modules.event.planning.application.extraction.model.BigIdea;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.*;
 import org.springframework.stereotype.Component;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.util.List;
 
 @Component
 class DocxDocumentRenderer implements DocumentRenderer {
@@ -121,40 +123,58 @@ class DocxDocumentRenderer implements DocumentRenderer {
     @Override
     public byte[] render(ExportSectionsModel model) {
         try (XWPFDocument doc = new XWPFDocument()) {
-            setPageMargins(doc);
-
-            addParagraph(doc, "EVENTORCH", 9, true, false, "7C3AED");
-            addParagraph(doc, model.documentTitle(), 28, true, false, "111111");
-            addParagraph(doc, model.eventName() != null ? model.eventName() : "Event", 20, false, false, "111111");
-            String meta = "";
-            if (model.dates() != null) meta += model.dates();
-            if (model.venue() != null) meta += (meta.isEmpty() ? "" : "   ·   ") + model.venue();
-            if (!meta.isEmpty()) addParagraph(doc, meta, 11, false, false, "666666");
-            if (model.statusChip() != null)
-                addParagraph(doc, model.statusChip(), 10, true, false, "16A34A");
-            addDivider(doc);
+            configureSectionDocument(doc, model);
+            if (model.overview() != null) addOverview(doc, model);
+            else {
+            documentParagraph(doc, model.documentTitle(), "Subtitle", 11, false, "444444").setKeepNext(true);
+            documentParagraph(doc, model.eventName() == null ? "Event" : model.eventName(), "Title", 24, true, "171717").setKeepNext(true);
+            for (String meta : new String[]{model.dates(), model.venue(), model.statusChip()}) {
+                if (meta != null && !meta.isBlank())
+                    documentParagraph(doc, meta, "Normal", 10, false, "555555").setKeepNext(true);
+            }
+            }
+            BigInteger bulletNumber = createDocumentBullets(doc);
 
             if (model.sections() != null) {
+                int number = 0;
                 for (ExportSectionsModel.Section section : model.sections()) {
                     if (section.items() == null || section.items().isEmpty()) continue;
-                    addSectionHeading(doc, section.title().toUpperCase());
-                    for (ExportSectionsModel.Item item : section.items()) {
-                        if (item.bullets() != null && !item.bullets().isEmpty()) {
-                            addSubHeading(doc, item.label());
-                            for (String bullet : item.bullets()) {
-                                addParagraph(doc, "•  " + bullet, 11, false, false, "333333");
+                    XWPFParagraph heading = documentParagraph(doc, String.format("%02d  %s", ++number, section.title()),
+                        "Heading1", 15, true, "000000");
+                    heading.setSpacingBefore(240);
+                    heading.setSpacingAfter(140);
+                    heading.setKeepNext(true);
+                    for (int itemIndex = 0; itemIndex < section.items().size(); itemIndex++) {
+                        var item = section.items().get(itemIndex);
+                        boolean tableNext = itemIndex + 1 < section.items().size() && section.items().get(itemIndex + 1).table() != null;
+                        if (item.label() != null) {
+                            XWPFParagraph label = documentParagraph(doc, item.label(), "Heading2", 11, true, "000000");
+                            label.setSpacingBefore(100);
+                            label.setSpacingAfter(60);
+                            label.setKeepNext(true);
+                        }
+                        if (item.table() != null) {
+                            documentTable(doc, item.table());
+                        } else if (item.bullets() != null && !item.bullets().isEmpty()) {
+                            boolean shortList = item.bullets().size() <= 8
+                                && item.bullets().stream().mapToInt(String::length).sum() <= 1000;
+                            for (int index = 0; index < item.bullets().size(); index++) {
+                                String bullet = item.bullets().get(index);
+                                XWPFParagraph paragraph = documentParagraph(doc, bullet, "Normal", 11, false, "333333");
+                                paragraph.setNumID(bulletNumber);
+                                paragraph.setNumILvl(BigInteger.ZERO);
+                                paragraph.setIndentationLeft(300);
+                                paragraph.setIndentationHanging(220);
+                                paragraph.setKeepNext(shortList && index < item.bullets().size() - 1);
                             }
-                        } else if (item.label() != null) {
-                            addFieldBlock(doc, item.label(), item.text());
-                        } else {
-                            addParagraph(doc, item.text(), 11, false, false, "333333");
+                        } else if (item.text() != null) {
+                            for (String paragraph : item.text().split("\\R")) {
+                                if (!paragraph.isBlank()) documentParagraph(doc, paragraph, "Normal", 11, false, "333333").setKeepNext(tableNext);
+                            }
                         }
                     }
                 }
             }
-
-            addDivider(doc);
-            addParagraph(doc, "Confidential — prepared by Eventorch. Not for external distribution.", 9, false, true, "888888");
 
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             doc.write(bos);
@@ -162,6 +182,190 @@ class DocxDocumentRenderer implements DocumentRenderer {
         } catch (IOException e) {
             throw new RuntimeException("DOCX generation failed", e);
         }
+    }
+
+    private void addOverview(XWPFDocument doc, ExportSectionsModel model) {
+        var overview = model.overview();
+        documentParagraph(doc, overview.organization() == null ? "Event planning" : overview.organization(), "Subtitle", 11, true, "000000").setSpacingAfter(400);
+        documentParagraph(doc, "EVENT BRIEF", "Subtitle", 10, false, "000000");
+        documentParagraph(doc, overview.title(), "Title", 26, true, "000000");
+        documentParagraph(doc, model.eventCode() + " / " + model.statusChip(), "Normal", 10, false, "555555").setSpacingAfter(300);
+        documentParagraph(doc, "Purpose", "Heading2", 11, true, "000000").setKeepNext(true);
+        documentParagraph(doc, overview.purpose(), "Normal", 11, false, "333333").setSpacingAfter(280);
+        var facts = overview.facts();
+        XWPFTable snapshot = doc.createTable((facts.size() + 1) / 2, 2);
+        configureTable(snapshot, List.of(50, 50));
+        for (int i = 0; i < facts.size(); i++) {
+            XWPFTableCell cell = snapshot.getRow(i / 2).getCell(i % 2);
+            cell.setColor("F1F3F4");
+            XWPFParagraph paragraph = cell.getParagraphs().getFirst();
+            paragraph.setSpacingAfter(100);
+            documentRun(paragraph, facts.get(i).label(), 9, false, "555555");
+            paragraph = cell.addParagraph();
+            paragraph.setSpacingAfter(20);
+            documentRun(paragraph, facts.get(i).value(), 10, true, "000000");
+        }
+        var focus = documentParagraph(doc, "Review focus", "Heading2", 11, true, "000000");
+        focus.setSpacingBefore(320); focus.setKeepNext(true);
+        documentParagraph(doc, overview.reviewFocus(), "Normal", 10, false, "333333");
+        var guide = documentParagraph(doc, "In this brief", "Heading2", 11, true, "000000");
+        guide.setSpacingBefore(300); guide.setKeepNext(true);
+        int half = (model.sections().size() + 1) / 2;
+        XWPFTable contents = doc.createTable(half, 2);
+        configureTable(contents, List.of(50, 50));
+        contents.setCellMargins(40, 0, 40, 100);
+        for (int i = 0; i < model.sections().size(); i++) {
+            var para = contents.getRow(i % half).getCell(i / half).getParagraphs().getFirst();
+            para.setSpacingAfter(0);
+            documentRun(para, String.format("%02d  %s", i + 1, model.sections().get(i).title()), 9, false, "333333");
+        }
+        XWPFParagraph next = doc.createParagraph();
+        next.setPageBreak(true); next.setSpacingAfter(0); next.setSpacingBefore(0);
+    }
+
+    private void documentTable(XWPFDocument doc, ExportSectionsModel.Table model) {
+        XWPFTable table = doc.createTable(model.rows().size() + 1, model.columns().size());
+        configureTable(table, model.widths());
+        table.getRow(0).setRepeatHeader(true);
+        for (int row = 0; row <= model.rows().size(); row++) {
+            boolean header = row == 0;
+            var cells = header ? model.columns() : model.rows().get(row - 1);
+            // Normal records stay together; very long records can continue onto another page.
+            table.getRow(row).setCantSplitRow(cells.stream().mapToInt(String::length).sum() < 2500);
+            for (int col = 0; col < cells.size(); col++) {
+                XWPFTableCell cell = table.getRow(row).getCell(col);
+                cell.setColor(header ? "303941" : row % 2 == 1 ? "F1F3F4" : "FFFFFF");
+                cell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER);
+                XWPFParagraph paragraph = cell.getParagraphs().getFirst();
+                paragraph.setSpacingAfter(0); paragraph.setSpacingBefore(0); paragraph.setSpacingBetween(1.2);
+                documentRun(paragraph, cells.get(col), 9, header, header ? "FFFFFF" : "222222");
+            }
+        }
+        doc.createParagraph().setSpacingAfter(60);
+    }
+
+    private void configureTable(XWPFTable table, List<Integer> widths) {
+        table.setWidth(9586);
+        table.setCellMargins(150, 160, 150, 160);
+        var properties = table.getCTTbl().getTblPr();
+        var borders = properties.isSetTblBorders() ? properties.getTblBorders() : properties.addNewTblBorders();
+        // The application's document style uses spacing and shading instead of divider rules.
+        borders.addNewTop().setVal(STBorder.NIL); borders.addNewBottom().setVal(STBorder.NIL);
+        borders.addNewLeft().setVal(STBorder.NIL); borders.addNewRight().setVal(STBorder.NIL);
+        borders.addNewInsideH().setVal(STBorder.NIL); borders.addNewInsideV().setVal(STBorder.NIL);
+        properties.addNewTblLayout().setType(STTblLayoutType.FIXED);
+        var grid = table.getCTTbl().getTblGrid();
+        if (grid == null) grid = table.getCTTbl().addNewTblGrid();
+        while (grid.sizeOfGridColArray() > 0) grid.removeGridCol(0);
+        int total = widths.stream().mapToInt(Integer::intValue).sum();
+        for (int col = 0; col < widths.size(); col++) {
+            int width = 9586 * widths.get(col) / total;
+            grid.addNewGridCol().setW(BigInteger.valueOf(width));
+            for (XWPFTableRow row : table.getRows()) row.getCell(col).setWidth(Integer.toString(width));
+        }
+    }
+
+    private void configureSectionDocument(XWPFDocument doc, ExportSectionsModel model) {
+        setPageMargins(doc);
+        CTSectPr section = doc.getDocument().getBody().getSectPr();
+        CTPageSz size = section.isSetPgSz() ? section.getPgSz() : section.addNewPgSz();
+        size.setW(BigInteger.valueOf(11906));
+        size.setH(BigInteger.valueOf(16838));
+        CTPageMar margins = section.getPgMar();
+        margins.setLeft(BigInteger.valueOf(1160));
+        margins.setRight(BigInteger.valueOf(1160));
+        margins.setTop(BigInteger.valueOf(1280));
+        margins.setBottom(BigInteger.valueOf(1040));
+        margins.setHeader(BigInteger.valueOf(560));
+        margins.setFooter(BigInteger.valueOf(560));
+        XWPFStyles styles = doc.createStyles();
+        for (String name : new String[]{"Normal", "Title", "Subtitle", "Heading1", "Heading2"}) {
+            CTStyle style = CTStyle.Factory.newInstance();
+            style.setStyleId(name);
+            style.setType(STStyleType.PARAGRAPH);
+            style.addNewName().setVal(name);
+            if (name.equals("Normal")) style.setDefault(true);
+            else style.addNewBasedOn().setVal("Normal");
+            if (name.startsWith("Heading")) {
+                style.addNewPPr().addNewOutlineLvl().setVal(BigInteger.valueOf(name.equals("Heading1") ? 0 : 1));
+            }
+            styles.addStyle(new XWPFStyle(style));
+        }
+        doc.getProperties().getCoreProperties().setTitle(model.eventName() + " - " + model.documentTitle());
+        doc.getProperties().getCoreProperties().setCreator("Eventorch");
+
+        XWPFParagraph header = doc.createHeader(HeaderFooterType.DEFAULT).createParagraph();
+        header.setSpacingAfter(0);
+        documentRun(header, model.overview() == null ? "Eventorch" : model.documentTitle(), 9, true, "000000");
+        rightTab(header);
+        documentRun(header, "\t" + (model.eventCode() == null ? "" : model.eventCode()), 9, false, "555555");
+        XWPFParagraph footer = doc.createFooter(HeaderFooterType.DEFAULT).createParagraph();
+        footer.setSpacingAfter(0);
+        rightTab(footer);
+        documentRun(footer, model.documentTitle() + (model.overview() == null ? "" : " / " + model.statusChip()) + "\tPage ", 9, false, "555555");
+        pageField(footer, "PAGE");
+        documentRun(footer, " of ", 9, false, "555555");
+        pageField(footer, "NUMPAGES");
+    }
+
+    private XWPFParagraph documentParagraph(XWPFDocument doc, String text, String style, int size, boolean bold, String color) {
+        XWPFParagraph paragraph = doc.createParagraph();
+        paragraph.setStyle(style);
+        paragraph.setSpacingAfter(style.equals("Title") ? 220 : 60);
+        paragraph.setSpacingBetween(style.equals("Title") ? 1.12 : 1.22);
+        CTPPr properties = paragraph.getCTP().getPPr();
+        properties.addNewWidowControl().setVal(true);
+        documentRun(paragraph, text, size, bold, color);
+        return paragraph;
+    }
+
+    private void documentRun(XWPFParagraph paragraph, String text, int size, boolean bold, String color) {
+        XWPFRun run = paragraph.createRun();
+        run.setFontFamily("DejaVu Sans");
+        run.setFontSize(size);
+        run.setBold(bold);
+        run.setColor(color);
+        // Native tabs preserve the right-aligned page furniture in Word and LibreOffice.
+        String[] parts = text.split("\t", -1);
+        for (int index = 0; index < parts.length; index++) {
+            if (index > 0) run.addTab();
+            String[] lines = parts[index].split("\\R", -1);
+            for (int line = 0; line < lines.length; line++) {
+                if (line > 0) run.addBreak();
+                run.setText(lines[line]);
+            }
+        }
+    }
+
+    private void rightTab(XWPFParagraph paragraph) {
+        CTPPr properties = paragraph.getCTP().isSetPPr() ? paragraph.getCTP().getPPr() : paragraph.getCTP().addNewPPr();
+        CTTabStop tab = properties.addNewTabs().addNewTab();
+        tab.setVal(STTabJc.RIGHT);
+        tab.setPos(BigInteger.valueOf(9586));
+    }
+
+    private void pageField(XWPFParagraph paragraph, String instruction) {
+        CTSimpleField field = paragraph.getCTP().addNewFldSimple();
+        field.setInstr(" " + instruction + " ");
+        CTR run = field.addNewR();
+        CTRPr properties = run.addNewRPr();
+        properties.addNewSz().setVal(BigInteger.valueOf(18));
+        properties.addNewRFonts().setAscii("DejaVu Sans");
+        properties.addNewColor().setVal("555555");
+        run.addNewT().setStringValue("1");
+    }
+
+    private BigInteger createDocumentBullets(XWPFDocument doc) {
+        CTAbstractNum definition = CTAbstractNum.Factory.newInstance();
+        definition.setAbstractNumId(BigInteger.ZERO);
+        CTLvl level = definition.addNewLvl();
+        level.setIlvl(BigInteger.ZERO);
+        level.addNewStart().setVal(BigInteger.ONE);
+        level.addNewNumFmt().setVal(STNumberFormat.BULLET);
+        level.addNewLvlText().setVal("•");
+        level.addNewRPr().addNewRFonts().setAscii("DejaVu Sans");
+        XWPFNumbering numbering = doc.createNumbering();
+        return numbering.addNum(numbering.addAbstractNum(new XWPFAbstractNum(definition)));
     }
 
     // ── Cover ─────────────────────────────────────────────────────────

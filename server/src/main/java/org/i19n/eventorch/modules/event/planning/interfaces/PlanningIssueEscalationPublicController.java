@@ -15,20 +15,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/public/escalations")
+@RequestMapping("/api/v1/public/escalations/{token}")
 @RequiredArgsConstructor
 public class PlanningIssueEscalationPublicController {
 
     private final PlanningIssueEscalationService escalationService;
 
-    @GetMapping("/{token}")
+    @GetMapping
     public ResponseEntity<ApiResponse<PlanningIssueEscalationPublicData>> getPublicData(
         @PathVariable String token
     ) {
         return ResponseEntity.ok(ApiResponse.success(escalationService.getPublicData(token)));
     }
 
-    @PostMapping("/{token}/answer")
+    @PostMapping("/answer")
     public ResponseEntity<ApiResponse<PlanningIssueResponse>> submitAnswer(
         @PathVariable String token,
         @RequestBody EscalationAnswerRequest request

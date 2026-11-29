@@ -88,8 +88,8 @@ public class BriefDateNormalizer {
             Pattern.CASE_INSENSITIVE);
 
     private static final List<DateTimeFormatter> DAY_MONTH_YEAR_FORMATS = List.of(
-            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH),
-            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH));
+            DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.ENGLISH).withResolverStyle(java.time.format.ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH).withResolverStyle(java.time.format.ResolverStyle.STRICT));
 
     /**
      * Extracts every date this text unambiguously names, earliest first,

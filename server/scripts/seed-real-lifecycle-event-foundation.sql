@@ -21,7 +21,6 @@ DECLARE
     v_understanding_id UUID := gen_random_uuid();
     v_understanding_version_id UUID := gen_random_uuid();
     v_big_idea_version_id UUID := gen_random_uuid();
-    v_budget_id UUID := gen_random_uuid();
     v_brief TEXT;
     v_uob JSONB;
     v_big_idea JSONB;
@@ -126,7 +125,7 @@ BEGIN
             'eventName', v_name,
             'eventType', 'CORPORATE_EVENT',
             'dates', jsonb_build_array('2027-03-16', '2027-03-18'),
-            'timezone', 'Europe/London'
+            'timezone', 'Africa/Lagos'
         ),
         'audience', jsonb_build_object(
             'attendanceRange', '320 on-site delegates',
@@ -209,7 +208,7 @@ BEGIN
            event_type = 'CORPORATE_EVENT',
            venue_name = 'The Brewery',
            venue_address = '52 Chiswell Street, London EC1Y 4SD, United Kingdom',
-           timezone = 'Europe/London',
+           timezone = 'Africa/Lagos',
            start_date = DATE '2027-03-16',
            end_date = DATE '2027-03-18',
            attendee_count = 320,
@@ -260,7 +259,7 @@ BEGIN
     ) VALUES (
         v_understanding_id, v_plan_id, v_event_id, v_document_id, 'CONFIRMED', v_uob::TEXT,
         1, NULL,
-        '["uob-identity","uob-audience","uob-requirements","uob-constraints","uob-confirmation"]',
+        '["uob-identity","uob-audience","uob-requirements","uob-constraints"]',
         v_owner_id, v_owner_id, NOW(), NOW(), NOW()
     )
     ON CONFLICT (plan_id) DO UPDATE
@@ -304,34 +303,6 @@ BEGIN
     DELETE FROM eventorch.planning_issue
      WHERE event_id = v_event_id
        AND status IN ('OPEN', 'REOPENED', 'ESCALATED');
-
-    INSERT INTO eventorch.event_budgets (
-        id, event_id, total_amount, currency, status, notes, created_at, updated_at
-    ) VALUES (
-        v_budget_id, v_event_id, 485000.00, 'GBP', 'DRAFT',
-        'Imported from the approved Concept guardrail for Coordination planning.',
-        NOW(), NOW()
-    )
-    ON CONFLICT (event_id) DO UPDATE
-       SET total_amount = EXCLUDED.total_amount,
-           currency = EXCLUDED.currency,
-           status = 'DRAFT',
-           notes = EXCLUDED.notes,
-           updated_at = NOW()
-       RETURNING id INTO v_budget_id;
-
-    DELETE FROM eventorch.budget_lines WHERE event_budget_id = v_budget_id;
-    INSERT INTO eventorch.budget_lines (
-        id, event_budget_id, label, category, capability_type, allocated_amount,
-        sort_order, notes, source_estimate_ref, created_at, updated_at
-    ) VALUES
-        (gen_random_uuid(), v_budget_id, 'AV Production', 'PRODUCTION', 'VENUE_AND_PRODUCTION', 135000.00, 10, 'Stage, AV, interpretation, recording, and livestream support.', 'av-production', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Managed Registration', 'REGISTRATION', 'GUEST_MANAGEMENT', 52000.00, 20, 'Registration system, delegate comms, badging, and onsite check-in.', 'registration', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Catering Service', 'HOSPITALITY', 'HOSPITALITY_AND_TRAVEL', 88000.00, 30, 'Meals, breaks, dietary handling, and awards dinner catering.', 'catering', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Trophy Fabrication', 'EXPERIENCE', 'PROGRAMME_AND_EXPERIENCE', 24000.00, 40, 'Trophies and awards moment physical production.', 'trophy-fabrication', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Branding, Print & Signage Production', 'MARKETING', 'MARKETING_AND_COMMS', 56000.00, 50, 'Environmental branding, digital signage, print, and delegate identity assets.', 'branding-signage', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Event Insurance & Compliance Advisory', 'RISK', 'RISK_AND_COMPLIANCE', 20000.00, 60, 'Risk assessment, insurance checks, accessibility, licensing, and contingency.', 'insurance-compliance', NOW(), NOW()),
-        (gen_random_uuid(), v_budget_id, 'Venue Hire', 'VENUE', 'VENUE_AND_PRODUCTION', 110000.00, 70, 'The Brewery hire, access windows, and operational venue support.', 'venue', NOW(), NOW());
 
     INSERT INTO eventorch.activity_entries (
         id, organization_id, event_id, activity_type, entity_type, entity_id,

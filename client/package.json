@@ -19,7 +19,9 @@
     "changeset:publish": "changeset publish",
     "prepare": "husky",
     "rename": "node --import tsx/esm scripts/rename.ts",
-    "clean": "turbo clean && rm -rf node_modules .turbo"
+    "clean": "turbo clean && rm -rf node_modules .turbo",
+    "check-format": "prettier --check \"apps/**/*.{ts,tsx,js,json,css}\" \"packages/**/*.{ts,tsx,js,json,css}\"",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.8",

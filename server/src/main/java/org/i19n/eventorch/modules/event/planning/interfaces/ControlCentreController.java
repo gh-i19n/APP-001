@@ -19,7 +19,7 @@ public class ControlCentreController {
     private final ControlCentreService controlCentreService;
 
     @GetMapping("/centre")
-    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_CONTROL_CENTRE')")
     public ResponseEntity<ApiResponse<ControlCentreResponse>> centre(
         @PathVariable String eventId
     ) {

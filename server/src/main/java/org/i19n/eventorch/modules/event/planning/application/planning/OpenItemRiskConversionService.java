@@ -3,16 +3,16 @@ package org.i19n.eventorch.modules.event.planning.application.planning;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.domain.enums.Priority;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
-import org.i19n.eventorch.modules.event.planning.domain.planning.OpenItemServiceConversion;
+import org.i19n.eventorch.modules.event.planning.domain.planning.OpenItemConversion;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.RiskItem;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.CorporateEventPlanRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
-import org.i19n.eventorch.modules.event.planning.infrastructure.repository.OpenItemServiceConversionRepository;
+import org.i19n.eventorch.modules.event.planning.infrastructure.repository.OpenItemConversionRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.RiskItemRepository;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ConvertOpenItemToRiskRequest;
-import org.i19n.eventorch.modules.event.planning.interfaces.dto.OpenItemServiceConversionResponse;
+import org.i19n.eventorch.modules.event.planning.interfaces.dto.OpenItemConversionResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -31,13 +31,13 @@ public class OpenItemRiskConversionService {
     private final EventRepository eventRepository;
     private final PlanningIssueRepository planningIssueRepository;
     private final RiskItemRepository riskItemRepository;
-    private final OpenItemServiceConversionRepository conversionRepository;
+    private final OpenItemConversionRepository conversionRepository;
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     @Transactional
-    public OpenItemServiceConversionResponse convert(
+    public OpenItemConversionResponse convert(
             UUID planId,
-            OpenItemServiceConversion.SourceType sourceType,
+            OpenItemConversion.SourceType sourceType,
             UUID sourceId,
             ConvertOpenItemToRiskRequest request,
             UUID organizationId,
@@ -65,17 +65,33 @@ public class OpenItemRiskConversionService {
         risk.setPhase("PLANNING");
         risk = riskItemRepository.save(risk);
 
-        OpenItemServiceConversion conversion = new OpenItemServiceConversion();
+        OpenItemConversion conversion = new OpenItemConversion();
         conversion.setPlanId(planId);
         conversion.setSourceType(sourceType);
         conversion.setSourceId(sourceId);
         conversion.setSourceAnswer(sourceAnswer);
-        conversion.setTargetType(OpenItemServiceConversion.TargetType.RISK);
+        conversion.setTargetType(OpenItemConversion.TargetType.RISK);
         conversion.setRiskItemId(risk.getId());
         conversion.setConvertedBy(convertedBy);
         conversion = conversionRepository.save(conversion);
 
-        return OpenItemServiceConversionResponse.fromRisk(conversion, risk);
+        return OpenItemConversionResponse.fromRisk(conversion, risk);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OpenItemConversionResponse> list(
+            UUID planId,
+            UUID organizationId) {
+        requireOwnedPlan(planId, organizationId);
+        return conversionRepository.findAllByPlanIdOrderByCreatedAtDesc(planId).stream()
+                .filter(conversion -> conversion.getTargetType() == OpenItemConversion.TargetType.RISK)
+                .map(conversion -> {
+                    RiskItem risk = riskItemRepository.findById(conversion.getRiskItemId())
+                            .orElseThrow(() -> new IllegalStateException(
+                                    "Converted risk item no longer exists."));
+                    return OpenItemConversionResponse.fromRisk(conversion, risk);
+                })
+                .toList();
     }
 
     private CorporateEventPlan requireOwnedPlan(UUID planId, UUID organizationId) {
@@ -89,7 +105,7 @@ public class OpenItemRiskConversionService {
 
     private String loadSourceAnswer(
             CorporateEventPlan plan,
-            OpenItemServiceConversion.SourceType sourceType,
+            OpenItemConversion.SourceType sourceType,
             UUID sourceId) {
         return switch (sourceType) {
             case PLANNING_ISSUE -> {

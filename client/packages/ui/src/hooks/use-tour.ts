@@ -1,8 +1,8 @@
 "use client";
 
+import { driver, type Config, type DriveStep } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { driver, type Config, type DriveStep } from "driver.js";
 
 export type TourStep = DriveStep;
 

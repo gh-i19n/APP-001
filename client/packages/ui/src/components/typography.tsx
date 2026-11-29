@@ -1,5 +1,5 @@
-import { cn } from "../lib/utils";
 import type { ReactNode } from "react";
+import { cn } from "../lib/utils";
 
 /**
  * The application's label typography, in one place.
@@ -55,10 +55,10 @@ export function SectionHeading({ children, className }: LabelProperties) {
 }
 
 /**
- * Labels a single value in a detail grid or form ("Venue name", "Duration").
- * Quiet by design — the value it introduces is the content, not the label.
+ * Labels a displayed value in a read-only detail grid ("Venue name", "Duration").
+ * Form labels belong to the shared Field component.
  */
-export function FieldLabel({ children, className }: LabelProperties) {
+export function PropertyLabel({ children, className }: LabelProperties) {
   return (
     <span
       className={cn("text-xs font-medium text-foreground-muted", className)}

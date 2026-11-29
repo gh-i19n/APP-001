@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ConceptReviewStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -11,7 +12,6 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,14 +26,28 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ConceptInternalReviewService {
 
+    private final ApplicationTime applicationTime;
+
     private final ConceptInternalReviewRepository reviewRepository;
     private final EventTeamMemberRepository teamMemberRepository;
     private final EventRepository eventRepository;
     private final EventCollaborationService collaborationService;
     private final ConceptApprovalSnapshotService snapshotService;
+    private final ConceptBaselineService conceptBaselineService;
+    private final CommercialGuardrailService commercialGuardrailService;
+    private final StageReadinessService stageReadinessService;
 
     @Transactional
     public ConceptInternalReview request(UUID eventId, UUID requestedBy, UUID reviewerId) {
+        conceptBaselineService.requireEditableEvent(eventId);
+        if (!commercialGuardrailService.isConfirmed(eventId)) {
+            throw new IllegalStateException("Confirm the commercial guardrail before requesting internal review.");
+        }
+        var blockers = stageReadinessService.conceptSubmissionBlockers(eventId);
+        if (!blockers.isEmpty()) {
+            throw new IllegalStateException(
+                "Complete the Concept before requesting internal review: " + String.join(", ", blockers));
+        }
         if (reviewerId.equals(requestedBy)) {
             throw new IllegalArgumentException("You cannot review your own concept — choose another team member.");
         }
@@ -73,6 +87,7 @@ public class ConceptInternalReviewService {
         String decision,
         String comment
     ) {
+        conceptBaselineService.lockConceptEvent(eventId);
         ConceptInternalReview review = reviewRepository.findById(reviewId)
             .orElseThrow(() -> new IllegalArgumentException("Review not found: " + reviewId));
         if (!eventId.equals(review.getEventId())) {
@@ -87,7 +102,7 @@ public class ConceptInternalReviewService {
         if (!isCurrent(review)) {
             review.setStatus(ConceptReviewStatus.SUPERSEDED);
             review.setComment("The Concept changed after this review was requested; request a fresh review.");
-            review.setDecidedAt(Instant.now());
+            review.setDecidedAt(applicationTime.now());
             return reviewRepository.save(review);
         }
         ConceptReviewStatus status = switch (decision) {
@@ -100,7 +115,7 @@ public class ConceptInternalReviewService {
         }
         review.setStatus(status);
         review.setComment(comment);
-        review.setDecidedAt(Instant.now());
+        review.setDecidedAt(applicationTime.now());
         ConceptInternalReview saved = reviewRepository.save(review);
 
         eventRepository.findById(review.getEventId()).ifPresent(event ->

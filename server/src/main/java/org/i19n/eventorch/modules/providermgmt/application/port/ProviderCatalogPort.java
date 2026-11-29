@@ -9,4 +9,7 @@ public interface ProviderCatalogPort {
     Optional<Provider> findProviderByIdAndOrganizationId(UUID providerId, UUID organizationId);
 
     Optional<Provider> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    Optional<Provider> findByOrganizationIdAndSupplierOrganizationId(
+        UUID organizationId, UUID supplierOrganizationId);
 }

@@ -44,11 +44,17 @@ public class EventFieldMetadata extends BaseEntity {
     @Column(name = "source_evidence", columnDefinition = "TEXT")
     private String sourceEvidence;
 
+    @Column(name = "authoring_origin", length = 32)
+    private String authoringOrigin;
+
+    @Column(name = "authoring_disposition", length = 32)
+    private String authoringDisposition;
+
     @Column(name = "updated_by")
     private UUID updatedBy;
 
     @Column(name = "updated_at_meta")
-    private Instant updatedAtMeta = Instant.now();
+    private Instant updatedAtMeta;
 
     public enum ValueSource {
         BRIEF_EXPLICIT,

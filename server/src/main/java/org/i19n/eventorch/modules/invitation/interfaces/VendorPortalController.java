@@ -16,20 +16,20 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/vendor")
+@RequestMapping("/api/v1/vendor/{token}")
 @RequiredArgsConstructor
 public class VendorPortalController {
 
     private final VendorPortalService vendorPortalService;
 
-    @GetMapping("/{token}")
+    @GetMapping
     public ResponseEntity<ApiResponse<VendorPortalService.VendorPortalView>> getPortal(
         @PathVariable String token
     ) {
         return ResponseEntity.ok(ApiResponse.success(vendorPortalService.getPortal(token)));
     }
 
-    @PostMapping("/{token}/requests/{invitationId}/quote")
+    @PostMapping("/requests/{invitationId}/quote")
     public ResponseEntity<ApiResponse<Void>> submitQuote(
         @PathVariable String token,
         @PathVariable UUID invitationId,
@@ -49,7 +49,7 @@ public class VendorPortalController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    @PostMapping("/{token}/requests/{invitationId}/decline")
+    @PostMapping("/requests/{invitationId}/decline")
     public ResponseEntity<ApiResponse<Void>> declineRequest(
         @PathVariable String token,
         @PathVariable UUID invitationId,
@@ -60,7 +60,7 @@ public class VendorPortalController {
     }
 
     /** Accepts one vendor invoice and leaves it pending planner approval. */
-    @PostMapping("/{token}/invoices")
+    @PostMapping("/invoices")
     public ResponseEntity<ApiResponse<Void>> submitInvoice(
         @PathVariable String token,
         @RequestBody SubmitInvoiceRequest request
@@ -72,7 +72,7 @@ public class VendorPortalController {
     }
 
     /** Accepts provider evidence for one awarded deliverable. */
-    @PostMapping("/{token}/deliverables")
+    @PostMapping("/deliverables")
     public ResponseEntity<ApiResponse<Void>> submitDeliverable(
         @PathVariable String token,
         @RequestBody SubmitDeliverableRequest request

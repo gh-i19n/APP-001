@@ -3,6 +3,7 @@ package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ApprovalRecipient;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -52,16 +53,28 @@ public record ApprovalResponse(
     public static ApprovalResponse from(
         org.i19n.eventorch.modules.event.planning.domain.planning.Approval a
     ) {
-        return from(a, List.of());
+        return from(a, List.of(), ApplicationTime.systemUtc().now());
     }
 
     public static ApprovalResponse from(
         org.i19n.eventorch.modules.event.planning.domain.planning.Approval a,
         List<ApprovalRecipient> recipients
     ) {
+        return from(a, recipients, ApplicationTime.systemUtc().now());
+    }
+
+    public static ApprovalResponse from(
+        org.i19n.eventorch.modules.event.planning.domain.planning.Approval a,
+        List<ApprovalRecipient> recipients,
+        Instant now
+    ) {
         return new ApprovalResponse(
             a.getId(), a.getEventId(), a.getSubjectType(), a.getSubjectId(),
-            a.getTitle(), a.getDescription(), a.getStatus(), a.getRequestedBy(),
+            a.getTitle(), a.getDescription(),
+            a.getStatus() == ApprovalStatus.SENT && a.isExpired(now)
+                ? ApprovalStatus.EXPIRED
+                : a.getStatus(),
+            a.getRequestedBy(),
             a.getRecipientContactId(), a.getRecipientName(), a.getRecipientEmail(),
             a.getDueDate(), a.getExpiresAt(), a.getSentAt(), a.getDecidedAt(),
             a.getDecision(), a.getDecisionComment(), a.getSnapshotJson(),

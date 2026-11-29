@@ -7,10 +7,13 @@ import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.identity.application.OrganizationAuthenticationService;
 import org.i19n.eventorch.modules.identity.application.OrganizationRegistrationService;
+import org.i19n.eventorch.modules.identity.application.PasswordRecoveryService;
 import org.i19n.eventorch.modules.identity.interfaces.dto.LoginRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RefreshTokenRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RegisterOrganizationRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.RegistrationResponse;
+import org.i19n.eventorch.modules.identity.interfaces.dto.RequestPasswordResetRequest;
+import org.i19n.eventorch.modules.identity.interfaces.dto.ResetPasswordRequest;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,15 +25,16 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/authentication")
 @RequiredArgsConstructor
 public class OrganizationRegistrationController {
 
     private final OrganizationRegistrationService registrationService;
     private final OrganizationAuthenticationService authenticationService;
     private final AuthenticationTokenService authenticationTokenService;
+    private final PasswordRecoveryService passwordRecoveryService;
 
-    @PostMapping("/authentication/register")
+    @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegistrationResponse>> registerOrganization(
             @Valid @RequestBody RegisterOrganizationRequest request) {
         RegistrationResponse response = RegistrationResponse.from(registrationService.register(
@@ -38,13 +42,12 @@ public class OrganizationRegistrationController {
                 request.firstName(),
                 request.lastName(),
                 request.email(),
-                request.password(),
-                request.userType()));
+                request.password()));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/login")
+    @PostMapping("/login")
     public ResponseEntity<ApiResponse<RegistrationResponse>> login(
             @Valid @RequestBody LoginRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
@@ -52,7 +55,7 @@ public class OrganizationRegistrationController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/refresh")
+    @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<RegistrationResponse>> refresh(
             @Valid @RequestBody RefreshTokenRequest request) {
         RegistrationResponse response = RegistrationResponse.from(
@@ -60,10 +63,31 @@ public class OrganizationRegistrationController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/authentication/logout")
+    @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
             @Valid @RequestBody RefreshTokenRequest request) {
         authenticationTokenService.revoke(request.refreshToken());
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @PostMapping("/request-password-reset")
+    public ResponseEntity<ApiResponse<Void>> requestPasswordReset(
+            @Valid @RequestBody RequestPasswordResetRequest request) {
+        if (!passwordRecoveryService.available()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+                ApiResponse.error("Password recovery is temporarily unavailable. Contact support."));
+        }
+        passwordRecoveryService.requestReset(request.email());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(null));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        if (!passwordRecoveryService.resetPassword(request.token(), request.password())) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse.error("This reset link is invalid or expired. Request a new link."));
+        }
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -72,7 +96,7 @@ public class OrganizationRegistrationController {
      * Validated against the refresh token + an ACTIVE membership in the target
      * org — the old token pair is revoked, the new pair is org-pinned.
      */
-    @PostMapping("/authentication/switch-organization")
+    @PostMapping("/switch-organization")
     public ResponseEntity<ApiResponse<RegistrationResponse>> switchOrganization(
             @Valid @RequestBody SwitchOrganizationRequest request) {
         RegistrationResponse response = RegistrationResponse.from(

@@ -56,7 +56,7 @@ components:
     backgroundColor: "{colors.surface}"
     border: "1px solid {colors.border-strong}"
     radius: "{radius.md}"
-    height: "2.25rem"
+    height: "2.5rem"
     shadow: "none"
 ---
 
@@ -95,6 +95,7 @@ The system is intentionally monochrome for navigation and action. Success, warni
 
 - `primary`: the sole high-emphasis action and selected-state color. It is neutral, not decorative.
 - `success`, `warning`, and `danger`: reserved for verified semantic states. Each may use its matching subtle background.
+- `info-blue` is the informational accent (light-blue source and explainer surfaces). Use it sparingly so informational color keeps its meaning.
 - Do not introduce additional product accents at feature level. Charts may use the five shared chart roles only when multiple series genuinely need distinction.
 
 ### Dark mode
@@ -110,11 +111,12 @@ Dark mode overrides the same semantic roles; components never branch to a second
 
 ### Weight contract
 
-- `400` regular: body copy, descriptions, values, inactive navigation.
+- `300` light: body copy, descriptions, values.
+- `400` regular: the default for anything without an explicit weight, inactive navigation.
 - `500` medium: buttons, labels, table headers, active navigation, metadata.
 - `600` semibold: page, section, card, and dialog headings.
 - `700` bold: exceptional numeric emphasis only. Do not use bold as the default heading weight.
-- Do not use `300`, `800`, or `900` in application UI.
+- Do not use `800` or `900` in application UI.
 
 ### Type scale
 
@@ -131,7 +133,7 @@ Use size and weight before color. Use uppercase only for short lifecycle eyebrow
 
 The base radius is `0.5rem` (8px), with the shadcn multiplicative radius scale. Buttons and fields use `rounded-md`; cards and dialogs use `rounded-lg`; only large containing surfaces may use `rounded-xl`. Pills are reserved for tags, statuses, avatars, and binary switches.
 
-Spacing follows Tailwind's 4px rhythm. Controls are 32–40px tall, working sections use 16–24px internal padding, and major page regions use 24–32px separation. Mobile controls that are primary to the task should provide at least a 44px touch target even when the visible control remains compact.
+Spacing follows Tailwind's 4px rhythm. Standard input controls are 40px tall; intentionally compact variants are 32px. Working sections use 16–24px internal padding, and major page regions use 24–32px separation. Mobile controls that are primary to the task should provide at least a 44px touch target even when the visible control remains compact.
 
 ## Borders and elevation
 
@@ -169,7 +171,7 @@ Focus rings are not elevation. They are interaction indicators and use the `ring
 
 ### Inputs, textareas, and selects
 
-- Height is 36px, radius 6.4px, 1px `input` border, 14px regular text, and no shadow.
+- Default height is 40px, radius 6.4px, 1px `input` border, 14px regular text, and no shadow. Compact variants may remain 32px tall.
 - `surface` fields are white; `inset` fields use the subtle fill while keeping the border.
 - Focus changes both border and ring. Invalid state changes the border to danger and keeps the error message associated with the control.
 - Placeholders are muted but not italic and are never used as the only label.
@@ -207,10 +209,23 @@ Focus rings are not elevation. They are interaction indicators and use the `ring
 
 - `client/packages/ui/src/styles/variables.css` owns semantic tokens and shadcn adapters.
 - `client/packages/ui/src/styles/base.css` owns global typography and native element behavior.
-- `client/packages/ui/src/components/` owns shadcn/Radix primitives and their complete states.
-- `client/packages/ui/src/lib/icons/` is the only icon source.
-- Feature modules compose these primitives and may not introduce raw color, radius, shadow, font, or focus values.
+- `client/packages/ui/src/primitives/` owns shadcn/Radix primitives; `components/` owns reusable compositions and their complete interaction states.
+- `client/packages/icons/` is the only icon source; its Tabler-backed semantic exports and typed catalogue are consumed through `@eventorch/icons`.
+- `client/packages/ui/src/illustrations/` owns selected, licensed artwork for prominent page and panel states and compact status visuals in `InlineNotice`. Artwork follows semantic light/dark tokens and replaces status icons in notices; controls and navigation continue to use the shared icon registry.
+- Code outside `client/packages/ui/src/components/` never imports or renders shadcn/Radix primitives. Only `client/packages/ui/src/components/` composes the private primitives into meaningful shared components; ESLint enforces the import boundary. Do not use aliases, re-exports, or pass-through wrappers to bypass it. Add a reusable product-neutral composition when none fits and migrate all consumers. Feature modules may not introduce raw color, radius, shadow, font, or focus values.
 - `components.json` uses the `new-york` style, neutral base, CSS variables, and the shared UI aliases.
+
+## Illustration selection rule
+
+Apply this rule whenever adding or changing an illustration in any application or shared component:
+
+1. Identify the workflow, message, and state that the artwork must support. Ready for review, approved, empty, loading, and failed are distinct states.
+2. Inspect the full GitLab catalogue at `client/.illustration-library/gitlab-svgs/gallery.html` and its source assets. The components already in `client/packages/ui/src/illustrations/` are only a selected subset.
+3. Reuse an imported illustration when it fits the message. If the catalogue offers a better match, adapt that artwork into `client/packages/ui/src/illustrations/`. Do not force a search, success, or generic status illustration into an unrelated context.
+4. Give each adapted component a reusable, product-neutral name. Retain the upstream asset reference and MIT attribution. Use the existing semantic illustration colours for light and dark themes.
+5. Import adapted artwork through `@eventorch/ui/illustrations/<name>`. Keep raw catalogue assets outside application imports and production bundles.
+6. Align the illustration with the message it supports. Keep actions visually separate when the artwork belongs to the title and description. Preserve responsive layout and hide decorative artwork from assistive technology.
+7. Inspect the rendered result and relevant states. If the catalogue is unavailable or has no suitable artwork, report that limitation before introducing unrelated artwork.
 
 ## Review checklist
 

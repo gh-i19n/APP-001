@@ -1,10 +1,4 @@
-import {
-  describe,
-  expect,
-  it,
-  render,
-  screen,
-} from "@eventorch/test-utils";
+import { describe, expect, it, render, screen } from "@eventorch/test-utils";
 import { BreadcrumbTrail } from "../breadcrumbs";
 
 import { vi } from "vitest";

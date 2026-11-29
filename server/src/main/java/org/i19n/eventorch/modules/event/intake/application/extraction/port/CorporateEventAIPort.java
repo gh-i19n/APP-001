@@ -13,6 +13,8 @@ public interface CorporateEventAIPort {
 
     String providerName();
 
+    default String modelName() { return "unavailable"; }
+
     boolean available();
 
     BriefExtractionResult extract(ExtractionPrompt prompt);
@@ -28,6 +30,144 @@ public interface CorporateEventAIPort {
     ObjectivePriorityDraft generateObjectivePriorities(ObjectivePrioritiesPrompt prompt);
 
     BudgetEstimateDraft estimateBudget(BudgetEstimatePrompt prompt);
+
+    /** Suggests event-wide package and service handoffs from approved delivery plans. */
+    default CoordinationDependencySuggestions suggestCoordinationDependencies(
+        CoordinationDependencyPrompt prompt
+    ) {
+        return null;
+    }
+
+    /** Optional AI candidate pass. Only the risk application service can validate or save its output. */
+    default EventRiskSuggestions suggestEventRisks(EventRiskPrompt prompt) { return null; }
+
+    /** Writes short, outcome-first labels for existing risks without changing their descriptions. */
+    default EventRiskHeadlines summarizeEventRisks(EventRiskHeadlinePrompt prompt) { return null; }
+
+    record EventRiskPrompt(List<DependencyPackageCandidate> packages,
+                           List<ExistingDependencyCandidate> dependencies,
+                           List<ControlExceptionCandidate> controlExceptions) {}
+
+    record ControlExceptionCandidate(String type, String title, String detail) {}
+
+    record EventRiskSuggestions(List<EventRiskSuggestion> suggestions) {}
+
+    record EventRiskSuggestion(String packageId, String risk, String headline, String evidence,
+                               String triggerCondition, String mitigation,
+                               String likelihood, String impact, String confidence) {}
+
+    record EventRiskHeadlinePrompt(List<EventRiskHeadlineInput> risks) {}
+
+    record EventRiskHeadlineInput(String id, String risk, String evidence) {}
+
+    record EventRiskHeadlines(List<EventRiskHeadline> headlines) {}
+
+    record EventRiskHeadline(String id, String headline) {}
+
+    /** Approved work and existing links supplied to an AI provider. */
+    record CoordinationDependencyPrompt(
+        List<DependencyPackageCandidate> packages,
+        List<DependencyServiceCandidate> services,
+        List<ExistingDependencyCandidate> existingDependencies,
+        boolean requirePackageCoverage,
+        boolean packageCoverageRetry,
+        String eventStartDate, String eventEndDate, String scheduleBasis,
+        List<String> reviewFocus
+    ) {
+        public CoordinationDependencyPrompt(List<DependencyPackageCandidate> packages,
+            List<DependencyServiceCandidate> services, List<ExistingDependencyCandidate> existingDependencies,
+            boolean requirePackageCoverage, boolean packageCoverageRetry,
+            String eventStartDate, String eventEndDate, String scheduleBasis) {
+            this(packages, services, existingDependencies, requirePackageCoverage, packageCoverageRetry,
+                eventStartDate, eventEndDate, scheduleBasis, List.of());
+        }
+        public CoordinationDependencyPrompt(List<DependencyPackageCandidate> packages,
+            List<DependencyServiceCandidate> services, List<ExistingDependencyCandidate> existingDependencies,
+            boolean requirePackageCoverage, boolean packageCoverageRetry) {
+            this(packages, services, existingDependencies, requirePackageCoverage, packageCoverageRetry,
+                null, null, "PRE_EVENT_PREPARATION");
+        }
+    }
+
+    /** The package facts relevant to sequencing work. */
+    record DependencyPackageCandidate(
+        String id,
+        String name,
+        String outcome,
+        String scope,
+        String targetStartDate,
+        String targetEndDate,
+        String eventCoverage, List<DependencyReadinessOutput> readinessOutputs
+    ) {
+        public DependencyPackageCandidate(String id, String name, String outcome, String scope,
+            String targetStartDate, String targetEndDate) {
+            this(id, name, outcome, scope, targetStartDate, targetEndDate, null, List.of());
+        }
+    }
+
+    /** The service facts relevant to provider handoffs. */
+    record DependencyServiceCandidate(
+        String id,
+        String name,
+        String description,
+        String packageId,
+        String packageName,
+        String targetDeliveryDate,
+        String eventCoverage, String completionCheck, List<DependencyReadinessOutput> readinessOutputs
+    ) {
+        public DependencyServiceCandidate(String id, String name, String description, String packageId,
+            String packageName, String targetDeliveryDate) {
+            this(id, name, description, packageId, packageName, targetDeliveryDate, null, null, List.of());
+        }
+    }
+
+    record DependencyReadinessOutput(String id, String name, String description,
+        String acceptanceCriteria, String readyByDate) {}
+
+    record DependencyHandoffEvidence(String scope, String prerequisite, String waitingWork,
+        String predecessorEvidence, String successorEvidence,
+        List<String> predecessorSourceIds, List<String> successorSourceIds, String evidenceBasis) {
+        public DependencyHandoffEvidence(String scope, String prerequisite, String waitingWork,
+            String predecessorEvidence, String successorEvidence) {
+            this(scope, prerequisite, waitingWork, predecessorEvidence, successorEvidence,
+                List.of(), List.of(), null);
+        }
+    }
+
+    /** A saved link the provider may flag for reviewed reclassification. */
+    record ExistingDependencyCandidate(
+        String kind,
+        String predecessorId,
+        String successorId,
+        boolean blocking,
+        String reason
+    ) {}
+
+    /** The provider's proposed links; the application still validates them. */
+    record CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions,
+        String summary, List<String> missingInformation) {
+        public CoordinationDependencySuggestions(List<CoordinationDependencySuggestion> suggestions) {
+            this(suggestions, null, List.of());
+        }
+    }
+
+    /** One proposed handoff for a human to review. */
+    record CoordinationDependencySuggestion(
+        String kind,
+        String predecessorId,
+        String successorId,
+        String relationship,
+        Boolean blocking,
+        String reason,
+        String rationale,
+        String confidence,
+        DependencyHandoffEvidence handoff
+    ) {
+        public CoordinationDependencySuggestion(String kind, String predecessorId, String successorId,
+            String relationship, Boolean blocking, String reason, String rationale, String confidence) {
+            this(kind, predecessorId, successorId, relationship, blocking, reason, rationale, confidence, null);
+        }
+    }
 
     record ExtractionPrompt(String rawBrief, String sourceType) {}
 
@@ -55,7 +195,7 @@ public interface CorporateEventAIPort {
         String venueName,
         String venueCity,
         String venueCountry,
-        Double budgetTotal,
+        java.math.BigDecimal budgetTotal,
         String budgetCurrency,
         String budgetNotes,
         String programmeFormat,

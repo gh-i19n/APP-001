@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService;
 import org.i19n.eventorch.modules.event.planning.application.port.EventCollaborationPort;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -10,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +28,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ConceptAmendmentService {
+
+    private final ApplicationTime applicationTime;
 
     private final EventCollaborationPort eventPort;
     private final EventCollaborationService collaborationService;
@@ -50,7 +52,7 @@ public class ConceptAmendmentService {
         if (event == null || event.isConceptLocked()) {
             return;
         }
-        event.setConceptLockedAt(Instant.now());
+        event.setConceptLockedAt(applicationTime.now());
         Event saved = eventPort.saveEvent(event);
         collaborationService.trackActivity(
             saved.getOrganizationId(), saved.getId(), "CONCEPT_LOCKED",
@@ -59,9 +61,9 @@ public class ConceptAmendmentService {
     }
 
     /**
-     * Reopens a client-approved concept for amendment: clears the baseline
-     * lock so the Understanding of the Brief can be edited again. The concept
-     * must be re-approved by the client (which re-locks it) before the Concept
+     * Reopens a client-approved concept for amendment so the team can add a
+     * revised source brief. The concept must be re-approved by the client
+     * (which re-locks it) before the Concept
      * stage can be completed, and re-reviewed internally before it can be
      * re-sent. A reason is required and the current Coordination impact is
      * captured alongside it, both in the activity audit trail — this closes

@@ -73,7 +73,7 @@ public final class CoordinationCommercialMutationResponse {
                 item.getLifecycleStatus().name(),
                 item.getHealth().name(),
                 item.getBudgetTreatment().name(),
-                item.getScheduleWindow().name()
+                item.getScheduleWindow() == null ? null : item.getScheduleWindow().name()
             );
         }
     }
@@ -89,7 +89,9 @@ public final class CoordinationCommercialMutationResponse {
         int lagDays,
         boolean blocking,
         String criticality,
-        String status
+        String status,
+        String fulfillmentNote,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff
     ) {
         /** Maps one package dependency into the small mutation response. */
         public static Dependency from(PackageDependency item) {
@@ -103,7 +105,8 @@ public final class CoordinationCommercialMutationResponse {
                 item.getLagDays(),
                 item.isBlocking(),
                 item.getCriticality().name(),
-                item.getStatus().name()
+                item.getStatus().name(),
+                item.getFulfillmentNote(), item.getHandoff()
             );
         }
     }
@@ -114,13 +117,15 @@ public final class CoordinationCommercialMutationResponse {
         long version,
         UUID predecessorServiceId,
         UUID successorServiceId,
+        boolean blocking,
         String status,
-        String reason
+        String reason,
+        org.i19n.eventorch.modules.event.planning.domain.coordination.DependencyHandoff handoff
     ) {
         public static ServiceDependencyResult from(ServiceDependency item) {
             return new ServiceDependencyResult(
                 item.getId(), item.getVersion(), item.getPredecessorServiceId(),
-                item.getSuccessorServiceId(), item.getStatus().name(), item.getReason());
+                item.getSuccessorServiceId(), item.isBlocking(), item.getStatus().name(), item.getReason(), item.getHandoff());
         }
     }
 
@@ -196,6 +201,8 @@ public final class CoordinationCommercialMutationResponse {
         long version,
         UUID deliveryPackageId,
         String name,
+        String completionCheck,
+        String sourcingRoute,
         java.math.BigDecimal estimatedAmount,
         String lifecycleStatus,
         UUID providerId,
@@ -208,6 +215,8 @@ public final class CoordinationCommercialMutationResponse {
                 item.getVersion(),
                 item.getDeliveryPackageId(),
                 item.getName(),
+                item.getCompletionCheck(),
+                item.getSourcingRoute().name(),
                 item.getEstimatedAmount(),
                 item.getLifecycleStatus().name(),
                 item.getProviderId(),

@@ -20,7 +20,8 @@ public record ProviderResponse(
     Integer rating,
     Instant createdAt,
     Instant updatedAt,
-    UUID organizationId
+    UUID organizationId,
+    UUID supplierOrganizationId
 ) {
     public static ProviderResponse from(Provider provider) {
         return new ProviderResponse(
@@ -37,7 +38,8 @@ public record ProviderResponse(
             provider.getRating(),
             provider.getCreatedAt(),
             provider.getUpdatedAt(),
-            provider.getOrganizationId()
+            provider.getOrganizationId(),
+            provider.getSupplierOrganizationId()
         );
     }
 }

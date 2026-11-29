@@ -12,7 +12,7 @@ buildscript {
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.0"
+    id("org.springframework.boot") version "4.1.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.flywaydb.flyway") version "12.4.0"
 }
@@ -62,6 +62,7 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.2.5")
     implementation("org.apache.poi:poi-scratchpad:5.2.5")
     implementation("org.apache.pdfbox:pdfbox:3.0.3")
+    implementation("com.ibm.icu:icu4j:78.3")
 
     // Dev tooling
     compileOnly("org.projectlombok:lombok")

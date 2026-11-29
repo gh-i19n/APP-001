@@ -9,7 +9,8 @@
     "NEXT_PUBLIC_PORTAL_URL",
     "NEXT_PUBLIC_VENDOR_URL",
     "NEXT_PUBLIC_WS_URL",
-    "SESSION_SECRET"
+    "SESSION_SECRET",
+    "VERCEL"
   ],
   "tasks": {
     "build": {
@@ -24,7 +25,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "inputs": ["src/**", "__tests__/**", "vitest.config.ts"]
+      "inputs": ["$TURBO_DEFAULT$", "vitest.config.ts"],
+      "dependsOn": ["^typecheck"]
     },
     "test:watch": {
       "cache": false,

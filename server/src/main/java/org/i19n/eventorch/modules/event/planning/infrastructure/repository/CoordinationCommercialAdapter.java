@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.infrastructure.repository;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.port.CoordinationCommercialPort;
 import org.i19n.eventorch.modules.event.planning.domain.coordination.CommercialBudget;
@@ -61,6 +62,18 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         );
     }
 
+    /** Serializes graph mutations that validate against the plan's current edges. */
+    @Override
+    public Optional<CoordinationPlan> lockPlanByEventId(UUID eventId) {
+        return entityManager.createQuery(
+                "select p from CoordinationPlan p where p.eventId = :eventId",
+                CoordinationPlan.class)
+            .setParameter("eventId", eventId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultStream()
+            .findFirst();
+    }
+
     /** Persists the package portfolio's plan-level state. */
     @Override
     public CoordinationPlan savePlan(CoordinationPlan plan) {
@@ -76,6 +89,19 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
                 """, DeliveryPackage.class)
             .setParameter("packageId", packageId)
             .setParameter("eventId", eventId)
+            .getResultStream()
+            .findFirst();
+    }
+
+    @Override
+    public Optional<DeliveryPackage> lockPackageForTemplateRepair(UUID packageId, UUID eventId) {
+        return entityManager.createQuery("""
+                select p from DeliveryPackage p
+                where p.id = :packageId and p.eventId = :eventId
+                """, DeliveryPackage.class)
+            .setParameter("packageId", packageId)
+            .setParameter("eventId", eventId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .getResultStream()
             .findFirst();
     }
@@ -313,6 +339,22 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
             .findFirst();
     }
 
+    @Override
+    public Optional<ServiceEngagement> lockEngagementByIdAndPackageId(
+        UUID engagementId,
+        UUID packageId
+    ) {
+        return entityManager.createQuery("""
+                select e from ServiceEngagement e
+                where e.id = :engagementId and e.deliveryPackageId = :packageId
+                """, ServiceEngagement.class)
+            .setParameter("engagementId", engagementId)
+            .setParameter("packageId", packageId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultStream()
+            .findFirst();
+    }
+
     /** Persists sourcing and provider-delivery state. */
     @Override
     public ServiceEngagement saveEngagement(ServiceEngagement engagement) {
@@ -395,6 +437,12 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
         return entityManager.merge(deliverable);
     }
 
+    /** Removes a draft output after its removal has been recorded in activity history. */
+    @Override
+    public void deleteDeliverable(PackageDeliverable deliverable) {
+        entityManager.remove(deliverable);
+    }
+
     /** Every SUBMITTED, deemed-enabled deliverable across all events; the sweep
      *  then filters these by each one's event-aware deemed deadline. */
     @Override
@@ -422,6 +470,18 @@ public class CoordinationCommercialAdapter implements CoordinationCommercialPort
                 order by e.createdAt asc
                 """, CommercialLedgerEntry.class)
             .setParameter("budgetId", budgetId)
+            .getResultList();
+    }
+
+    /** Loads only the append-only commercial facts visible in one package workspace. */
+    @Override
+    public List<CommercialLedgerEntry> findLedgerEntriesByPackageId(UUID packageId) {
+        return entityManager.createQuery("""
+                select e from CommercialLedgerEntry e
+                where e.deliveryPackageId = :packageId
+                order by e.createdAt asc
+                """, CommercialLedgerEntry.class)
+            .setParameter("packageId", packageId)
             .getResultList();
     }
 

@@ -47,6 +47,9 @@ public class BigIdeaReviewToken {
     @Column(name = "status", nullable = false)
     private String status = "PENDING";
 
+    @Column(name = "delivery_status", nullable = false, length = 16)
+    private String deliveryStatus = "PENDING";
+
     @Column(name = "client_comment", columnDefinition = "TEXT")
     private String clientComment;
 
@@ -60,14 +63,14 @@ public class BigIdeaReviewToken {
     private UUID createdBy;
 
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+    private Instant createdAt;
 
     @Version
     @Column(name = "version", nullable = false)
     private long version;
 
-    public boolean isExpired() {
-        return expiresAt != null && expiresAt.isBefore(Instant.now());
+    public boolean isExpired(Instant now) {
+        return expiresAt != null && expiresAt.isBefore(now);
     }
 
     public boolean isPending() {

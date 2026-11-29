@@ -4,7 +4,7 @@ status: draft
 
 # Package and service dependency flow
 
-This is a proposal for discussion, not an approved implementation design. It is based on the current working tree on `refactor/coordination-package-operating-model` and authenticated Chrome inspection on 14 September 2026. No application behavior or event data was changed for this review. `ai-sdlc status` reports that lifecycle state is not initialized; no gate approval is claimed.
+This is a proposal for discussion, not an approved implementation design. It is based on the current working tree on `refactor/coordination-package-operating-model` and authenticated Chrome inspection on 14 September 2026. No application behavior or event data was changed for this review.
 
 ## Authenticated Chrome observations
 

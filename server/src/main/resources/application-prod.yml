@@ -44,6 +44,10 @@ eventorch:
       api-key: ${OPENAI_API_KEY}
       base-url: ${OPENAI_BASE_URL}
       model: ${OPENAI_MODEL}
+    openrouter:
+      api-key: ${OPENROUTER_API_KEY}
+      base-url: ${OPENROUTER_BASE_URL}
+      model: ${OPENROUTER_MODEL}
     deepseek:
       api-key: ${DEEPSEEK_API_KEY}
       base-url: ${DEEPSEEK_BASE_URL}

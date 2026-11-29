@@ -5,33 +5,31 @@
   "private": true,
   "exports": {
     "./globals.css": "./src/styles/global.css",
-    "./themes.css": "./src/styles/theme.css",
     "./postcss.config": "./postcss.config.mjs",
-    "./lib/*": [
-      "./src/lib/*.ts",
-      "./src/lib/*.tsx"
-    ],
-    "./lib/inputs": "./src/lib/inputs/index.tsx",
-    "./lib/inputs/*": [
-      "./src/lib/inputs/*.ts",
-      "./src/lib/inputs/*.tsx"
-    ],
-    "./lib/button": "./src/lib/button/index.tsx",
-    "./lib/button/index": "./src/lib/button/index.tsx",
-    "./lib/data-table": "./src/lib/data-table/index.ts",
-    "./lib/data-table/*": [
-      "./src/lib/data-table/*.ts",
-      "./src/lib/data-table/*.tsx"
-    ],
-    "./lib/icons/icon": "./src/lib/icons/icon.tsx",
-    "./lib/icons/*": [
-      "./src/lib/icons/*.ts",
-      "./src/lib/icons/*.tsx"
-    ],
+    "./lib/*": "./src/lib/*.ts",
+    "./lib/utils/date-time": "./src/lib/utils/date-time.ts",
+    "./lib/utils/viewer-time-provider": "./src/lib/utils/viewer-time-provider.tsx",
     "./components/*": "./src/components/*.tsx",
     "./hooks": "./src/hooks/index.ts",
     "./hooks/*": "./src/hooks/*.ts",
-    "./context/*": "./src/context/*.tsx"
+    "./context/*": "./src/context/*.tsx",
+    "./illustrations/*": "./src/illustrations/*.tsx",
+    "./gantt.css": "./src/styles/gantt.css",
+    "./components/tooltip/index": "./src/components/tooltip/index.ts",
+    "./components/error/index": "./src/components/error/index.ts",
+    "./components/impact-preview/index": "./src/components/impact-preview/index.ts",
+    "./components/dashboard/index": "./src/components/dashboard/index.ts",
+    "./components/gantt/index": "./src/components/gantt/index.ts",
+    "./components/gantt/gantt-scale": "./src/components/gantt/gantt-scale.ts",
+    "./components/gantt/gantt-types": "./src/components/gantt/gantt-types.ts",
+    "./components/tools/constants": "./src/components/tools/constants.ts",
+    "./components/inputs/date-picker/index": "./src/components/inputs/date-picker/index.ts",
+    "./components/dashboard/components/index": "./src/components/dashboard/components/index.ts",
+    "./types/*": "./src/types/*.ts",
+    "./hooks/use-breadcrumbs": "./src/hooks/use-breadcrumbs.tsx",
+    "./hooks/use-controllable-state": "./src/hooks/use-controllable-state.tsx",
+    "./hooks/use-mobile": "./src/hooks/use-mobile.tsx",
+    "./hooks/use-multistep-form": "./src/hooks/use-multistep-form.tsx"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
@@ -82,7 +80,6 @@
     "@radix-ui/react-toggle-group": "^1.1.10",
     "@radix-ui/react-tooltip": "^1.2.7",
     "@tanstack/react-query": "^5.62.14",
-    "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -90,9 +87,7 @@
     "driver.js": "^1.4.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
-    "iconsax-react": "^0.0.8",
     "input-otp": "^1.4.2",
-    "lucide-react": "^1.7.0",
     "radix-ui": "^1.4.3",
     "react-day-picker": "8.10.1",
     "react-resizable-panels": "^2.1.9",
@@ -101,7 +96,8 @@
     "tailwind-merge": "^3.3.1",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^1.1.2",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@eventorch/icons": "workspace:*"
   },
   "devDependencies": {
     "@eventorch/eslint-config": "workspace:*",

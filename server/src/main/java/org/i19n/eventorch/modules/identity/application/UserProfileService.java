@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.identity.interfaces.dto.UpdateProfileRequest;
 import org.i19n.eventorch.modules.identity.interfaces.dto.UserProfileResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ public class UserProfileService {
 
     @Transactional
     public RegistrationResponse.UserSummary setUserType(UUID userId, UUID organizationId, String userType) {
+        requirePlannerType(organizationId, userType);
         User user = userRepository.findByIdAndOrganizationId(userId, organizationId)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
         user.setUserType(userType);
@@ -35,12 +37,11 @@ public class UserProfileService {
     @Transactional
     public RegistrationResponse.UserSummary completeOnboarding(UUID userId, UUID organizationId,
             CompleteOnboardingRequest request) {
+        requirePlannerType(organizationId, request == null ? "PLANNER" : request.userType());
         User user = userRepository.findByIdAndOrganizationId(userId, organizationId)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
         user.setOnboardingCompleted(true);
-        if (request != null && request.userType() != null) {
-            user.setUserType(request.userType());
-        }
+        user.setUserType("PLANNER");
         userRepository.save(user);
         return userSummary(user, organizationId);
     }
@@ -71,6 +72,17 @@ public class UserProfileService {
                 user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
                 orgRoleOf(user.getId(), organizationId),
                 user.isOnboardingCompleted(), user.getUserType());
+    }
+
+    private void requirePlannerType(UUID organizationId, String userType) {
+        Organization org = organizationRepository.findById(organizationId)
+            .orElseThrow(() -> new IllegalStateException("Organization not found"));
+        if (!"PLANNER_ORG".equals(org.getOrgType())) {
+            throw new AccessDeniedException("Planner onboarding is not available for this organization.");
+        }
+        if (userType != null && !"PLANNER".equals(userType)) {
+            throw new IllegalArgumentException("Unsupported user type for planner onboarding.");
+        }
     }
 
     /** The caller's role in the ACTIVE organization — per-membership, never global. */

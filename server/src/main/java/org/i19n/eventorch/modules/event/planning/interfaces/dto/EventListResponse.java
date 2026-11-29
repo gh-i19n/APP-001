@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -28,9 +29,10 @@ public record EventListResponse(
     int totalServices,
     int completedServices,
     int blockedServices,
-    Instant createdAt
+    Instant createdAt,
+    List<String> myPermissions
 ) {
-    public static EventListResponse from(Event event) {
+    public static EventListResponse from(Event event, List<String> myPermissions) {
         return new EventListResponse(
             event.getId(),
             event.getSlug(),
@@ -47,7 +49,8 @@ public record EventListResponse(
             event.getTotalServices(),
             event.getCompletedServices(),
             event.getBlockedServices(),
-            event.getCreatedAt()
+            event.getCreatedAt(),
+            myPermissions
         );
     }
 }

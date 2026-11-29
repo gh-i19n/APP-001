@@ -24,6 +24,7 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDecisionSta
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceEngagementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ public class CoordinationCommercialQueryService {
     private final EventCollaborationService collaborationService;
     private final CommercialPositionCalculator positionCalculator;
     private final TenantContext tenantContext;
+    private final ApplicationTime applicationTime;
 
     /** Returns the complete commercial workspace without creating missing state. */
     @Transactional(readOnly = true)
@@ -91,6 +93,9 @@ public class CoordinationCommercialQueryService {
             event.getId(),
             event.getSlug(),
             event.getStartDate(),
+            event.getEndDate(),
+            event.getTimezone(),
+            applicationTime.todayForEventIfKnown(event).orElse(null),
             guardrail,
             plan,
             budget,
@@ -100,6 +105,59 @@ public class CoordinationCommercialQueryService {
             dependencies,
             serviceDependencies
         );
+    }
+
+    /** Resolves tenant-scoped event identity before loading or locking its Coordination aggregates. */
+    @Transactional(readOnly = true)
+    public UUID resolveWorkspaceEventId(String eventIdOrSlug) {
+        return requireEvent(eventIdOrSlug).getId();
+    }
+
+    /** Returns one package projection and only its commercial activity. */
+    @Transactional(readOnly = true)
+    public PackageWorkspace getPackageWorkspace(String eventIdOrSlug, UUID packageId) {
+        Event event = requireEvent(eventIdOrSlug);
+        DeliveryPackage deliveryPackage = commercialPort
+            .findPackageByIdAndEventId(packageId, event.getId())
+            .orElseThrow(() -> new NoSuchElementException("Delivery package not found."));
+        CoordinationPlan plan = commercialPort.findPlanByEventId(event.getId()).orElse(null);
+        CommercialGuardrail guardrail =
+            commercialPort.findGuardrailByEventId(event.getId()).orElse(null);
+        CommercialBudget budget =
+            commercialPort.findBudgetByEventId(event.getId()).orElse(null);
+        List<Task> packageTasks = collaborationService.findTasksByParent(
+            event.getOrganizationId(), event.getId(), "DELIVERY_PACKAGE", packageId);
+        List<PackageDependency> dependencies = plan == null
+            ? List.of()
+            : commercialPort.findDependenciesByPlanId(plan.getId()).stream()
+                .filter(item -> packageId.equals(item.getPredecessorPackageId())
+                    || packageId.equals(item.getSuccessorPackageId()))
+                .toList();
+        List<CommercialLedgerEntry> ledgerEntries =
+            commercialPort.findLedgerEntriesByPackageId(packageId);
+        PackageView packageView = packageView(
+            deliveryPackage, packageTasks, dependencies, ledgerEntries);
+        List<UUID> serviceIds = packageView.serviceEngagements().stream()
+            .map(ServiceEngagement::getId)
+            .toList();
+        List<ServiceDependency> serviceDependencies = plan == null
+            ? List.of()
+            : commercialPort.findServiceDependenciesByPlanId(plan.getId()).stream()
+                .filter(item -> serviceIds.contains(item.getPredecessorServiceId())
+                    || serviceIds.contains(item.getSuccessorServiceId()))
+                .toList();
+        List<PackageOption> packageOptions = plan == null
+            ? List.of(new PackageOption(packageId, deliveryPackage.getName(),
+                deliveryPackage.getLifecycleStatus(), packageView.serviceEngagements()))
+            : commercialPort.findPackagesByPlanId(plan.getId()).stream()
+                .map(item -> new PackageOption(
+                    item.getId(), item.getName(), item.getLifecycleStatus(),
+                    commercialPort.findActiveEngagementsByPackageId(item.getId())))
+                .toList();
+        return new PackageWorkspace(
+            event.getId(), event.getStartDate(), event.getEndDate(), event.getTimezone(),
+            applicationTime.todayForEventIfKnown(event).orElse(null), guardrail, plan, budget,
+            packageOptions, packageView, dependencies, serviceDependencies);
     }
 
     /** Loads every record that belongs to one package workspace. */
@@ -170,6 +228,7 @@ public class CoordinationCommercialQueryService {
             || deliveryPackage.getLifecycleStatus() == DeliveryPackageStatus.DELIVERED;
         boolean engagementsDone = engagements.stream()
             .allMatch(item -> item.getLifecycleStatus() == ServiceEngagementStatus.ACCEPTED
+                || item.getLifecycleStatus() == ServiceEngagementStatus.CLOSED
                 || item.getLifecycleStatus() == ServiceEngagementStatus.CANCELLED);
         boolean deliverablesDone = !deliverables.isEmpty() && deliverables.stream()
             .allMatch(item -> item.getStatus() == PackageDeliverableStatus.ACCEPTED
@@ -204,11 +263,72 @@ public class CoordinationCommercialQueryService {
         boolean readyToAccept
     ) {}
 
+    /** Lightweight package identity shown when choosing a cross-package handoff. */
+    public record PackageOption(
+        UUID id,
+        String name,
+        DeliveryPackageStatus lifecycleStatus,
+        List<ServiceEngagement> serviceEngagements
+    ) {}
+
+    /** Read model for one package route. */
+    public record PackageWorkspace(
+        UUID eventId,
+        LocalDate eventStartDate,
+        LocalDate eventEndDate,
+        String eventTimezone,
+        LocalDate eventToday,
+        CommercialGuardrail guardrail,
+        CoordinationPlan coordinationPlan,
+        CommercialBudget commercialBudget,
+        List<PackageOption> packages,
+        PackageView packageView,
+        List<PackageDependency> dependencies,
+        List<ServiceDependency> serviceDependencies
+    ) {
+        public PackageWorkspace(
+            UUID eventId,
+            LocalDate eventStartDate,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            List<PackageOption> packages,
+            PackageView packageView,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventStartDate, null, null, null, guardrail, coordinationPlan,
+                commercialBudget, packages, packageView, dependencies, serviceDependencies);
+        }
+
+        /** Compatibility constructor for callers that already supply the event timezone. */
+        public PackageWorkspace(
+            UUID eventId,
+            LocalDate eventStartDate,
+            String eventTimezone,
+            LocalDate eventToday,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            List<PackageOption> packages,
+            PackageView packageView,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventStartDate, null, eventTimezone, eventToday, guardrail,
+                coordinationPlan, commercialBudget, packages, packageView,
+                dependencies, serviceDependencies);
+        }
+    }
+
     /** Read model for the complete event-level Coordination commercial workspace. */
     public record Workspace(
         UUID eventId,
         String eventSlug,
         LocalDate eventStartDate,
+        LocalDate eventEndDate,
+        String eventTimezone,
+        LocalDate eventToday,
         CommercialGuardrail guardrail,
         CoordinationPlan coordinationPlan,
         CommercialBudget commercialBudget,
@@ -231,7 +351,7 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, null, guardrail, coordinationPlan,
                 commercialBudget, commercialPosition, ledgerEntries, packages,
                 dependencies, List.of());
         }
@@ -248,8 +368,29 @@ public class CoordinationCommercialQueryService {
             List<PackageView> packages,
             List<PackageDependency> dependencies
         ) {
-            this(eventId, eventSlug, eventStartDate, guardrail, coordinationPlan,
+            this(eventId, eventSlug, eventStartDate, null, null, null, guardrail, coordinationPlan,
                 commercialBudget, null, List.of(), packages, dependencies, List.of());
+        }
+
+        /** Compatibility constructor for callers that already supply timezone and today. */
+        public Workspace(
+            UUID eventId,
+            String eventSlug,
+            LocalDate eventStartDate,
+            String eventTimezone,
+            LocalDate eventToday,
+            CommercialGuardrail guardrail,
+            CoordinationPlan coordinationPlan,
+            CommercialBudget commercialBudget,
+            CommercialPositionCalculator.CommercialPosition commercialPosition,
+            List<CommercialLedgerEntry> ledgerEntries,
+            List<PackageView> packages,
+            List<PackageDependency> dependencies,
+            List<ServiceDependency> serviceDependencies
+        ) {
+            this(eventId, eventSlug, eventStartDate, null, eventTimezone, eventToday,
+                guardrail, coordinationPlan, commercialBudget, commercialPosition,
+                ledgerEntries, packages, dependencies, serviceDependencies);
         }
     }
 }

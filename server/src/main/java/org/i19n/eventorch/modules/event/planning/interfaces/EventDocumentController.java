@@ -40,7 +40,7 @@ public class EventDocumentController {
         @PathVariable UUID documentId
     ) {
         EventDocumentDetailResponse response =
-            EventDocumentDetailResponse.from(documentService.getById(documentId));
+            EventDocumentDetailResponse.from(documentService.getById(eventId, documentId));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -50,7 +50,7 @@ public class EventDocumentController {
         @PathVariable String eventId,
         @PathVariable UUID documentId
     ) {
-        EventDocumentService.StoredContent stored = documentService.getContent(documentId);
+        EventDocumentService.StoredContent stored = documentService.getContent(eventId, documentId);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(
             ContentDisposition.inline().filename(stored.document().getFilename()).build());

@@ -13,6 +13,7 @@ public record BigIdeaReviewStatusResponse(
         String clientEmail,
         String clientComment,
         String expiresAt,
-        boolean expired
+        boolean expired,
+        String deliveryStatus
     ) {}
 }

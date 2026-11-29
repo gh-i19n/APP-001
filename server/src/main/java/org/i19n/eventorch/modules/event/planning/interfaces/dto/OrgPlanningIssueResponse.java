@@ -1,6 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
 import org.i19n.eventorch.modules.event.planning.application.collaboration.PortfolioWorkService;
+import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,6 +25,8 @@ public record OrgPlanningIssueResponse(
     String status,
     UUID assignedTo,
     LocalDate dueDate,
+    boolean overdue,
+    boolean deadlineStatusAvailable,
     Instant createdAt
 ) {
     public static OrgPlanningIssueResponse from(PortfolioWorkService.MyIssue enriched) {
@@ -40,6 +43,14 @@ public record OrgPlanningIssueResponse(
             issue.getStatus().name(),
             issue.getAssignedTo(),
             issue.getDueDate(),
+            issue.getDueDate() != null
+                && enriched.eventToday() != null
+                && (issue.getStatus() == PlanningIssue.PlanningIssueStatus.OPEN
+                    || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ANSWERED
+                    || issue.getStatus() == PlanningIssue.PlanningIssueStatus.REOPENED
+                    || issue.getStatus() == PlanningIssue.PlanningIssueStatus.ESCALATED)
+                && issue.getDueDate().isBefore(enriched.eventToday()),
+            enriched.eventToday() != null,
             issue.getCreatedAt()
         );
     }

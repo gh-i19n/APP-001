@@ -13,20 +13,20 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/organization")
+@RequestMapping("/api/v1/organization/members")
 @RequiredArgsConstructor
 public class OrganizationController {
 
     private final OrganizationMemberService memberService;
     private final TenantContext tenantContext;
 
-    @GetMapping("/members")
+    @GetMapping
     @PreAuthorize("@organizationPerms.isMember()")
     public ResponseEntity<ApiResponse<List<OrganizationMemberService.MemberDto>>> members() {
         return ResponseEntity.ok(ApiResponse.success(memberService.listMembers(tenantContext.getOrganizationId())));
     }
 
-    @PostMapping("/members")
+    @PostMapping
     @PreAuthorize("@organizationPerms.isAdmin()")
     public ResponseEntity<ApiResponse<OrganizationMemberService.MemberDto>> addMember(
         @RequestBody CreateMemberRequest request
@@ -35,7 +35,7 @@ public class OrganizationController {
             memberService.addMember(tenantContext.getOrganizationId(), request.email(), OrgRole.valueOf(request.role()))));
     }
 
-    @PatchMapping("/members/{memberId}")
+    @PatchMapping("/{memberId}")
     @PreAuthorize("@organizationPerms.isAdmin()")
     public ResponseEntity<ApiResponse<OrganizationMemberService.MemberDto>> updateMember(
         @PathVariable UUID memberId,
@@ -45,7 +45,7 @@ public class OrganizationController {
             memberService.updateMemberRole(tenantContext.getOrganizationId(), memberId, OrgRole.valueOf(request.role()))));
     }
 
-    @DeleteMapping("/members/{memberId}")
+    @DeleteMapping("/{memberId}")
     @PreAuthorize("@organizationPerms.isAdmin()")
     public ResponseEntity<Void> removeMember(@PathVariable UUID memberId) {
         memberService.removeMember(tenantContext.getOrganizationId(), memberId);

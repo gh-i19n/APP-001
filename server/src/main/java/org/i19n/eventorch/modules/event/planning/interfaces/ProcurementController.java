@@ -10,6 +10,7 @@ import org.i19n.eventorch.shared.ApiResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -86,7 +87,19 @@ public class ProcurementController {
                     eventId, rfpId, request.providerId()).getId())));
     }
 
-    /** Issues the prepared RFP to all shortlisted vendors. */
+    /** Removes a vendor that has not yet been invited from the RFP shortlist. */
+    @DeleteMapping("/rfps/{rfpId}/candidates/{candidateId}")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<Void> removeShortlistedCandidate(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId
+    ) {
+        procurementService.removeShortlistedCandidate(eventId, rfpId, candidateId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Opens the RFP for supplier invitations. */
     @PostMapping("/rfps/{rfpId}/issue")
     @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> issue(
@@ -96,6 +109,34 @@ public class ProcurementController {
         return ResponseEntity.ok(ApiResponse.success(
             new ProcurementMutationResponse(
                 procurementService.issue(eventId, rfpId).getId())));
+    }
+
+    /** Sends one issued RFP to one supplier through the configured email channel. */
+    @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/invite")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> inviteCandidate(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId,
+        @Valid @RequestBody ProcurementRequests.InviteCandidate request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.inviteCandidate(
+                    eventId, rfpId, candidateId, request.recipientEmail()).getId())));
+    }
+
+    /** Revokes one supplier's quote-request link. */
+    @PostMapping("/rfps/{rfpId}/candidates/{candidateId}/revoke-invitation")
+    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> revokeCandidateInvitation(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @PathVariable UUID candidateId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+            new ProcurementMutationResponse(
+                procurementService.revokeCandidateInvitation(eventId, rfpId, candidateId).getId())));
     }
 
     /** Extends an unanswered RFP deadline without restarting the sourcing record. */
@@ -144,9 +185,21 @@ public class ProcurementController {
                     eventId, rfpId, proposalId).getId())));
     }
 
+    /** Returns the internal recommendation to its service owners. */
+    @PatchMapping("/rfps/{rfpId}/return-recommendation")
+    @PreAuthorize("@eventPerms.canApproveSupplierAward(#eventId, #rfpId)")
+    public ResponseEntity<ApiResponse<ProcurementMutationResponse>> returnRecommendation(
+        @PathVariable String eventId,
+        @PathVariable UUID rfpId,
+        @Valid @RequestBody ProcurementRequests.ReturnRecommendation request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(new ProcurementMutationResponse(
+            procurementService.returnRecommendation(eventId, rfpId, request.reason()).getId())));
+    }
+
     /** Awards the recommended proposal and binds its vendor to the service need. */
     @PatchMapping("/rfps/{rfpId}/proposals/{proposalId}/award")
-    @PreAuthorize("@eventPerms.canRfpAction(#eventId, #rfpId)")
+    @PreAuthorize("@eventPerms.canApproveSupplierAward(#eventId, #rfpId)")
     public ResponseEntity<ApiResponse<ProcurementMutationResponse>> award(
         @PathVariable String eventId,
         @PathVariable UUID rfpId,

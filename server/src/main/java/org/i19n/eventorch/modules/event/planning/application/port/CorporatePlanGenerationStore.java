@@ -78,7 +78,7 @@ public interface CorporatePlanGenerationStore {
      *
      * Regeneration prunes derived risks individually rather than clearing the plan,
      * because risks a planner raised from an open brief question carry no risk code
-     * and are referenced by their OpenItemServiceConversion record.
+     * and are referenced by their OpenItemConversion record.
      */
     void deleteRiskItem(RiskItem riskItem);
 

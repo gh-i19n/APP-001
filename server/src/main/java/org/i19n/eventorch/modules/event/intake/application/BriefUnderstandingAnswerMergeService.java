@@ -115,6 +115,9 @@ public class BriefUnderstandingAnswerMergeService {
         }
 
         for (PlanningIssue issue : resolvedIssues) {
+            // Historical answers cannot overwrite facts from a later source or planner edit.
+            if (normalization.contradictions() == null || normalization.contradictions().stream()
+                .noneMatch(c -> java.util.Objects.equals(c.resolution(), issue.getQuestion()))) continue;
             JsonNode answer = parseAnswerJsonSafely(issue.getAnswerJson());
             String fieldPath = normalizationFieldPath(issue.getFieldPath());
             if (answer == null || fieldPath == null || !isValidFieldPath(fieldPath)) {
@@ -207,7 +210,7 @@ public class BriefUnderstandingAnswerMergeService {
             case "corporateClient" -> "eventIdentity.hostOrganisation";
             case "timezone" -> "eventIdentity.timezone";
             case "planningCurrency" -> "budget.currency";
-            case "planningDeadline" -> "eventIdentity.dates";
+            case "planningDeadline" -> null;
             default -> fieldPath;
         };
     }
@@ -254,9 +257,35 @@ public class BriefUnderstandingAnswerMergeService {
 
         String leaf = segments[segments.length - 1];
         if (current instanceof ObjectNode objectNode) {
-            if ("dates".equals(leaf) && answer.isString()) {
+            JsonNode existing = objectNode.get(leaf);
+            if (existing != null && existing.isObject() && answer.isString()) {
+                try {
+                    JsonNode parsed = objectMapper.readTree(answer.asString());
+                    if (parsed.isObject()) {
+                        objectNode.set(leaf, parsed);
+                        return;
+                    }
+                } catch (Exception ignored) {
+                    // Invalid structured answers are rejected at the resolution boundary.
+                }
+            }
+            if (existing != null && existing.isArray() && answer.isString()) {
                 ArrayNode dates = objectMapper.createArrayNode();
-                dates.add(answer.asString());
+                String text = answer.asString().strip();
+                if (text.startsWith("[")) {
+                    try {
+                        JsonNode parsed = objectMapper.readTree(text);
+                        if (parsed.isArray()) {
+                            objectNode.set(leaf, parsed);
+                            return;
+                        }
+                    } catch (Exception ignored) {
+                        // A planner can enter one value per line instead.
+                    }
+                }
+                for (String line : text.split("\\R")) {
+                    if (!line.isBlank()) dates.add(line.strip());
+                }
                 objectNode.set(leaf, dates);
             } else if (answer.isNumber() && answer.canConvertToInt()) {
                 objectNode.put(leaf, answer.asInt());

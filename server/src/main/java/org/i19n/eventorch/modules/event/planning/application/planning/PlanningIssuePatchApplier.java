@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.planning.application.planning;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ServiceRequirementStatus;
 import org.i19n.eventorch.modules.event.planning.domain.planning.CorporateEventPlan;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanPatch;
@@ -15,7 +16,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +26,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class PlanningIssuePatchApplier {
+
+    private final ApplicationTime applicationTime;
 
     private final CorporateEventPlanRepository planRepository;
     private final ServiceRequirementRepository serviceRequirementRepository;
@@ -84,7 +86,7 @@ public class PlanningIssuePatchApplier {
             service.setDeliverablesJson(writeJson(changes.get("deliverables")));
         }
 
-        service.setUpdatedAt(Instant.now());
+        service.setUpdatedAt(applicationTime.now());
         serviceRequirementRepository.save(service);
         patch.setFailureReason(null);
         return PlanPatch.PatchStatus.APPLIED;
@@ -105,7 +107,7 @@ public class PlanningIssuePatchApplier {
             return fail(patch, "Risk patch does not contain a mitigation update.");
         }
 
-        risk.setUpdatedAt(Instant.now());
+        risk.setUpdatedAt(applicationTime.now());
         riskItemRepository.save(risk);
         patch.setFailureReason(null);
         return PlanPatch.PatchStatus.APPLIED;

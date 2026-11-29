@@ -11,7 +11,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * When a client grants the EVENT_PLAN (concept) approval, lock the concept
- * baseline so its Understanding of the Brief can no longer be edited in place.
+ * baseline so its source-derived Understanding cannot be changed outside the
+ * updated-brief and explicitly approved flagged-detail workflows.
  *
  * <p>This is intentionally the <em>only</em> thing this listener does. Locking
  * the baseline is the critical, must-persist consequence of client approval,

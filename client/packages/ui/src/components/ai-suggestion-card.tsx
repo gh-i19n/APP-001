@@ -1,28 +1,28 @@
-import * as React from 'react'
-import { cn } from '../lib/utils'
-import { Icon } from '../lib/icons/icon'
-import { Button } from './button'
+import { Icon } from "@eventorch/icons";
+import { ActionButton as Button } from "@eventorch/ui/components/action-button";
+import * as React from "react";
+import { cn } from "../lib/utils";
 import {
   Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from './card'
+} from "../primitives/card";
 
 interface AiSuggestionCardProperties {
-  readonly title: string
-  readonly description?: string
-  readonly items?: React.ReactNode
-  readonly onApply: () => void
-  readonly onDismiss: () => void
-  readonly applyLabel?: string
-  readonly dismissLabel?: string
-  readonly isApplying?: boolean
-  readonly isDismissing?: boolean
-  readonly actionsEnabled?: boolean
-  readonly className?: string
+  readonly title: string;
+  readonly description?: string;
+  readonly items?: React.ReactNode;
+  readonly onApply: () => void;
+  readonly onDismiss: () => void;
+  readonly applyLabel?: string;
+  readonly dismissLabel?: string;
+  readonly isApplying?: boolean;
+  readonly isDismissing?: boolean;
+  readonly actionsEnabled?: boolean;
+  readonly className?: string;
 }
 
 /**
@@ -36,8 +36,8 @@ export function AiSuggestionCard({
   items,
   onApply,
   onDismiss,
-  applyLabel = 'Apply',
-  dismissLabel = 'Dismiss',
+  applyLabel = "Apply",
+  dismissLabel = "Dismiss",
   isApplying = false,
   isDismissing = false,
   actionsEnabled = true,
@@ -46,19 +46,19 @@ export function AiSuggestionCard({
   return (
     <Card
       className={cn(
-        'gap-4 border border-primary/20! bg-primary-subtle/20 py-5',
+        "gap-4 border border-primary/20! bg-primary-subtle/20 py-5",
         className,
       )}
     >
       <CardHeader>
-        <div className='flex items-start gap-2.5'>
-          <span className='mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary'>
-            <Icon name='LucideSparkles' size={14} />
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+            <Icon name="LucideSparkles" size={14} />
           </span>
-          <div className='min-w-0'>
-            <CardTitle className='text-sm text-foreground'>{title}</CardTitle>
+          <div className="min-w-0">
+            <CardTitle className="text-sm text-foreground">{title}</CardTitle>
             {description ? (
-              <CardDescription className='mt-1 text-xs'>
+              <CardDescription className="mt-1 text-xs">
                 {description}
               </CardDescription>
             ) : null}
@@ -66,26 +66,26 @@ export function AiSuggestionCard({
         </div>
       </CardHeader>
       {items ? <CardContent>{items}</CardContent> : null}
-      <CardFooter className='gap-2'>
+      <CardFooter className="gap-2">
         <Button
           disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onApply}
-          size='sm'
-          type='button'
-          variant='primary'
+          size="sm"
+          type="button"
+          variant="primary"
         >
-          {isApplying ? 'Applying…' : applyLabel}
+          {isApplying ? "Applying…" : applyLabel}
         </Button>
         <Button
           disabled={!actionsEnabled || isApplying || isDismissing}
           onClick={onDismiss}
-          size='sm'
-          type='button'
-          variant='ghost'
+          size="sm"
+          type="button"
+          variant="ghost"
         >
-          {isDismissing ? 'Dismissing…' : dismissLabel}
+          {isDismissing ? "Dismissing…" : dismissLabel}
         </Button>
       </CardFooter>
     </Card>
-  )
+  );
 }

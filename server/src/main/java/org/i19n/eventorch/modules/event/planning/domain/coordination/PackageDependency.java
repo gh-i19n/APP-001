@@ -19,8 +19,8 @@ import java.util.UUID;
 /**
  * Represents one package-to-package ordering rule in the Coordination graph.
  * Child tasks, deliverables, and service engagements explain the work, but the
- * package edge is the planner-facing blocker that powers timeline and critical
- * path views.
+ * package edge is a planned prerequisite that powers timeline and critical
+ * path views. An active edge alone does not mean execution is blocked.
  */
 @Entity
 @Table(name = "package_dependencies")
@@ -28,6 +28,10 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 public class PackageDependency extends BaseEntity {
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "handoff_details", columnDefinition = "jsonb")
+    private DependencyHandoff handoff;
 
     @Version
     @Column(nullable = false)
@@ -69,4 +73,8 @@ public class PackageDependency extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String reason;
+
+    /** Planner note recorded when the enabling handoff is confirmed complete. */
+    @Column(name = "fulfillment_note", columnDefinition = "TEXT")
+    private String fulfillmentNote;
 }

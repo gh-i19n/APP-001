@@ -1,9 +1,11 @@
 package org.i19n.eventorch.shared.error;
 
 import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefFileExtractionService;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
+import org.i19n.eventorch.modules.event.planning.application.exception.DependencySuggestionsUnavailableException;
 import org.i19n.eventorch.modules.event.planning.application.exception.PlanNotReadyForApprovalException;
 import org.i19n.eventorch.modules.event.planning.application.exception.StageGateBlockedException;
 import org.i19n.eventorch.modules.event.planning.application.review.ReviewEmailDeliveryException;
@@ -14,6 +16,8 @@ import org.i19n.eventorch.modules.invitation.domain.exception.InvitationAlreadyR
 import org.i19n.eventorch.modules.invitation.domain.exception.InvitationNotFoundException;
 import org.i19n.eventorch.modules.identity.application.exception.DuplicateEmailException;
 import org.i19n.eventorch.modules.providermgmt.application.exception.ProviderNotFoundException;
+import org.i19n.eventorch.shared.email.EmailDeliveryException;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +36,10 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final ApplicationTime applicationTime;
 
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {
@@ -182,6 +189,17 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
     }
 
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<ErrorResponse> handleEmailDelivery(EmailDeliveryException exception) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(DependencySuggestionsUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleDependencySuggestionsUnavailable(
+            DependencySuggestionsUnavailableException exception) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), null);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage(), null);
@@ -190,6 +208,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), null);
+    }
+
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentEdit(org.springframework.orm.ObjectOptimisticLockingFailureException exception) {
+        return error(HttpStatus.CONFLICT, "This record changed while you were working. Reload it before saving again.", null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -206,6 +229,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message,
             List<ErrorResponse.ErrorDetail> details) {
-        return ResponseEntity.status(status).body(ErrorResponse.of(message, details));
+        return ResponseEntity.status(status).body(ErrorResponse.of(message, details, applicationTime.now()));
     }
 }

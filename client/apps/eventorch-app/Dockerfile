@@ -47,7 +47,7 @@ RUN corepack enable
 # so this copies the whole monorepo in — turbo prune then throws away
 # everything this app doesn't need.
 COPY . .
-RUN npx turbo prune eventorch --docker
+RUN npx turbo prune @eventorch/planner --docker
 
 # ---------------------------------------------------------------------------
 # Stage 2: build
@@ -100,7 +100,7 @@ ENV NEXT_PUBLIC_VENDOR_URL=$NEXT_PUBLIC_VENDOR_URL
 ARG BACKEND_API_URL
 ENV BACKEND_API_URL=$BACKEND_API_URL
 
-RUN pnpm turbo run build --filter=eventorch
+RUN pnpm turbo run build --filter=@eventorch/planner
 
 # ---------------------------------------------------------------------------
 # Stage 3: runner

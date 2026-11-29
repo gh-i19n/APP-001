@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.domain.coordination.PackageDeli
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliverableAcceptanceMethod;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageDeliverableStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,11 +39,12 @@ public class DeemedAcceptanceService {
     private final DeemedAcceptanceEvaluator evaluator;
     private final AdvanceDeliveryLifecycleService advanceLifecycle;
     private final EventCollaborationService collaborationService;
+    private final ApplicationTime applicationTime;
 
     /** Accepts every due deliverable and cascades. Safe to run repeatedly. */
     @Transactional
     public void sweep() {
-        Instant now = Instant.now();
+        Instant now = applicationTime.now();
         int accepted = 0;
         for (PackageDeliverable deliverable : commercialPort.findSubmittedDeemedCandidates()) {
             DeliveryPackage deliveryPackage =
@@ -51,7 +53,8 @@ public class DeemedAcceptanceService {
                 continue;
             }
             Event event = eventPort.findEventById(deliveryPackage.getEventId()).orElse(null);
-            if (event == null || !evaluator.isDue(deliverable, event.getStartDate(), now)) {
+            if (event == null || !evaluator.isDue(
+                deliverable, event.getStartDate(), event.getTimezone(), now)) {
                 continue;
             }
             deliverable.setStatus(PackageDeliverableStatus.ACCEPTED);

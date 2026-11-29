@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useForm, FormProvider } from "react-hook-form";
+import { Icon } from "@eventorch/icons";
+import { ActionButton } from "@eventorch/ui/components/action-button";
+import { FormField } from "@eventorch/ui/components/inputs/form-field";
+import { Tag } from "@eventorch/ui/components/tag";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
-import { MainButton } from "@eventorch/ui/lib/button";
-import { Badge } from "@eventorch/ui/components/badge";
-import { Separator } from "@eventorch/ui/components/separator";
-import { FormField } from "@eventorch/ui/lib/inputs/form-field";
-import { Icon } from "@eventorch/ui/lib/icons/icon";
 import { useWizard } from "../context";
 import { VENUE_TYPE_LABELS, type VenueType } from "../types";
 
@@ -39,9 +38,9 @@ const VENUE_TYPE_OPTIONS = (
 // Centre"). Pulled out so the label lookup only happens in one place.
 function VenueTypeChip({ type }: { readonly type: VenueType }) {
   return (
-    <Badge variant="secondary" className="text-xs font-normal">
+    <Tag variant="secondary" className="text-xs font-normal">
       {VENUE_TYPE_LABELS[type]}
-    </Badge>
+    </Tag>
   );
 }
 
@@ -101,7 +100,11 @@ export function CandidatesStep() {
       {state.candidates.length === 0 && !adding ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center border border-dashed border-border rounded-lg">
           <div className="flex items-center justify-center size-10 rounded-full bg-surface-subtle">
-            <Icon name="Building2" size={18} className="text-foreground-muted" />
+            <Icon
+              name="Building2"
+              size={18}
+              className="text-foreground-muted"
+            />
           </div>
           <div>
             <p className="text-sm font-medium text-foreground">
@@ -121,15 +124,17 @@ export function CandidatesStep() {
             >
               <div className="flex flex-col gap-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium text-foreground">{c.name}</span>
+                  <span className="text-sm font-medium text-foreground">
+                    {c.name}
+                  </span>
                   <VenueTypeChip type={c.type} />
                   {c.rfpSentAt && (
-                    <Badge
+                    <Tag
                       variant="outline"
                       className="text-xs text-success border-success/30"
                     >
                       RFP sent
-                    </Badge>
+                    </Tag>
                   )}
                 </div>
                 <p className="text-xs text-foreground-muted flex items-center gap-1">
@@ -147,7 +152,7 @@ export function CandidatesStep() {
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
                 {!c.rfpSentAt && (
-                  <MainButton
+                  <ActionButton
                     type="button"
                     size="sm"
                     variant="ghost"
@@ -157,9 +162,9 @@ export function CandidatesStep() {
                     onClick={() => markRfpSent(c.id)}
                   >
                     Mark sent
-                  </MainButton>
+                  </ActionButton>
                 )}
-                <MainButton
+                <ActionButton
                   type="button"
                   size="sm"
                   variant="ghost"
@@ -240,7 +245,7 @@ export function CandidatesStep() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
-              <MainButton
+              <ActionButton
                 type="button"
                 variant="ghost"
                 onClick={() => {
@@ -249,13 +254,13 @@ export function CandidatesStep() {
                 }}
               >
                 Cancel
-              </MainButton>
-              <MainButton type="submit">Add venue</MainButton>
+              </ActionButton>
+              <ActionButton type="submit">Add venue</ActionButton>
             </div>
           </form>
         </FormProvider>
       ) : (
-        <MainButton
+        <ActionButton
           type="button"
           variant="outline"
           className="self-start"
@@ -264,21 +269,20 @@ export function CandidatesStep() {
           onClick={() => setAdding(true)}
         >
           Add venue
-        </MainButton>
+        </ActionButton>
       )}
 
       {state.candidates.length > 0 && (
         <>
-          <Separator />
           <div className="flex justify-end">
-            <MainButton
+            <ActionButton
               type="button"
               icon={<Icon name="ArrowRight" size={14} />}
               isRightIconVisible
               onClick={() => dispatch({ type: "SET_STEP", step: "rfp" })}
             >
               Review RFP document
-            </MainButton>
+            </ActionButton>
           </div>
         </>
       )}

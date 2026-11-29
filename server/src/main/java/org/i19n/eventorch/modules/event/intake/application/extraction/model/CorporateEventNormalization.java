@@ -152,12 +152,12 @@ public record CorporateEventNormalization(
 
     public record StakeholderGroup(
             String role, String name, String organisation,
-            String involvement, boolean isDecisionMaker) {
+            String involvement, Boolean isDecisionMaker) {
     }
 
     public record VenueAndSpaces(
             String venueName, String venueAddress, String city, String country,
-            List<String> requiredSpaces, String capacity, boolean isConfirmed,
+            List<String> requiredSpaces, String capacity, Boolean isConfirmed,
             String accessibilityNotes) {
     }
 
@@ -171,73 +171,72 @@ public record CorporateEventNormalization(
     }
 
     public record Budget(
-            Double total, String currency, List<String> categories,
-            String notes, boolean isInclusiveOfVat, String source) {
+            BigDecimal total, String currency, List<String> categories,
+            String notes, Boolean isInclusiveOfVat, String source) {
     }
 
     public record Communications(
             String internalStrategy, String externalStrategy,
             List<String> channels, String frequency,
-            boolean hasPreEventComms, boolean hasPostEventComms) {
+            Boolean hasPreEventComms, Boolean hasPostEventComms) {
     }
 
     public record Registration(
             String platform, Integer expectedRegistrations,
             String openingDate, String closingDate,
-            boolean hasWaitlist, boolean requiresApproval) {
+            Boolean hasWaitlist, Boolean requiresApproval) {
     }
 
     public record AccessibilityAndInclusion(
-            boolean hasWheelchairAccess, boolean hasSignLanguage,
-            boolean hasQuietRoom, boolean hasPrayerRoom,
+            Boolean hasWheelchairAccess, Boolean hasSignLanguage,
+            Boolean hasQuietRoom, Boolean hasPrayerRoom,
             String dietaryAccommodation, String additionalRequirements) {
     }
 
     public record Catering(
-            String style, List<String> meals, boolean hasDietaryOptions,
-            boolean hasAllergenLabelling, String beverageService,
-            boolean requiresExternalCaterer) {
+            String style, List<String> meals, Boolean hasDietaryOptions,
+            Boolean hasAllergenLabelling, String beverageService,
+            Boolean requiresExternalCaterer) {
     }
 
     public record Accommodation(
             int roomsRequired, String preferredHotel, String checkInDate,
-            String checkOutDate, boolean hasGroupRate, boolean requiresBlockBooking) {
+            String checkOutDate, Boolean hasGroupRate, Boolean requiresBlockBooking) {
     }
 
     public record TransportAndLogistics(
-            boolean requiresAirportTransfers, boolean requiresShuttleService,
-            boolean requiresParking, String logisticsNotes) {
+            Boolean requiresAirportTransfers, Boolean requiresShuttleService,
+            Boolean requiresParking, String logisticsNotes) {
     }
 
     public record AvProductionAndTechnology(
-            boolean requiresStage, boolean requiresSoundSystem,
-            boolean requiresLighting, boolean requiresProjection,
-            boolean requiresStreaming, boolean requiresInterpretation,
-            boolean requiresRecording, String technicalNotes) {
+            Boolean requiresStage, Boolean requiresSoundSystem,
+            Boolean requiresLighting, Boolean requiresProjection,
+            Boolean requiresStreaming, Boolean requiresInterpretation,
+            Boolean requiresRecording, String technicalNotes) {
     }
 
     public record BrandingAndSignage(
-            boolean requiresEventBranding, boolean requiresWayfinding,
-            boolean requiresDigitalSignage, boolean requiresPrintMaterials,
-            boolean requiresSponsorBranding, List<String> brandingAssets) {
+            Boolean requiresEventBranding, Boolean requiresWayfinding,
+            Boolean requiresDigitalSignage, Boolean requiresPrintMaterials,
+            Boolean requiresSponsorBranding, List<String> brandingAssets) {
     }
 
     public record Sustainability(
-            boolean hasSustainabilityPolicy, boolean requiresCarbonReporting,
-            boolean hasWasteReductionPlan, boolean prefersLocalSuppliers,
+            Boolean hasSustainabilityPolicy, Boolean requiresCarbonReporting,
+            Boolean hasWasteReductionPlan, Boolean prefersLocalSuppliers,
             String sustainabilityNotes) {
     }
 
     public record ComplianceAndGovernance(
-            boolean requiresDataProtection, boolean requiresInsurance,
-            boolean requiresHealthAndSafety, boolean requiresRiskAssessment,
-            boolean requiresLicensing, boolean requiresAccessibilityCompliance,
+            Boolean requiresDataProtection, Boolean requiresInsurance,
+            Boolean requiresHealthAndSafety, Boolean requiresRiskAssessment,
+            Boolean requiresLicensing, Boolean requiresAccessibilityCompliance,
             String governanceNotes) {
     }
 
-    public record AssumptionItem(
-            String assumption, String basis, boolean needsReview) {
-    }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AssumptionItem(String assumption, String basis) {}
 
     public record ClarificationQuestionItem(
             String fieldPath, String phase, String severity,

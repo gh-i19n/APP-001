@@ -1,16 +1,15 @@
+import { formatViewerDate } from "@eventorch/ui/lib/utils/date-time";
 import type { VenueRequirements } from "./types";
 import { VENUE_TYPE_LABELS } from "./types";
 
 function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", {
+  return (
+    formatViewerDate(iso, {
       day: "numeric",
       month: "long",
       year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
+    }) ?? iso
+  );
 }
 
 function formatCurrency(n: number): string {

@@ -4,5 +4,6 @@ import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 
 public record ResolveIssueRequest(
-    @NotNull Map<String, Object> answer
+    @NotNull Map<String, Object> answer,
+    boolean applyToEventDetails
 ) {}

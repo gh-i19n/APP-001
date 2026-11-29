@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Verifies operational blockers cannot be bypassed while baselining Coordination. */
 class CoordinationReadinessEvaluatorTest {
 
-    private final CoordinationReadinessEvaluator evaluator = new CoordinationReadinessEvaluator();
+    private final CoordinationReadinessEvaluator evaluator = new CoordinationReadinessEvaluator(null, null);
 
     @Test
     void blocksReadinessWhenAPackageTaskIsBlockedBeforePackageHealthIsRecalculated() {

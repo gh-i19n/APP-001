@@ -1,5 +1,7 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
+import org.i19n.eventorch.modules.event.planning.domain.coordination.CoordinationPlan;
+import org.i19n.eventorch.modules.event.planning.domain.enums.CoordinationPlanStatus;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
@@ -10,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +24,8 @@ class CoordinationControlHandoverServiceTest {
     @Mock private EventService eventService;
     @Mock private BaselineCoordinationService baselineService;
     @Mock private CompleteStageService completeStageService;
+    /** Added to the handover service in 4dbb6a23 to require a baseline on retry. */
+    @Mock private CoordinationCommercialQueryService queryService;
     @InjectMocks private CoordinationControlHandoverService service;
 
     @Test
@@ -44,6 +49,14 @@ class CoordinationControlHandoverServiceTest {
     void retryDoesNotCreateAnotherBaselineAfterCoordinationCompleted() {
         Event handedOver = event(StageStatus.COMPLETE, StageStatus.IN_PROGRESS);
         when(eventService.findEventByIdOrSlug("event-1")).thenReturn(handedOver);
+        // A completed handover has a baselined plan; a retry only re-checks it.
+        CoordinationPlan plan = mock(CoordinationPlan.class);
+        when(plan.getStatus()).thenReturn(CoordinationPlanStatus.BASELINED);
+        when(plan.getLatestBaselineVersion()).thenReturn(1);
+        CoordinationCommercialQueryService.Workspace workspace =
+            mock(CoordinationCommercialQueryService.Workspace.class);
+        when(workspace.coordinationPlan()).thenReturn(plan);
+        when(queryService.getWorkspace("event-1")).thenReturn(workspace);
 
         service.handover("event-1");
 

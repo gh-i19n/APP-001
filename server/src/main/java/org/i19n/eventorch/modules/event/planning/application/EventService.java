@@ -1,7 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.application;
 
 import lombok.RequiredArgsConstructor;
-import org.i19n.eventorch.modules.event.intake.application.ApplyBriefUnderstandingEditService;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
+import org.i19n.eventorch.modules.event.intake.application.BriefUnderstandingService;
 import org.i19n.eventorch.modules.event.planning.application.command.CreateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.command.UpdateEventCommand;
 import org.i19n.eventorch.modules.event.planning.application.exception.EventNotFoundException;
@@ -36,8 +37,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.core.PropertyReference;
+import org.springframework.data.core.TypedPropertyPath;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -46,13 +50,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.time.Instant;
+import java.time.LocalDate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class EventService {
+
+    private final ApplicationTime applicationTime;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("name", "startDate", "updatedAt", "createdAt");
     private static final Pattern UUID_PATTERN =
@@ -65,7 +71,8 @@ public class EventService {
     private final TenantContext tenantContext;
     private final CorporateEventPlanRepository corporateEventPlanRepository;
     private final EventFieldAutoResolveService fieldAutoResolveService;
-    private final ApplyBriefUnderstandingEditService briefUnderstandingEditService;
+    private final BriefUnderstandingService briefUnderstandingService;
+    private final ConceptBaselineService conceptBaselineService;
     private final org.i19n.eventorch.modules.event.planning.application.collaboration.EventCollaborationService collaborationService;
     private final EventTeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
@@ -74,8 +81,25 @@ public class EventService {
 
     @Transactional
     public Event createEvent(CreateEventCommand command) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        if (!membershipService.hasClaim(tenantContext.getUserId(), organizationId,
+                OrgClaims.OrgClaim.EVENTS_CREATE)) {
+            throw new AccessDeniedException("Event creation is not permitted for this organization member.");
+        }
+        if (!command.isCreatedFromBrief() && command.getStartDate() == null) {
+            throw new IllegalArgumentException("An event start date is required.");
+        }
+        if (command.getStartDate() != null && command.getEndDate() != null
+                && command.getEndDate().isBefore(command.getStartDate())) {
+            throw new IllegalArgumentException("Event end date must be on or after the start date.");
+        }
+        if (command.getLeadPlannerId() != null
+                && !membershipService.isMember(command.getLeadPlannerId(), organizationId)) {
+            throw new IllegalArgumentException("Lead planner must be an active organization member.");
+        }
+
         Event event = new Event();
-        event.setOrganizationId(tenantContext.getOrganizationId());
+        event.setOrganizationId(organizationId);
         event.setDescription(command.getDescription());
         event.setEventType(command.getEventType() != null ? command.getEventType() : EventType.CORPORATE_EVENT);
         event.setStatus(EventStatus.PLANNING);
@@ -84,7 +108,7 @@ public class EventService {
         event.setBlockPropagation(BlockPropagation.SOFT);
         event.setVenueName(command.getVenueName());
         event.setVenueAddress(command.getVenueAddress());
-        event.setTimezone(command.getTimezone() != null ? command.getTimezone() : "UTC");
+        event.setTimezone(command.getTimezone());
         event.setStartDate(command.getStartDate());
         event.setEndDate(command.getEndDate());
         event.setAttendeeCount(command.getAttendeeCount());
@@ -188,7 +212,7 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public PaginatedResponse<Event> findAllEvents(int page, int size, String sort, EventStatus status,
-                                                        String search) {
+                                                        String search, EventStage currentStage) {
         Sort sortOrder = SortParser.parse(sort, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, size, sortOrder);
         UUID organizationId = tenantContext.getOrganizationId();
@@ -197,25 +221,65 @@ public class EventService {
         // events they are a team member of (mirrors EventPermissions.can). A
         // member with no events gets an empty page rather than a malformed
         // empty IN clause.
-        Collection<UUID> restrictToEventIds = null;
-        if (!membershipService.hasClaim(
-                tenantContext.getUserId(), organizationId, OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
-            restrictToEventIds = teamMemberRepository
-                .findByUserId(tenantContext.getUserId()).stream()
-                .map(EventTeamMember::getEventId)
-                .collect(Collectors.toSet());
-            if (restrictToEventIds.isEmpty()) {
-                return PaginatedResponse.from(Page.empty(pageable));
-            }
+        Collection<UUID> restrictToEventIds = visibleEventIds(organizationId);
+        if (restrictToEventIds != null && restrictToEventIds.isEmpty()) {
+            return PaginatedResponse.from(Page.empty(pageable));
         }
 
-        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds);
+        var spec = EventSpecification.build(organizationId, status, search, restrictToEventIds, currentStage);
         return PaginatedResponse.from(eventRepository.findAll(spec, pageable));
+    }
+
+    /** Returns complete counts and the nearest dates across the caller's visible events. */
+    @Transactional(readOnly = true)
+    public EventPortfolioSnapshot portfolioSnapshot(LocalDate asOf) {
+        UUID organizationId = tenantContext.getOrganizationId();
+        Collection<UUID> restrictToEventIds = visibleEventIds(organizationId);
+        boolean organizationWide = restrictToEventIds == null;
+        if (restrictToEventIds != null && restrictToEventIds.isEmpty()) {
+            return new EventPortfolioSnapshot(asOf, false, 0, 0, 0, 0, java.util.List.of());
+        }
+
+        var visible = EventSpecification.build(organizationId, null, null, restrictToEventIds);
+        org.springframework.data.jpa.domain.Specification<Event> active = visible.and(
+            (root, query, cb) -> root.get("status").in(
+                EventStatus.PLANNING, EventStatus.COORDINATION, EventStatus.EXECUTION));
+        long totalEvents = eventRepository.count(visible);
+        long activeEvents = eventRepository.count(active);
+        long conceptEvents = eventRepository.count(active.and(
+            EventSpecification.build(organizationId, null, null, restrictToEventIds, EventStage.CONCEPT)));
+        long coordinationEvents = eventRepository.count(active.and(
+            EventSpecification.build(organizationId, null, null, restrictToEventIds, EventStage.COORDINATION)));
+        var upcoming = eventRepository.findAll(
+            active.and((root, query, cb) -> cb.greaterThanOrEqualTo(
+                root.<LocalDate>get("startDate"), asOf)),
+            PageRequest.of(0, 3, Sort.by(
+                TypedPropertyPath.path(PropertyReference.of(Event::getStartDate)),
+                TypedPropertyPath.path(PropertyReference.of(Event::getId))
+            ).ascending())
+        ).getContent();
+        return new EventPortfolioSnapshot(asOf, organizationWide, totalEvents, activeEvents,
+            conceptEvents, coordinationEvents, upcoming);
+    }
+
+    /** Null means the member has organization-wide view access. */
+    private Collection<UUID> visibleEventIds(UUID organizationId) {
+        if (!membershipService.isMember(tenantContext.getUserId(), organizationId)) {
+            return Set.of();
+        }
+        if (membershipService.hasClaim(tenantContext.getUserId(), organizationId,
+                OrgClaims.OrgClaim.EVENTS_VIEW_ALL)) {
+            return null;
+        }
+        return teamMemberRepository.findByUserId(tenantContext.getUserId()).stream()
+            .map(EventTeamMember::getEventId)
+            .collect(Collectors.toSet());
     }
 
 
     @Transactional
     public Event updateEvent(UUID eventId, UpdateEventCommand command) {
+        conceptBaselineService.requireEditableEvent(eventId);
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
@@ -238,63 +302,53 @@ public class EventService {
 
         Set<String> updatedFields = new HashSet<>();
 
-        // When a Brief Understanding owns this event, brief-derived fields are
-        // read-only here: they are edited in the UOB and projected onto the
-        // event one-directionally (brief -> UOB -> event). Only planner-
-        // operational fields stay editable, and no reverse form-to-UOB
-        // reconciliation runs, so a form save can never raise a contradiction.
-        // Manual events with no UOB keep full editability.
-        boolean hasUob = briefUnderstandingEditService.hasUnderstanding(eventId);
-
-        if (!hasUob) {
-            if (command.getName() != null) {
-                event.rename(command.getName());
-                updatedFields.add("name");
-            }
-            if (command.getDescription() != null) {
-                event.setDescription(command.getDescription());
-                updatedFields.add("description");
-            }
-            if (command.getVenueName() != null) {
-                event.setVenueName(command.getVenueName());
-                updatedFields.add("venueName");
-            }
-            if (command.getVenueAddress() != null) {
-                event.setVenueAddress(command.getVenueAddress());
-                updatedFields.add("venueAddress");
-            }
-            if (command.getTimezone() != null) {
-                event.setTimezone(command.getTimezone());
-                updatedFields.add("timezone");
-            }
-            if (command.getStartDate() != null) {
-                event.setStartDate(command.getStartDate());
-                updatedFields.add("startDate");
-            }
-            if (command.getEndDate() != null) {
-                event.setEndDate(command.getEndDate());
-                updatedFields.add("endDate");
-            }
-            if (event.datesInverted()) {
-                throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
-                    "The event would end before it starts. Check the start and end dates.");
-            }
-            if (command.getAttendeeCount() != null) {
-                event.setAttendeeCount(command.getAttendeeCount());
-                updatedFields.add("attendeeCount");
-            }
-            if (command.getPlanningBudget() != null) {
-                event.setPlanningBudget(command.getPlanningBudget());
-                updatedFields.add("planningBudget");
-            }
-            if (command.getCorporateClient() != null) {
-                event.setCorporateClient(command.getCorporateClient());
-                updatedFields.add("corporateClient");
-            }
-            if (command.getPlanningCurrency() != null) {
-                event.setPlanningCurrency(command.getPlanningCurrency());
-                updatedFields.add("planningCurrency");
-            }
+        if (command.getName() != null) {
+            if (!Objects.equals(event.getName(), command.getName())) updatedFields.add("name");
+            event.rename(command.getName());
+        }
+        if (command.getDescription() != null) {
+            if (!Objects.equals(event.getDescription(), command.getDescription())) updatedFields.add("description");
+            event.setDescription(command.getDescription());
+        }
+        if (command.getVenueName() != null) {
+            if (!Objects.equals(event.getVenueName(), command.getVenueName())) updatedFields.add("venueName");
+            event.setVenueName(command.getVenueName());
+        }
+        if (command.getVenueAddress() != null) {
+            if (!Objects.equals(event.getVenueAddress(), command.getVenueAddress())) updatedFields.add("venueAddress");
+            event.setVenueAddress(command.getVenueAddress());
+        }
+        if (command.getTimezone() != null) {
+            if (!Objects.equals(event.getTimezone(), command.getTimezone())) updatedFields.add("timezone");
+            event.setTimezone(command.getTimezone());
+        }
+        if (command.getStartDate() != null) {
+            if (!Objects.equals(event.getStartDate(), command.getStartDate())) updatedFields.add("startDate");
+            event.setStartDate(command.getStartDate());
+        }
+        if (command.getEndDate() != null) {
+            if (!Objects.equals(event.getEndDate(), command.getEndDate())) updatedFields.add("endDate");
+            event.setEndDate(command.getEndDate());
+        }
+        if (event.datesInverted()) {
+            throw new org.i19n.eventorch.modules.event.planning.domain.exception.InvalidScheduleException(
+                "The event would end before it starts. Check the start and end dates.");
+        }
+        if (command.getAttendeeCount() != null) {
+            if (!Objects.equals(event.getAttendeeCount(), command.getAttendeeCount())) updatedFields.add("attendeeCount");
+            event.setAttendeeCount(command.getAttendeeCount());
+        }
+        if (command.getPlanningBudget() != null) {
+            if (!Objects.equals(event.getPlanningBudget(), command.getPlanningBudget())) updatedFields.add("planningBudget");
+            event.setPlanningBudget(command.getPlanningBudget());
+        }
+        if (command.getCorporateClient() != null) {
+            if (!Objects.equals(event.getCorporateClient(), command.getCorporateClient())) updatedFields.add("corporateClient");
+            event.setCorporateClient(command.getCorporateClient());
+        }
+        if (command.getPlanningCurrency() != null) {
+            if (!Objects.equals(event.getPlanningCurrency(), command.getPlanningCurrency())) updatedFields.add("planningCurrency");
+            event.setPlanningCurrency(command.getPlanningCurrency());
         }
 
         // Planner-operational fields are always editable on the form.
@@ -312,6 +366,7 @@ public class EventService {
         }
 
         Event saved = eventRepository.save(event);
+        briefUnderstandingService.synchronizeFromEventDetails(saved, updatedFields);
         fieldAutoResolveService.autoResolveForUpdatedFields(eventId, updatedFields);
         return saved;
     }
@@ -334,7 +389,8 @@ public class EventService {
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));
 
-        if (event.isGraphLocked()) {
+        if (event.isGraphLocked() && event.getStatus() != EventStatus.CANCELLED
+                && event.getStatus() != EventStatus.COMPLETED) {
             throw new InvalidTransitionException(
                 "Cannot delete event while status is " + event.getStatus()
                     + ". Cancel the event first.");
@@ -356,7 +412,7 @@ public class EventService {
         audit.setEventName(event.getName());
         audit.setEventStatus(event.getStatus().name());
         audit.setDeletedBy(tenantContext.getUserId());
-        audit.setDeletedAt(Instant.now());
+        audit.setDeletedAt(applicationTime.now());
         audit.setReason("Event deleted by an authorized organization member.");
         eventDeletionAuditRepository.save(audit);
     }

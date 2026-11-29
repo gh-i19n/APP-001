@@ -8,13 +8,17 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventStatus;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.Instant;
 
 /**
  * Orchestrates the org-wide "my work" view: joins {@link EventCollaborationService}'s
@@ -42,7 +46,8 @@ public class PortfolioWorkService {
         Task task,
         String eventName,
         String eventSlug,
-        EventStatus eventStatus
+        EventStatus eventStatus,
+        LocalDate eventToday
     ) {
     }
 
@@ -51,25 +56,29 @@ public class PortfolioWorkService {
         PlanningIssue issue,
         String eventName,
         String eventSlug,
-        EventStatus eventStatus
+        EventStatus eventStatus,
+        LocalDate eventToday
     ) {
     }
 
     private final EventCollaborationService collaborationService;
     private final EventService eventService;
     private final PlanningIssuePort planningIssuePort;
+    private final ApplicationTime applicationTime;
 
     @Transactional(readOnly = true)
     public List<MyTask> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
         List<Task> items = collaborationService.listMyWorkAcrossOrg(organizationId, userId);
         Map<UUID, Event> eventsById = eventService.findEventsByIds(
             items.stream().map(Task::getEventId).distinct().toList());
+        Map<UUID, LocalDate> eventTodayById = eventTodayById(eventsById, applicationTime.now());
         return items.stream()
             .map(item -> new MyTask(
                 item,
                 eventNameOf(eventsById, item.getEventId()),
                 eventSlugOf(eventsById, item.getEventId()),
-                eventStatusOf(eventsById, item.getEventId())
+                eventStatusOf(eventsById, item.getEventId()),
+                eventTodayById.get(item.getEventId())
             ))
             .toList();
     }
@@ -117,12 +126,14 @@ public class PortfolioWorkService {
     private List<MyIssue> enrichIssues(List<PlanningIssue> issues) {
         Map<UUID, Event> eventsById = eventService.findEventsByIds(
             issues.stream().map(PlanningIssue::getEventId).distinct().toList());
+        Map<UUID, LocalDate> eventTodayById = eventTodayById(eventsById, applicationTime.now());
         return issues.stream()
             .map(issue -> new MyIssue(
                 issue,
                 eventNameOf(eventsById, issue.getEventId()),
                 eventSlugOf(eventsById, issue.getEventId()),
-                eventStatusOf(eventsById, issue.getEventId())
+                eventStatusOf(eventsById, issue.getEventId()),
+                eventTodayById.get(issue.getEventId())
             ))
             .toList();
     }
@@ -140,5 +151,12 @@ public class PortfolioWorkService {
     private static EventStatus eventStatusOf(Map<UUID, Event> eventsById, UUID eventId) {
         Event event = eventsById.get(eventId);
         return event != null ? event.getStatus() : null;
+    }
+
+    private Map<UUID, LocalDate> eventTodayById(Map<UUID, Event> eventsById, Instant asOf) {
+        Map<UUID, LocalDate> eventTodayById = new HashMap<>();
+        eventsById.forEach((eventId, event) -> eventTodayById.put(
+            eventId, applicationTime.todayForEventIfKnown(event, asOf).orElse(null)));
+        return eventTodayById;
     }
 }

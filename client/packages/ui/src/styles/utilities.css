@@ -1,5 +1,28 @@
 /* Utility Components and Custom Styles */
 
+/* Planning-paper dots and contours fade away before the panel's reading edge. */
+.eo-panel-pattern {
+  --pattern-ink: color-mix(in srgb, var(--foreground-muted) 24%, transparent);
+  background-image:
+    radial-gradient(
+      circle,
+      var(--pattern-ink) calc(var(--spacing) / 4),
+      transparent calc(var(--spacing) / 3)
+    ),
+    repeating-radial-gradient(
+      circle at 100% 0%,
+      transparent 0,
+      transparent calc(var(--spacing) * 12 - var(--spacing) / 4),
+      var(--pattern-ink) calc(var(--spacing) * 12),
+      transparent calc(var(--spacing) * 12 + var(--spacing) / 4),
+      transparent calc(var(--spacing) * 24)
+    );
+  background-size:
+    calc(var(--spacing) * 5) calc(var(--spacing) * 5),
+    100% 100%;
+  mask-image: linear-gradient(to right, transparent, black 70%);
+}
+
 /* Card hover effects */
 .card {
   transition:

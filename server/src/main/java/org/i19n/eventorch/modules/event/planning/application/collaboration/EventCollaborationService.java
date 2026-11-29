@@ -13,20 +13,27 @@ import org.i19n.eventorch.modules.event.planning.domain.collaboration.Conversati
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.UserNotification;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.WorkComment;
 import org.i19n.eventorch.modules.event.planning.domain.collaboration.Task;
+import org.i19n.eventorch.modules.event.planning.domain.coordination.DeliveryPackage;
 import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.planning.domain.enums.PackageTeamRole;
 import org.i19n.eventorch.modules.event.planning.domain.enums.DeliveryPackageStatus;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
@@ -64,6 +71,7 @@ public class EventCollaborationService {
     private final EventPermissions eventPermissions;
     private final CoordinationCommercialPort commercialPort;
     private final EventTeamMemberPort teamMemberPort;
+    private final ApplicationTime applicationTime;
 
     /** Production constructor with the event authorization policy. */
     @Autowired
@@ -76,7 +84,8 @@ public class EventCollaborationService {
         org.springframework.context.ApplicationEventPublisher eventPublisher,
         EventPermissions eventPermissions,
         CoordinationCommercialPort commercialPort,
-        EventTeamMemberPort teamMemberPort
+        EventTeamMemberPort teamMemberPort,
+        ApplicationTime applicationTime
     ) {
         this.conversationPort = conversationPort;
         this.taskPort = taskPort;
@@ -87,6 +96,7 @@ public class EventCollaborationService {
         this.eventPermissions = eventPermissions;
         this.commercialPort = commercialPort;
         this.teamMemberPort = teamMemberPort;
+        this.applicationTime = applicationTime;
     }
 
     /**
@@ -110,7 +120,8 @@ public class EventCollaborationService {
             eventPublisher,
             null,
             null,
-            null
+            null,
+            ApplicationTime.systemUtc()
         );
     }
 
@@ -120,6 +131,8 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<Task> listMyWork(UUID organizationId, UUID eventId, UUID userId) {
+        var releasedPackages = new HashMap<PackageReference, Boolean>();
+        var activeAssignments = new HashMap<UUID, Boolean>();
         return mergeAssignedAndReported(
             taskPort.findByOrganizationIdAndEventIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
@@ -134,7 +147,7 @@ public class EventCollaborationService {
             )
         ).stream()
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
-            .filter(item -> !belongsToCancelledPackage(item, eventId))
+            .filter(item -> isReleasedWork(item, userId, releasedPackages, activeAssignments))
             .toList();
     }
 
@@ -145,6 +158,8 @@ public class EventCollaborationService {
      */
     @Transactional(readOnly = true)
     public List<Task> listMyWorkAcrossOrg(UUID organizationId, UUID userId) {
+        var releasedPackages = new HashMap<PackageReference, Boolean>();
+        var activeAssignments = new HashMap<UUID, Boolean>();
         return mergeAssignedAndReported(
             taskPort.findByOrganizationIdAndAssignedToOrderByDueDateAscCreatedAtDesc(
                 organizationId,
@@ -157,21 +172,37 @@ public class EventCollaborationService {
             )
         ).stream()
             .filter(item -> !"CANCELLED".equals(item.getStatus()))
-            .filter(item -> !belongsToCancelledPackage(item, item.getEventId()))
+            .filter(item -> isReleasedWork(item, userId, releasedPackages, activeAssignments))
             .toList();
     }
 
-    /** Prevents already-completed legacy rows from resurfacing after package archive. */
-    private boolean belongsToCancelledPackage(Task task, UUID eventId) {
-        if (commercialPort == null
-            || !PACKAGE_TASK.equals(task.getContextType())
-            || task.getParentContextId() == null) {
-            return false;
-        }
-        return commercialPort.findPackageByIdAndEventId(task.getParentContextId(), eventId)
-            .map(packageItem -> packageItem.getLifecycleStatus() == DeliveryPackageStatus.CANCELLED)
-            .orElse(true);
+    /** My Work is execution work: draft package assignments stay in the plan. */
+    private boolean isReleasedWork(
+        Task task,
+        UUID userId,
+        Map<PackageReference, Boolean> releasedPackages,
+        Map<UUID, Boolean> activeAssignments
+    ) {
+        if (!PACKAGE_TASK.equals(task.getContextType())) return true;
+        if (commercialPort == null || teamMemberPort == null
+            || task.getParentContextId() == null
+            || task.getAssignedPackageMemberId() == null) return false;
+        var reference = new PackageReference(task.getEventId(), task.getParentContextId());
+        boolean released = releasedPackages.computeIfAbsent(reference, key -> commercialPort
+            .findPackageByIdAndEventId(key.packageId(), key.eventId())
+            .map(item -> item.getLifecycleStatus().releasesAssignedWork())
+            .orElse(false));
+        return released && activeAssignments.computeIfAbsent(
+            task.getAssignedPackageMemberId(), memberId -> commercialPort
+                .findActivePackageTeamMember(task.getParentContextId(), memberId)
+                .filter(member -> member.getTeamMemberId() != null)
+                .flatMap(member -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    member.getTeamMemberId(), task.getEventId()))
+                .map(member -> userId.equals(member.getUserId()))
+                .orElse(false));
     }
+
+    private record PackageReference(UUID eventId, UUID packageId) {}
 
     /** Finds tasks belonging directly to a package or other parent record. */
     @Transactional(readOnly = true)
@@ -506,8 +537,25 @@ public class EventCollaborationService {
         String previousStatus = task.getStatus();
         UUID nextAssignee = assignedTo;
         UUID nextPackageMember = assignedPackageMemberId;
+        DeliveryPackage packageTask = null;
         if (PACKAGE_TASK.equals(task.getContextType())) {
-            ensurePackageTaskCanChange(event, task);
+            packageTask = ensurePackageTaskCanChange(event, task);
+            if (Boolean.TRUE.equals(clearDueDate)) {
+                throw new IllegalArgumentException(
+                    "A package preparation task must keep a due date inside its package window.");
+            }
+            if (dueDate != null) {
+                validatePackageTaskDueDate(event, task, dueDate);
+            }
+            if (!isPackageTaskReleased(task, event.getId())
+                && eventPermissions != null
+                && !eventPermissions.canEventAction(event.getId().toString(), "GOVERN_COORDINATION")
+                && !eventPermissions.canPackageAction(event.getId().toString(),
+                    task.getParentContextId(), "SUBMIT_PACKAGE_FOR_REVIEW")) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                    "This task is planned. The Package Lead can prepare it until the package plan is approved."
+                );
+            }
             if (assignedTo != null && assignedPackageMemberId == null) {
                 throw new IllegalArgumentException(
                     "Assign package work through an active package-team membership."
@@ -545,6 +593,34 @@ public class EventCollaborationService {
                 "Only delivery authorities can reassign a task."
             );
         }
+        boolean packagePlanChanged = PACKAGE_TASK.equals(task.getContextType())
+            && (
+                (title != null && !title.isBlank()
+                    && !task.getTitle().equals(title.trim()))
+                || (description != null && !java.util.Objects.equals(
+                    task.getDescription(), description.isBlank() ? null : description.trim()))
+                || (stage != null && !java.util.Objects.equals(task.getStage(),
+                    normalizeChoice(stage, TASK_STAGES, task.getStage())))
+                || (priority != null && !java.util.Objects.equals(task.getPriority(),
+                    normalizeChoice(priority, TASK_PRIORITIES, task.getPriority())))
+                || (Boolean.TRUE.equals(clearAssignedTo)
+                    && (previousAssignee != null || previousPackageMember != null))
+                || (nextAssignee != null && !nextAssignee.equals(previousAssignee))
+                || (nextPackageMember != null
+                    && !nextPackageMember.equals(previousPackageMember))
+                || Boolean.TRUE.equals(clearDueDate)
+                || (dueDate != null && !java.util.Objects.equals(task.getDueDate(), dueDate))
+            );
+        if (packagePlanChanged && packageTask != null) {
+            DeliveryPackageStatus packageStatus = packageTask.getLifecycleStatus();
+            if (packageStatus == DeliveryPackageStatus.READY
+                || packageStatus == DeliveryPackageStatus.ACTIVE
+                || packageStatus == DeliveryPackageStatus.DELIVERED
+                || packageStatus == DeliveryPackageStatus.ACCEPTED) {
+                throw new IllegalStateException(
+                    "The approved plan is locked. Reopen the package before changing its planning data.");
+            }
+        }
         if (title != null && !title.isBlank()) task.setTitle(title.trim());
         if (description != null) {
             task.setDescription(description.isBlank() ? null : description.trim());
@@ -578,7 +654,7 @@ public class EventCollaborationService {
                 );
             }
             task.setStatus(normalizedStatus);
-            task.setCompletedAt("DONE".equals(normalizedStatus) ? Instant.now() : null);
+            task.setCompletedAt("DONE".equals(normalizedStatus) ? applicationTime.now() : null);
             task.setBlockedReason(
                 "BLOCKED".equals(normalizedStatus) ? blockedReason.trim() : null
             );
@@ -617,7 +693,9 @@ public class EventCollaborationService {
             );
         }
         if (saved.getAssignedTo() != null
-            && !saved.getAssignedTo().equals(previousAssignee)) {
+            && !saved.getAssignedTo().equals(previousAssignee)
+            && (!PACKAGE_TASK.equals(saved.getContextType())
+                || isPackageTaskReleased(saved, event.getId()))) {
             notifyUser(
                 event,
                 saved.getAssignedTo(),
@@ -689,7 +767,7 @@ public class EventCollaborationService {
     }
 
     /** Makes every task mutation inert once its owning package leaves active coordination. */
-    private void ensurePackageTaskCanChange(Event event, Task task) {
+    private DeliveryPackage ensurePackageTaskCanChange(Event event, Task task) {
         if (commercialPort == null || task.getParentContextId() == null) {
             throw new IllegalStateException(
                 "The package for this task cannot be verified right now. Refresh and try again."
@@ -705,6 +783,37 @@ public class EventCollaborationService {
                 "Archived or closed package work cannot be changed."
             );
         }
+        return deliveryPackage;
+    }
+
+    /** Keeps edited package task dates inside the owning package preparation window. */
+    private void validatePackageTaskDueDate(
+        Event event,
+        Task task,
+        java.time.LocalDate dueDate
+    ) {
+        var deliveryPackage = commercialPort
+            .findPackageByIdAndEventId(task.getParentContextId(), event.getId())
+            .orElseThrow(() -> new IllegalArgumentException(
+                "The package for this task is no longer available."));
+        var preparationStart = deliveryPackage.getTargetStartDate();
+        var readyBy = deliveryPackage.getTargetEndDate();
+        if (preparationStart == null || readyBy == null
+            || dueDate.isBefore(preparationStart) || dueDate.isAfter(readyBy)) {
+            throw new IllegalArgumentException(
+                "Package task due dates must stay inside the package preparation window.");
+        }
+        if (event.getStartDate() == null || !dueDate.isBefore(event.getStartDate())) {
+            throw new IllegalArgumentException(
+                "Package task due dates must be before the event starts.");
+        }
+    }
+
+    private boolean isPackageTaskReleased(Task task, UUID eventId) {
+        return commercialPort != null && task.getParentContextId() != null
+            && commercialPort.findPackageByIdAndEventId(task.getParentContextId(), eventId)
+                .map(item -> item.getLifecycleStatus().releasesAssignedWork())
+                .orElse(false);
     }
 
     /** Couples package authority to the user who receives My Work and alerts. */
@@ -909,6 +1018,37 @@ public class EventCollaborationService {
         createNotification(event, recipientId, type, title, body, entityType, entityId);
     }
 
+    /** Notifies only the active, account-backed members explicitly assigned to a package. */
+    @Transactional
+    public int notifyPackageTeamMembers(
+        Event event,
+        UUID packageId,
+        Collection<UUID> packageMemberIds,
+        UUID actorId,
+        String type,
+        String title,
+        String body,
+        String entityType,
+        UUID entityId
+    ) {
+        if (commercialPort == null || teamMemberPort == null || packageMemberIds == null) {
+            return 0;
+        }
+        Set<UUID> recipients = new LinkedHashSet<>();
+        for (UUID packageMemberId : packageMemberIds) {
+            if (packageMemberId == null) continue;
+            commercialPort.findActivePackageTeamMember(packageId, packageMemberId)
+                .flatMap(packageMember -> teamMemberPort.findTeamMemberByIdAndEventId(
+                    packageMember.getTeamMemberId(), event.getId()))
+                .map(member -> member.getUserId())
+                .filter(userId -> userId != null && !userId.equals(actorId))
+                .ifPresent(recipients::add);
+        }
+        recipients.forEach(recipientId -> notifyUser(
+            event, recipientId, actorId, type, title, body, entityType, entityId));
+        return recipients.size();
+    }
+
     @Transactional(readOnly = true)
     public List<ActivityEntry> listActivity(UUID organizationId, UUID eventId) {
         return activityPort.findTop100ByOrganizationIdAndEventIdOrderByCreatedAtDesc(
@@ -925,47 +1065,97 @@ public class EventCollaborationService {
     ) {
         return notificationPort
             .findTop100ByOrganizationIdAndEventIdAndRecipientIdOrderByCreatedAtDesc(
-            organizationId,
-            eventId,
-            userId
-        );
+                organizationId, eventId, userId);
     }
 
     @Transactional(readOnly = true)
     public List<UserNotification> listNotifications(UUID organizationId, UUID userId) {
-        return notificationPort
-            .findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
-                organizationId,
-                userId
-            );
+        return notificationPort.findTop100ByOrganizationIdAndRecipientIdOrderByCreatedAtDesc(
+            organizationId, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public UserNotificationFeed listNotifications(
+        UUID organizationId,
+        UUID eventId,
+        UUID userId,
+        int page,
+        int size,
+        boolean unreadOnly
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.clamp(size, 1, 50);
+        var pageable = PageRequest.of(
+            safePage,
+            safeSize,
+            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
+        var result = unreadOnly
+            ? notificationPort.findByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
+                organizationId, eventId, userId, pageable)
+            : notificationPort.findByOrganizationIdAndEventIdAndRecipientId(
+                organizationId, eventId, userId, pageable);
+        long unreadCount = notificationPort.countByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
+            organizationId, eventId, userId);
+        return new UserNotificationFeed(
+            result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
+            unreadCount, result.hasNext(), result.hasPrevious(),
+            notificationEventNames(organizationId, userId, result.getContent()));
+    }
+
+    @Transactional(readOnly = true)
+    public UserNotificationFeed listNotifications(
+        UUID organizationId,
+        UUID userId,
+        int page,
+        int size,
+        boolean unreadOnly
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.clamp(size, 1, 50);
+        var pageable = PageRequest.of(
+            safePage,
+            safeSize,
+            Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
+        var result = unreadOnly
+            ? notificationPort.findByOrganizationIdAndRecipientIdAndReadAtIsNull(
+                organizationId, userId, pageable)
+            : notificationPort.findByOrganizationIdAndRecipientId(
+                organizationId, userId, pageable);
+        long unreadCount = notificationPort.countByOrganizationIdAndRecipientIdAndReadAtIsNull(
+            organizationId, userId);
+        return new UserNotificationFeed(
+            result.getContent(), result.getNumber(), result.getSize(), result.getTotalElements(),
+            unreadCount, result.hasNext(), result.hasPrevious(),
+            notificationEventNames(organizationId, userId, result.getContent()));
+    }
+
+    private Map<UUID, String> notificationEventNames(
+        UUID organizationId,
+        UUID userId,
+        List<UserNotification> notifications
+    ) {
+        var eventIds = new LinkedHashSet<UUID>();
+        notifications.forEach(notification -> eventIds.add(notification.getEventId()));
+        if (eventIds.isEmpty()) return Map.of();
+
+        var names = new HashMap<UUID, String>();
+        notificationPort.findEventNamesByOrganizationIdAndRecipientIdAndEventIdIn(
+            organizationId, userId, eventIds
+        ).forEach(item -> names.put(item.eventId(), item.eventName()));
+        return names;
     }
 
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID eventId, UUID userId) {
-        List<UserNotification> unread = notificationPort
-            .findByOrganizationIdAndEventIdAndRecipientIdAndReadAtIsNull(
-                organizationId,
-                eventId,
-                userId
-            );
-        Instant now = Instant.now();
-        for (UserNotification notification : unread) {
-            notification.setReadAt(now);
-            notificationPort.saveNotification(notification);
-        }
-        return unread.size();
+        return notificationPort.markEventUnreadAsRead(
+            organizationId, eventId, userId, applicationTime.now());
     }
 
     @Transactional
     public int markAllNotificationsRead(UUID organizationId, UUID userId) {
-        List<UserNotification> unread = notificationPort
-            .findByOrganizationIdAndRecipientIdAndReadAtIsNull(organizationId, userId);
-        Instant now = Instant.now();
-        for (UserNotification notification : unread) {
-            notification.setReadAt(now);
-            notificationPort.saveNotification(notification);
-        }
-        return unread.size();
+        return notificationPort.markUnreadAsRead(organizationId, userId, applicationTime.now());
     }
 
     @Transactional
@@ -982,7 +1172,7 @@ public class EventCollaborationService {
             throw new IllegalArgumentException("Notification does not belong to this event.");
         }
         if (notification.getReadAt() == null) {
-            notification.setReadAt(Instant.now());
+            notification.setReadAt(applicationTime.now());
         }
         return notificationPort.saveNotification(notification);
     }
@@ -997,7 +1187,7 @@ public class EventCollaborationService {
             .findByIdAndOrganizationIdAndRecipientId(notificationId, organizationId, userId)
             .orElseThrow(() -> new NoSuchElementException("Notification not found."));
         if (notification.getReadAt() == null) {
-            notification.setReadAt(Instant.now());
+            notification.setReadAt(applicationTime.now());
         }
         return notificationPort.saveNotification(notification);
     }

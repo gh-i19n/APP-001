@@ -3,12 +3,14 @@ package org.i19n.eventorch.modules.event.planning.interfaces;
 import lombok.RequiredArgsConstructor;
 import org.i19n.eventorch.modules.event.planning.application.ApprovalService;
 import org.i19n.eventorch.modules.event.planning.application.ConceptApprovalSnapshotService;
+import org.i19n.eventorch.modules.event.planning.application.ConceptCoordinationHandoverService;
 import org.i19n.eventorch.modules.event.planning.application.EventIdResolver;
 import org.i19n.eventorch.modules.event.planning.domain.enums.ApprovalSubjectType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.Approval;
 import org.i19n.eventorch.modules.event.planning.interfaces.dto.ApprovalResponse;
 import org.i19n.eventorch.shared.ApiResponse;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,6 +35,8 @@ public class ApprovalController {
     private final EventIdResolver eventIdResolver;
     private final ConceptApprovalSnapshotService conceptApprovalSnapshotService;
     private final TenantContext tenantContext;
+    private final ConceptCoordinationHandoverService handoverService;
+    private final ApplicationTime applicationTime;
 
     @GetMapping
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'VIEW_EVENT')")
@@ -96,6 +100,33 @@ public class ApprovalController {
         return ResponseEntity.ok(ApiResponse.success(toResponse(a)));
     }
 
+    @PostMapping("/concept-request")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> sendConcept(
+        @PathVariable String eventId,
+        @RequestBody SendConceptApprovalRequest request
+    ) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        Approval approval = approvalService.sendConceptApproval(
+            resolvedId,
+            new ApprovalService.SendConceptApprovalCommand(
+                request.clientRequestKey(),
+                request.recipientContactIds(),
+                request.description(),
+                request.dueDate(),
+                tenantContext.getUserId()));
+        return ResponseEntity.ok(ApiResponse.success(toResponse(approval)));
+    }
+
+    @PostMapping("/concept/handover/retry")
+    @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
+    public ResponseEntity<ApiResponse<Void>> retryConceptHandover(@PathVariable String eventId) {
+        UUID resolvedId = eventIdResolver.resolve(eventId);
+        approvalService.requireApprovedConcept(resolvedId);
+        handoverService.handOffApprovedConcept(resolvedId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     @PostMapping("/{approvalId}/withdraw")
     @PreAuthorize("@eventPerms.canEventAction(#eventId, 'EDIT_CONCEPT')")
     public ResponseEntity<ApiResponse<ApprovalResponse>> withdraw(
@@ -151,11 +182,18 @@ public class ApprovalController {
 
     public record SendApprovalRequest(String snapshotJson) {}
 
+    public record SendConceptApprovalRequest(
+        UUID clientRequestKey,
+        List<UUID> recipientContactIds,
+        String description,
+        LocalDate dueDate
+    ) {}
+
     public record AddRecipientRequest(UUID contactId) {}
 
     // ── Mapper ───────────────────────────────────────────────────────────────
 
     private ApprovalResponse toResponse(Approval a) {
-        return ApprovalResponse.from(a, approvalService.recipientsOf(a.getId()));
+        return ApprovalResponse.from(a, approvalService.recipientsOf(a.getId()), applicationTime.now());
     }
 }

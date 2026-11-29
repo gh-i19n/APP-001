@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
 
+@RequestMapping("/api/v1")
 @RestController
 @RequiredArgsConstructor
 public class ClientPortalController {
@@ -25,7 +27,7 @@ public class ClientPortalController {
   private final ExternalPortalAccessService portalAccessService;
   private final ClientPortalService clientPortalService;
 
-  @GetMapping("/api/v1/events/{eventId}/client-portal-access")
+  @GetMapping("/events/{eventId}/client-portal-access")
   @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'READ')")
   public ResponseEntity<ApiResponse<List<PortalAccessResponse>>> listAccess(@PathVariable String eventId) {
     List<PortalAccessResponse> response = portalAccessService.listClientPortalAccess(eventId)
@@ -35,7 +37,7 @@ public class ClientPortalController {
     return ResponseEntity.ok(ApiResponse.success(response));
   }
 
-  @PostMapping("/api/v1/events/{eventId}/client-contacts/{contactId}/client-portal-access")
+  @PostMapping("/events/{eventId}/client-contacts/{contactId}/client-portal-access")
   @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
   public ResponseEntity<ApiResponse<PortalAccessResponse>> grantAccess(
       @PathVariable String eventId,
@@ -44,7 +46,7 @@ public class ClientPortalController {
         PortalAccessResponse.from(portalAccessService.grantClientPortalAccess(eventId, contactId))));
   }
 
-  @DeleteMapping("/api/v1/events/{eventId}/client-portal-access/{accessId}")
+  @DeleteMapping("/events/{eventId}/client-portal-access/{accessId}")
   @PreAuthorize("@eventPerms.canByEventIdOrSlug(#eventId, 'EDIT_PLAN')")
   public ResponseEntity<ApiResponse<PortalAccessResponse>> revokeAccess(
       @PathVariable String eventId,
@@ -53,12 +55,12 @@ public class ClientPortalController {
         PortalAccessResponse.from(portalAccessService.revokeClientPortalAccess(eventId, accessId))));
   }
 
-  @GetMapping("/api/v1/client/{token}")
+  @GetMapping("/client/{token}")
   public ResponseEntity<ApiResponse<ClientPortalService.ClientPortalView>> getPortal(@PathVariable String token) {
     return ResponseEntity.ok(ApiResponse.success(clientPortalService.getPortal(token)));
   }
 
-  @PostMapping("/api/v1/client/{token}/approvals/{approvalId}/decide")
+  @PostMapping("/client/{token}/approvals/{approvalId}/decide")
   public ResponseEntity<ApiResponse<Void>> decideApproval(
       @PathVariable String token,
       @PathVariable UUID approvalId,

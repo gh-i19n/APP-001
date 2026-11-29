@@ -1,7 +1,10 @@
 package org.i19n.eventorch.modules.event.planning.domain.enums;
 
 /**
- * Places a package on the event-time axis without changing its 5C home stage.
+ * Describes when a provider service supports event operations. Package coverage
+ * is the derived summary of its active provider services.
+ *
+ * <p>This is event coverage, not the preparation or readiness date range.
  */
 public enum PackageScheduleWindow {
 

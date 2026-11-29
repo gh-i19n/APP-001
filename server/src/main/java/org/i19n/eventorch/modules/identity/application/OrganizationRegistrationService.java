@@ -32,25 +32,46 @@ public class OrganizationRegistrationService {
         String firstName,
         String lastName,
         String email,
-        String password,
-        String userType
+        String password
     ) {
-        if (userRepository.existsByEmail(email)) {
+        return registerWithType(organizationName, firstName, lastName, email, password,
+            "PLANNER", "PLANNER_ORG");
+    }
+
+    @Transactional
+    public AuthenticationResult registerSupplier(
+        String organizationName,
+        String firstName,
+        String lastName,
+        String email,
+        String password
+    ) {
+        return registerWithType(organizationName, firstName, lastName, email, password,
+            "SUPPLIER", "SUPPLIER_ORG");
+    }
+
+    private AuthenticationResult registerWithType(
+        String organizationName, String firstName, String lastName,
+        String email, String password, String userType, String orgType
+    ) {
+        String normalizedEmail = email.toLowerCase(Locale.ROOT).trim();
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new DuplicateEmailException(email);
         }
 
         Organization organization = new Organization();
-        organization.setName(organizationName);
-        organization.setSlug(generateUniqueSlug(organizationName));
+        organization.setName(organizationName.trim());
+        organization.setSlug(generateUniqueSlug(organizationName.trim()));
+        organization.setOrgType(orgType);
         organization = organizationRepository.save(organization);
 
         // Identity is org-free; the founder's admin standing lives on their
         // membership in the organization they just created.
         User user = new User();
-        user.setEmail(email.toLowerCase().trim());
+        user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(password));
-        user.setFirstName(firstName);
-        user.setLastName(lastName);
+        user.setFirstName(firstName.trim());
+        user.setLastName(lastName.trim());
         user.setUserType(userType);
         user = userRepository.save(user);
 

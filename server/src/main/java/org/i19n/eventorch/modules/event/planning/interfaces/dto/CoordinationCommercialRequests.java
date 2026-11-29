@@ -1,6 +1,8 @@
 package org.i19n.eventorch.modules.event.planning.interfaces.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -51,11 +53,12 @@ public final class CoordinationCommercialRequests {
         String sourceReference,
         LocalDate targetStartDate,
         LocalDate targetEndDate,
+        /** Deprecated compatibility input; package coverage is derived from its services. */
         PackageScheduleWindow scheduleWindow,
         UUID accountableTeamMemberId,
         List<InitialBudgetPurpose> budgetPurposes,
-        List<InitialProviderService> providerServices,
-        List<InitialDeliverable> deliverables,
+        List<@Valid InitialProviderService> providerServices,
+        List<@Valid InitialDeliverable> deliverables,
         List<InitialTask> tasks
     ) {}
 
@@ -69,12 +72,17 @@ public final class CoordinationCommercialRequests {
     public record InitialProviderService(
         @NotBlank String name,
         @NotBlank String brief,
-        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount
+        @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
+        String completionCheck,
+        LocalDate targetDeliveryDate,
+        PackageScheduleWindow scheduleWindow,
+        List<@Valid InitialDeliverable> deliverables
     ) {}
 
-    /** Prefills one expected deliverable and its approval requirement. */
+    /** Prefills either a service-linked or package-level output. */
     public record InitialDeliverable(
         @NotBlank String name,
+        String description,
         @NotBlank String acceptanceCriteria
     ) {}
 
@@ -84,8 +92,8 @@ public final class CoordinationCommercialRequests {
     /** Supplies missing practical records to a package created by an older template. */
     public record ApplyTemplateContents(
         List<InitialBudgetPurpose> budgetPurposes,
-        List<InitialProviderService> providerServices,
-        List<InitialDeliverable> deliverables,
+        List<@Valid InitialProviderService> providerServices,
+        List<@Valid InitialDeliverable> deliverables,
         List<InitialTask> tasks
     ) {}
 
@@ -114,14 +122,14 @@ public final class CoordinationCommercialRequests {
         @NotNull PackageBudgetTreatment budgetTreatment
     ) {}
 
-    /** Places a package on the event timeline without changing its lifecycle stage. */
+    /** Updates package readiness dates. Coverage is derived from its services. */
     public record SchedulePackage(
         LocalDate targetStartDate,
         LocalDate targetEndDate,
-        @NotNull PackageScheduleWindow scheduleWindow
+        PackageScheduleWindow scheduleWindow
     ) {}
 
-    /** Creates an ordering/blocker edge between two accountable packages. */
+    /** Creates a planned ordering dependency between two accountable packages. */
     public record CreatePackageDependency(
         @NotNull UUID predecessorPackageId,
         @NotNull UUID successorPackageId,
@@ -129,16 +137,61 @@ public final class CoordinationCommercialRequests {
         Integer lagDays,
         Boolean blocking,
         Priority criticality,
-        String reason,
-        UUID ownerPackageMemberId
+        @NotBlank String reason,
+        UUID ownerPackageMemberId,
+        @Valid HandoffInput handoff
     ) {}
 
     /** Connects one service handoff to another service in the same plan. */
     public record CreateServiceDependency(
         @NotNull UUID predecessorServiceId,
         @NotNull UUID successorServiceId,
-        @NotNull UUID successorPackageId,
-        String reason
+        Boolean blocking,
+        @NotBlank String reason,
+        @Valid HandoffInput handoff
+    ) {}
+
+    public record HandoffInput(
+        @NotBlank @jakarta.validation.constraints.Pattern(regexp = "HANDOFF|PACKAGE_SEQUENCE") String scope,
+        @NotBlank @Size(max = 1000) String prerequisite,
+        @NotBlank @Size(max = 1000) String waitingWork
+    ) {
+        public org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService.HandoffInput toCommand() {
+            return new org.i19n.eventorch.modules.event.planning.application.DeliveryPackageCommandService.HandoffInput(scope, prerequisite, waitingWork);
+        }
+    }
+
+    public record ReviewDependency(
+        @NotNull @jakarta.validation.constraints.Min(0) Long version,
+        boolean blocking,
+        @NotBlank @Size(max = 1000) String reason,
+        @NotNull @Valid HandoffInput handoff
+    ) {}
+
+    /** Sets whether event dependency planning is deferred, underway, or complete. */
+    public record SetDependencySetupStatus(
+        @NotNull org.i19n.eventorch.modules.event.planning.domain.enums.DependencySetupStatus status
+    ) {}
+
+    /** Applies the planner-selected links from a saved AI suggestion draft. */
+    public record ApplyDependencySuggestions(
+        List<@NotNull @Valid ApplyDependencySuggestion> suggestions
+    ) {
+        /** Converts validated transport selections to application commands. */
+        public List<org.i19n.eventorch.modules.event.planning.application.CoordinationDependencyWorkflowService.ApplySuggestion> toCommands() {
+            return suggestions == null ? List.of() : suggestions.stream().map(item ->
+                new org.i19n.eventorch.modules.event.planning.application.CoordinationDependencyWorkflowService.ApplySuggestion(
+                    item.kind(), item.predecessorId().toString(), item.successorId().toString(),
+                    item.blocking(), item.reason())).toList();
+        }
+    }
+
+    public record ApplyDependencySuggestion(
+        @NotBlank String kind,
+        @NotNull UUID predecessorId,
+        @NotNull UUID successorId,
+        boolean blocking,
+        @NotBlank @Size(max = 1000) String reason
     ) {}
 
     /** Reassigns follow-through for an active dependency. */
@@ -159,7 +212,10 @@ public final class CoordinationCommercialRequests {
     public record ResolvePackageDecision(@NotBlank String resolution) {}
 
     /** Changes whether a dependency is still active in the package graph. */
-    public record SetPackageDependencyStatus(@NotNull PackageDependencyStatus status) {}
+    public record SetPackageDependencyStatus(
+        @NotNull PackageDependencyStatus status,
+        @Size(max = 1000) String fulfillmentNote
+    ) {}
 
     /** Reserves one funding source against a package. */
     public record CreateAllocation(
@@ -197,22 +253,41 @@ public final class CoordinationCommercialRequests {
     public record CreateEngagement(
         @NotBlank String name,
         @NotBlank String brief,
+        String completionCheck,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute sourcingRoute,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
-        ServiceEngagementStatus status,
-        UUID providerId,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        // Event coverage is independent of this service's readiness date.
+        PackageScheduleWindow scheduleWindow,
+        List<@Valid ServiceDeliverable> deliverables
     ) {}
 
     /** Corrects the descriptive detail of a provider service already on a package. */
     public record UpdateEngagement(
         @NotBlank String name,
         @NotBlank String brief,
+        String completionCheck,
+        org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute sourcingRoute,
         @NotNull @DecimalMin(value = "0.0", inclusive = true) BigDecimal estimatedAmount,
         @NotNull UUID coordinatorPackageMemberId,
         LocalDate targetDeliveryDate,
-        PackageScheduleWindow scheduleWindow
+        // Event coverage is independent of this service's readiness date.
+        PackageScheduleWindow scheduleWindow,
+        List<@Valid ServiceDeliverable> deliverables
+    ) {}
+
+    /** Defines a deliverable within the provider-service form. Id is set only when editing. */
+    public record ServiceDeliverable(
+        UUID id,
+        @NotBlank String name,
+        String description,
+        @NotBlank String acceptanceCriteria,
+        @NotNull UUID ownerPackageMemberId,
+        LocalDate dueDate,
+        @NotNull PackageScheduleWindow timingProfile,
+        @NotNull Boolean deemedAcceptanceEnabled,
+        @NotNull @Min(1) Integer deemedAcceptanceDays
     ) {}
 
     /** Assigns the internal package member responsible for one provider service. */
@@ -220,6 +295,19 @@ public final class CoordinationCommercialRequests {
 
     /** Advances the external provider relationship through its own lifecycle. */
     public record TransitionEngagement(@NotNull ServiceEngagementStatus status) {}
+
+    /** Chooses the sourcing path before work starts. */
+    public record ChooseSourcingRoute(
+        @NotNull org.i19n.eventorch.modules.event.planning.domain.enums.ServiceSourcingRoute route
+    ) {}
+
+    /** Links the actual booking or signed agreement to delivery. */
+    public record ConfirmArrangement(@NotBlank String reference) {}
+
+    public record DirectBookingDecision(boolean approved, String reason) {}
+
+    /** Records how a service-level completion check was met. */
+    public record AcceptServiceCompletion(@NotBlank String completionNote) {}
 
     /** Cancels a provider need while preserving why the planner changed course. */
     public record CancelEngagement(@NotBlank String reason) {}

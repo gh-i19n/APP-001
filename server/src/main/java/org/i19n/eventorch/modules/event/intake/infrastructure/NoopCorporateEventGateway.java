@@ -7,7 +7,6 @@ import org.i19n.eventorch.modules.event.planning.domain.enums.EventCapability;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventClassification;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization;
-import org.i19n.eventorch.modules.event.intake.application.extraction.port.BriefAnalysisPipeline;
 import org.i19n.eventorch.modules.event.intake.application.extraction.port.CorporateEventAIPort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -22,7 +21,7 @@ import java.util.List;
     havingValue = "deterministic",
     matchIfMissing = true
 )
-public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAnalysisPipeline {
+public class NoopCorporateEventGateway implements CorporateEventAIPort {
 
     /**
      * The same classifier the real providers are backstopped with.
@@ -50,19 +49,23 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         return false;
     }
 
+    private org.i19n.eventorch.modules.event.intake.application.extraction.BriefAnalysisFailure unavailableBrief() {
+        return new org.i19n.eventorch.modules.event.intake.application.extraction.BriefAnalysisFailure("PROVIDER_UNAVAILABLE", "Brief analysis is unavailable. Your source is saved; retry when the provider is available.", true);
+    }
+
     @Override
     public BriefExtractionResult extract(ExtractionPrompt prompt) {
-        return BriefExtractionResult.empty();
+        throw unavailableBrief();
     }
 
     @Override
     public CorporateEventClassification classify(ClassificationPrompt prompt) {
-        return CorporateEventClassification.empty();
+        throw unavailableBrief();
     }
 
     @Override
     public CorporateEventNormalization normalize(NormalizationPrompt prompt) {
-        return CorporateEventNormalization.empty();
+        throw unavailableBrief();
     }
 
     @Override
@@ -186,15 +189,6 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         return costCategoryClassifier.classify(label);
     }
 
-    private boolean contains(String text, String... needles) {
-        for (String needle : needles) {
-            if (text.contains(needle)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private String join(String a, String b) {
         if (a != null && b != null) {
             return a + ", " + b;
@@ -202,13 +196,5 @@ public class NoopCorporateEventGateway implements CorporateEventAIPort, BriefAna
         return a != null ? a : (b != null ? b : "");
     }
 
-    @Override
-    public BriefAnalysisResult analyze(BriefAnalysisRequest request) {
-        return new BriefAnalysisResult(
-            CorporateEventClassification.empty(),
-            CorporateEventNormalization.empty(),
-            java.util.List.of(),
-            java.util.List.of()
-        );
-    }
+
 }

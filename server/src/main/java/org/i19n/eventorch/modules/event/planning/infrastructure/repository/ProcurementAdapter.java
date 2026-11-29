@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 /** Adapts the new RFP persistence boundary to JPA without importing repositories into use cases. */
 @Component
@@ -42,6 +43,11 @@ public class ProcurementAdapter implements ProcurementPort {
             .setParameter("eventId", eventId)
             .getResultStream()
             .findFirst();
+    }
+
+    @Override
+    public Optional<ProcurementRfp> findRfpById(UUID rfpId) {
+        return Optional.ofNullable(entityManager.find(ProcurementRfp.class, rfpId));
     }
 
     /** Finds the current procurement round for one external service need. */
@@ -87,10 +93,91 @@ public class ProcurementAdapter implements ProcurementPort {
             .findFirst();
     }
 
+    @Override
+    public Optional<RfpCandidate> findCandidateByInvitationTokenHash(String tokenHash) {
+        Optional<RfpCandidate> current = entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.invitationTokenHash = :tokenHash
+                """, RfpCandidate.class)
+            .setParameter("tokenHash", tokenHash)
+            .getResultStream()
+            .findFirst();
+        if (current.isPresent()) return current;
+        List<?> owners = entityManager.createNativeQuery("""
+                select candidate_id from eventorch.rfp_invitation_links
+                where token_hash = :tokenHash and expires_at > now()
+                """)
+            .setParameter("tokenHash", tokenHash)
+            .getResultList();
+        Object tokenOwner = owners.isEmpty() ? null : owners.get(0);
+        return tokenOwner instanceof UUID id
+            ? Optional.ofNullable(entityManager.find(RfpCandidate.class, id))
+            : Optional.empty();
+    }
+
+    @Override
+    public void retainInvitationToken(UUID candidateId, String tokenHash, Instant expiresAt) {
+        entityManager.createNativeQuery("""
+                insert into eventorch.rfp_invitation_links (token_hash, candidate_id, expires_at)
+                values (:tokenHash, :candidateId, :expiresAt)
+                on conflict (token_hash) do nothing
+                """)
+            .setParameter("tokenHash", tokenHash)
+            .setParameter("candidateId", candidateId)
+            .setParameter("expiresAt", expiresAt)
+            .executeUpdate();
+    }
+
+    @Override
+    public void deleteRetainedInvitationTokens(UUID candidateId) {
+        entityManager.createNativeQuery("""
+                delete from eventorch.rfp_invitation_links where candidate_id = :candidateId
+                """)
+            .setParameter("candidateId", candidateId)
+            .executeUpdate();
+    }
+
+    @Override
+    public Optional<RfpCandidate> findCandidateById(UUID candidateId) {
+        return Optional.ofNullable(entityManager.find(RfpCandidate.class, candidateId));
+    }
+
+    @Override
+    public List<RfpCandidate> findCandidatesBySupplierOrganizationId(UUID supplierOrganizationId) {
+        return entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.supplierOrganizationId = :supplierOrganizationId
+                  and c.invitedAt is not null
+                order by c.invitedAt desc
+                """, RfpCandidate.class)
+            .setParameter("supplierOrganizationId", supplierOrganizationId)
+            .getResultList();
+    }
+
+    @Override
+    public List<RfpCandidate> findUnclaimedInvitationsByContact(String contactEmail, String providerName) {
+        return entityManager.createQuery("""
+                select c from RfpCandidate c
+                where c.supplierOrganizationId is null
+                  and c.invitedAt is not null
+                  and lower(trim(c.contactEmail)) = lower(trim(:contactEmail))
+                  and lower(trim(c.providerName)) = lower(trim(:providerName))
+                """, RfpCandidate.class)
+            .setParameter("contactEmail", contactEmail)
+            .setParameter("providerName", providerName)
+            .getResultList();
+    }
+
     /** Persists a shortlisted or invited vendor. */
     @Override
     public RfpCandidate saveCandidate(RfpCandidate candidate) {
         return entityManager.merge(candidate);
+    }
+
+    /** Deletes a shortlist candidate after the use case has checked its state. */
+    @Override
+    public void deleteCandidate(RfpCandidate candidate) {
+        entityManager.remove(candidate);
     }
 
     /** Loads all vendor proposals for an RFP. */

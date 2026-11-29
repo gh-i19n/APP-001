@@ -1,0 +1,16 @@
+# Code owners are asked to review every pull request that touches their paths.
+# The main ruleset (.github/settings/ruleset-main.json) requires a code
+# owner's approval. When more people join, give each area its own owner.
+
+*                   @gh-i19n
+
+# Changes to how code is built, reviewed, released and governed.
+/.github/           @gh-i19n
+/.claude/           @gh-i19n
+/AGENTS.md          @gh-i19n
+/CLAUDE.md          @gh-i19n
+/REVIEW.md          @gh-i19n
+/docs/rules/        @gh-i19n
+/evals/             @gh-i19n
+/scripts/           @gh-i19n
+/.husky/            @gh-i19n

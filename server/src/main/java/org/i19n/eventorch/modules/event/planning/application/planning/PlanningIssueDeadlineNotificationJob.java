@@ -8,10 +8,12 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Plann
 import org.i19n.eventorch.modules.identity.application.NotificationPreferenceService;
 import org.i19n.eventorch.modules.identity.domain.model.UserNotificationPreference;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,21 +32,23 @@ public class PlanningIssueDeadlineNotificationJob {
     private final EventRepository eventRepository;
     private final NotificationPreferenceService preferenceService;
     private final PlanningIssueNotificationService notificationService;
+    private final ApplicationTime applicationTime;
 
     @Scheduled(cron = "0 0 8 * * *")
     public void run() {
         log.info("Running deadline notification job");
-        LocalDate today = LocalDate.now();
-        processApproachingDeadlines(today);
-        processOverdueItems(today);
+        Instant asOf = applicationTime.now();
+        LocalDate utcToday = applicationTime.today(asOf);
+        processApproachingDeadlines(utcToday, asOf);
+        processOverdueItems(utcToday, asOf);
     }
 
-    private void processApproachingDeadlines(LocalDate today) {
+    private void processApproachingDeadlines(LocalDate utcToday, Instant asOf) {
         List<PlanningIssue> candidates = issueRepository
                 .findByAssignedToIsNotNullAndStatusAndDueDateBetween(
                         PlanningIssue.PlanningIssueStatus.OPEN,
-                        today,
-                        today.plusDays(MAX_WARNING_DAYS));
+                        utcToday.minusDays(1),
+                        utcToday.plusDays(MAX_WARNING_DAYS + 1L));
         if (candidates.isEmpty())
             return;
 
@@ -57,21 +61,27 @@ public class PlanningIssueDeadlineNotificationJob {
 
             userRepository.findById(assigneeId).ifPresent(assignee -> {
                 for (PlanningIssue issue : entry.getValue()) {
-                    long daysLeft = today.until(issue.getDueDate()).getDays();
-                    if (daysLeft <= pref.getDeadlineWarningDays()) {
-                        eventRepository.findById(issue.getEventId()).ifPresent(event -> notificationService
-                                .notifyApproachingDeadline(issue, assignee, event, (int) daysLeft));
-                    }
+                    eventRepository.findById(issue.getEventId()).ifPresent(event -> {
+                        var eventToday = applicationTime.todayForEventIfKnown(event, asOf);
+                        if (eventToday.isEmpty()) {
+                            log.warn("Skipping deadline notification for issue {}: event timezone is not set", issue.getId());
+                            return;
+                        }
+                        long daysLeft = eventToday.get().until(issue.getDueDate()).getDays();
+                        if (daysLeft >= 0 && daysLeft <= pref.getDeadlineWarningDays()) {
+                            notificationService.notifyApproachingDeadline(issue, assignee, event, (int) daysLeft);
+                        }
+                    });
                 }
             });
         }
     }
 
-    private void processOverdueItems(LocalDate today) {
+    private void processOverdueItems(LocalDate utcToday, Instant asOf) {
         List<PlanningIssue> overdue = issueRepository
                 .findByAssignedToIsNotNullAndStatusAndDueDateBefore(
                         PlanningIssue.PlanningIssueStatus.OPEN,
-                        today);
+                        utcToday.plusDays(2));
         if (overdue.isEmpty())
             return;
 
@@ -85,8 +95,20 @@ public class PlanningIssueDeadlineNotificationJob {
             userRepository.findById(assigneeId).ifPresent(assignee -> {
                 Map<UUID, List<PlanningIssue>> byEvent = groupByEvent(entry.getValue());
                 for (Map.Entry<UUID, List<PlanningIssue>> eventEntry : byEvent.entrySet()) {
-                    eventRepository.findById(eventEntry.getKey()).ifPresent(
-                            event -> notificationService.notifyOverdue(eventEntry.getValue(), assignee, event));
+                    eventRepository.findById(eventEntry.getKey()).ifPresent(event -> {
+                        var eventToday = applicationTime.todayForEventIfKnown(event, asOf);
+                        if (eventToday.isEmpty()) {
+                            log.warn("Skipping overdue notifications for event {}: timezone is not set", event.getId());
+                            return;
+                        }
+                        List<PlanningIssue> eventOverdue = eventEntry.getValue().stream()
+                            .filter(issue -> issue.getDueDate() != null
+                                && issue.getDueDate().isBefore(eventToday.get()))
+                            .toList();
+                        if (!eventOverdue.isEmpty()) {
+                            notificationService.notifyOverdue(eventOverdue, assignee, event);
+                        }
+                    });
                 }
             });
         }

@@ -2,6 +2,7 @@ package org.i19n.eventorch.modules.event.intake.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.i19n.eventorch.modules.event.intake.application.extraction.BriefDateNormalizer;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.BriefExtractionResult;
 import org.i19n.eventorch.modules.event.intake.application.extraction.model.ExtractionStatus;
@@ -20,7 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -34,6 +34,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class EventProjectionService {
+
+    private final ApplicationTime applicationTime;
 
     private final EventFieldMetadataRepository fieldMetadataRepository;
     private final BriefDateNormalizer dateNormalizer;
@@ -66,9 +68,9 @@ public class EventProjectionService {
      *   <li>{@code RECONCILE} — brief ingestion: a differing, manually-set
      *       event value is preserved and a {@code CONFLICTING_INFORMATION}
      *       question is raised instead of overwriting.</li>
-     *   <li>{@code AUTHORITATIVE} — the Brief Understanding is the source of
-     *       truth (planner UOB edit): the downstream event field is overwritten
-     *       to match and no contradiction is raised.</li>
+     *   <li>{@code AUTHORITATIVE} — the current brief value is the source of
+     *       truth: the downstream event field is overwritten to
+     *       match and no contradiction is raised.</li>
      * </ul>
      */
     public enum ProjectionMode {
@@ -83,9 +85,8 @@ public class EventProjectionService {
      * <ul>
      *   <li>{@code FIRST_INGEST} — brief v1 seeding the event (no conflicts
      *       expected, but if raised they compare brief vs event form).</li>
-     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against the
-     *       current Understanding (the event just mirrors the UOB, so conflicts
-     *       compare brief v2 vs UOB v1).</li>
+     *   <li>{@code RE_INGEST_DRIFT} — brief v2+ uploaded, comparing against
+     *       current event details so a planner can decide whether to apply changes.</li>
      * </ul>
      */
     public enum ProjectionContext {
@@ -156,7 +157,8 @@ public class EventProjectionService {
                         }
                     }
                     recordMetadata(event.getId(), field,
-                        !isEventFieldEmpty(event, eventField) && !eventFieldMatches(event, eventField, value)
+                        !isEventFieldEmpty(event, eventField)
+                            && !eventFieldMatches(event, eventField, value)
                             ? EventFieldMetadata.ConfirmationStatus.DISPUTED
                             : EventFieldMetadata.ConfirmationStatus.CONFIRMED,
                         EventFieldMetadata.ValueSource.BRIEF_EXPLICIT,
@@ -216,6 +218,36 @@ public class EventProjectionService {
         }
 
         return new ProjectionResult(appliedFields, metadataUpdates, newIssues);
+    }
+
+    public void recordReplacementDecision(UUID eventId,String path,UUID documentId) {
+        EventFieldMetadata metadata=new EventFieldMetadata();
+        metadata.setEventId(eventId);
+        metadata.setFieldPath(path);
+        metadata.setSource(EventFieldMetadata.ValueSource.PLANNER_INPUT);
+        metadata.setConfirmationStatus(EventFieldMetadata.ConfirmationStatus.CONFIRMED);
+        metadata.setSourceBriefId(documentId);
+        metadata.setSourceEvidence("Planner reviewed this value against the updated brief.");
+        metadata.setUpdatedAtMeta(applicationTime.now());
+        fieldMetadataRepository.save(metadata);
+    }
+
+    /** Project the accepted Understanding, including explicitly approved removals. */
+    public void synchronize(Event event, org.i19n.eventorch.modules.event.intake.application.extraction.model.CorporateEventNormalization n) {
+        var identity=n.eventIdentity(); var budget=n.budget(); var audience=n.audience(); var venue=n.venueAndSpaces();
+        String title=identity==null || identity.eventName()==null || identity.eventName().isBlank()?"New event":identity.eventName();
+        if(!title.equals(event.getName())) event.rename(title);
+        event.setCorporateClient(identity==null?null:identity.hostOrganisation());
+        event.setTimezone(identity==null?null:identity.timezone());
+        var dates=identity==null || identity.dates()==null?List.<LocalDate>of():identity.dates().stream().flatMap(d->dateNormalizer.extractDates(d).stream()).sorted().distinct().toList();
+        event.setStartDate(dates.isEmpty()?null:dates.getFirst());
+        event.setEndDate(dates.size()<2?null:dates.getLast());
+        event.setDescription(n.objectives()==null?null:n.objectives().primaryObjective());
+        event.setVenueName(venue==null?null:venue.venueName());
+        event.setVenueAddress(venue==null?null:venue.venueAddress());
+        event.setAttendeeCount(audience==null?null:audience.onsitePlanningCount());
+        event.setPlanningBudget(budget==null?null:budget.total());
+        event.setPlanningCurrency(budget==null?null:budget.currency());
     }
 
     private boolean applyField(Event event, String fieldPath, String value) {
@@ -348,9 +380,21 @@ public class EventProjectionService {
     ) {
         String existing = eventValue(event, eventField);
         String label = humanLabel(eventField);
+        if (existing == null || existing.isBlank()) {
+            String question = "The uploaded brief says " + label + " is \""
+                + field.value() + "\", but this value is not currently set in the event details. "
+                + "Should the plan use the brief's value?";
+            return BriefExtractionResult.ExtractedField.conflictingField(
+                eventField,
+                field.value(),
+                field.sourceSection(),
+                field.sourceText(),
+                question
+            );
+        }
         String comparingAgainst = switch (context) {
             case FIRST_INGEST -> "the event form";
-            case RE_INGEST_DRIFT -> "the current Understanding of the Brief";
+            case RE_INGEST_DRIFT -> "the current event details";
         };
         String question = "The uploaded brief says " + label + " is \""
             + field.value() + "\", but " + comparingAgainst + " currently says \""
@@ -372,14 +416,7 @@ public class EventProjectionService {
      * value never matches an equal, unformatted event value.
      */
     private static BigDecimal parseCurrencyAmount(String raw) {
-        if (raw == null) return null;
-        String stripped = raw.trim().replaceAll("[^0-9.\\-]", "");
-        if (stripped.isEmpty() || stripped.equals("-") || stripped.equals(".")) return null;
-        try {
-            return new BigDecimal(stripped);
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return org.i19n.eventorch.modules.event.intake.application.extraction.BriefMoney.parse(raw);
     }
 
     private static String formatMoney(BigDecimal amount, String currencyCode) {
@@ -530,7 +567,7 @@ public class EventProjectionService {
         metadata.setSourceEvidence(field.sourceSection() != null
             ? field.sourceSection() + ": " + (field.sourceText() != null ? field.sourceText() : "")
             : field.sourceText());
-        metadata.setUpdatedAtMeta(Instant.now());
+        metadata.setUpdatedAtMeta(applicationTime.now());
         collector.add(metadata);
     }
 
