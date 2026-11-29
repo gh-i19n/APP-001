@@ -1,6 +1,5 @@
 "use client";
 
-import { BreadcrumbTrail } from "@eventorch/ui/components/breadcrumbs";
 import { Badge } from "@eventorch/ui/components/badge";
 import {
   Card,
