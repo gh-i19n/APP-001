@@ -430,8 +430,8 @@ These questions do not prevent agreeing on one Services navigation entry, a shar
 [RFP-PANEL]: /home/i19n/Documents/development/personal/APP-001/client/apps/eventorch-app/src/features/procurement/components/rfp-builder/rfp-working-panel.tsx:760
 [NOTIFICATIONS]: /home/i19n/Documents/development/personal/APP-001/client/apps/eventorch-app/src/features/notifications/utilities/notification-destination.ts:13
 [FRONTEND-RULES]: /home/i19n/Documents/development/personal/APP-001/docs/rules/frontend.md:7
-[SOURCING-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adr/ADR-014-package-provider-service-sourcing-and-award.md:1
-[ACCEPTANCE-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adr/ADR-009-provider-service-acceptance-routes.md:1
-[LOCK-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adr/ADR-026-package-approval-lock-and-event-handover.md:17
+[SOURCING-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adrs/ADR-014-package-provider-service-sourcing-and-award.md:1
+[ACCEPTANCE-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adrs/ADR-009-provider-service-acceptance-routes.md:1
+[LOCK-ADR]: /home/i19n/Documents/development/personal/APP-001/docs/adrs/ADR-026-package-approval-lock-and-event-handover.md:17
 
 [COMMERCIAL-QUERY]: /home/i19n/Documents/development/personal/APP-001/client/apps/eventorch-app/src/features/delivery-packages/hooks/use-planning.ts:31

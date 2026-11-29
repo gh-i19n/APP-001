@@ -36,7 +36,7 @@ Evidence paths are relative to the repository root. Function/class locators desc
 | E12 | `client/apps/eventorch-app/src/features/concept/components/brief-view.tsx`: polling completion/recovery, shared AppDialog, chapter review; `plan-generation-loader.tsx`; `features/event-catalog/components/event-prompt-input.tsx`: ordinary receipt flow. |
 | E13 | `server/src/main/java/org/i19n/eventorch/modules/briefauthoring/infrastructure/BriefDraftDocumentGateway.java`: `export`; `domain/BriefField.java`: planning paths; `application/port/BriefDraftExportPort.java`. |
 | E14 | `server/src/main/resources/db/migration/V179__public_brief_authoring.sql`: unique conversion, authoring snapshot and generated source origin; `EventService.createEvent`: `EVENTS_CREATE`; `shared/infrastructure/SecurityConfiguration.java`: authenticated import namespace. |
-| E15 | `docs/adr/ADR-005-durable-brief-intake.md`, `ADR-030-public-brief-authoring-and-structured-handoff.md`, `ADR-031-reference-informed-brief-authoring.md`, `docs/engineering/eventorch-system-inventory.md`, root `AGENTS.md`, backend rules and manifests. |
+| E15 | `docs/adrs/ADR-005-durable-brief-intake.md`, `ADR-030-public-brief-authoring-and-structured-handoff.md`, `ADR-031-reference-informed-brief-authoring.md`, `docs/engineering/eventorch-system-inventory.md`, root `AGENTS.md`, backend rules and manifests. |
 
 Branch at review: `vendor-portal`. Existing PDF/DOCX redesign changes and the seed-script edit are preserved. README references some absent architecture/index files; existing ADRs, backend rules and the subsystem inventory provide the available architecture evidence.
 

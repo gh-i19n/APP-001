@@ -38,7 +38,7 @@ Evidence locators below are relative to the repository root. They name current f
 | E12 | `client/apps/eventorch-app/src/modules/events/_views/concept/understanding-view.tsx`; `_views/dashboards/{brief-understanding-document,brief-understanding-provenance,budget-understanding-view}.tsx`; `_views/navigation/event-overview-page-body.tsx` |
 | E13 | `client/apps/eventorch-app/src/modules/events/components/plan-generation-loader.tsx`; `types/plan-generation.ts`; server `intake/interfaces/dto/{BriefIngestionResponse,BriefDocumentResponse}.java` |
 | E14 | Server planning `application/planning/SystemRulePlanningIssueService.java`; intake `BriefUnderstandingAnswerMergeService`; planning `interfaces/CorporateEventPlanController`; intake `application/review/BriefUnderstandingReviewService` |
-| E15 | `README.md`, `docs/rules/backend.md`, `docs/engineering/eventorch-system-inventory.md`, previous brief-understanding review, `docs/adr/ADR-004-big-idea-review-snapshot-and-delivery.md`, `DESIGN.md`, frontend manifest and `server/build.gradle.kts` |
+| E15 | `README.md`, `docs/rules/backend.md`, `docs/engineering/eventorch-system-inventory.md`, previous brief-understanding review, `docs/adrs/ADR-004-big-idea-review-snapshot-and-delivery.md`, `DESIGN.md`, frontend manifest and `server/build.gradle.kts` |
 
 Repository context: branch `vendor-portal`; five pre-existing budget edits were inspected and preserved. The existing inventory identifies BRF-001/002/003/004/006 as the relevant subsystems. The previous brief-page review explicitly excluded the AI extraction algorithm; it cannot establish engine correctness. Some documentation links in README point to absent files; available rules, inventory, and ADRs were used instead.
 

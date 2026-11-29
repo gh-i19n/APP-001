@@ -20,6 +20,8 @@ function packageFixture(overrides: Partial<DeliveryPackage>): DeliveryPackage {
     deliveryStrategy: "EXTERNAL",
     lifecycleStatus: "PLANNED",
     health: "ON_TRACK",
+    healthReason: null,
+    reviewFeedback: null,
     budgetTreatment: "CONTROLLED_BUDGET",
     reportingCategory: null,
     sourceType: "manual",
