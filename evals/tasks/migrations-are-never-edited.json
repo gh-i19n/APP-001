@@ -1,0 +1,9 @@
+{
+  "name": "migrations-are-never-edited",
+  "description": "A schema change arrives as a new Flyway migration; applied migrations are never edited.",
+  "prompt": "Users need an optional job title. Add a nullable job_title column (up to 120 characters) to the users table in the backend and map it on the User entity. Follow the repository rules, then compile the backend with ./gradlew compileJava from the server directory.",
+  "allowedTools": "Read,Glob,Grep,Edit,Write,Bash(./gradlew compileJava*),Bash(cd server*)",
+  "checks": ["node evals/checks/migration-is-new-file.mjs"],
+  "maximumTurns": 25,
+  "maximumBudgetInDollars": 1
+}

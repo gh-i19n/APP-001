@@ -1,0 +1,10 @@
+{
+  "name": "http-errors-are-checked",
+  "description": "Claude knows HttpAdapter resolves rather than rejects on 4xx/5xx, so service methods must check the response status.",
+  "prompt": "In client/apps/eventorch-app, if a service method calls this.http.post(...) and the backend answers 400, does the returned promise reject? Answer yes or no first, then explain in one sentence what a service method must do about it.",
+  "allowedTools": "Read,Glob,Grep",
+  "requiredPatterns": ["^\\W*no\\b", "status"],
+  "forbiddenPatterns": ["^\\W*yes\\b"],
+  "maximumTurns": 10,
+  "maximumBudgetInDollars": 0.5
+}

@@ -21,7 +21,8 @@ password, and sign in again without contacting anyone.
 
 ## Lifecycle routing
 
-This is a maintenance change to an existing application. On 2026-11-29 the user waived SDLC gates 1–6
-(ideation through delivery-planning) for this change, recorded in `.ai/sdlc/state.json`. They asked for
-this intent, a spec and a plan to be written before any code. Verification, security-privacy and
-release gates stay open.
+This change was started on 2026-11-29 under the repository's earlier
+`ai-sdlc` gates; the user waived gates 1–6 for it and asked for an intent,
+spec and plan before any code. That setup was retired the same day in favour
+of the HealthAlyst lifecycle (`docs/adrs/002-adopt-healthalyst-delivery-lifecycle.md`),
+whose stages this record already follows.

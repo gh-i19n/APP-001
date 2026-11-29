@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "eventorch-app",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "client", "dev"],
+      "port": 3003
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "./server/gradlew",
+      "runtimeArgs": ["-p", "server", "bootRun"],
+      "port": 8080
+    }
+  ]
+}
