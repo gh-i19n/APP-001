@@ -39,7 +39,7 @@ if none changed. -->
 ## Manual review
 
 <!-- Until the ANTHROPIC_API_KEY secret exists, Claude review is a manual gate:
-review against REVIEW.md (or run /healthalyst-sdlc:verify-change and the
+review against REVIEW.md (or run /ai-native-sdlc:verify-change and the
 security-reviewer agent), write the findings here, then tick the box. -->
 
 - [ ] I reviewed this change against `REVIEW.md` and recorded the findings above.

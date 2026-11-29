@@ -1,7 +1,7 @@
 // PostToolUse hook: formats the one frontend file Claude just edited with the
 // client workspace's Prettier, so formatting never reaches review. Only files
 // under client/ are formatted (the Java backend has no Prettier setup). Lint,
-// types and tests run in /healthalyst-sdlc:verify-change, the pre-push hook
+// types and tests run in /ai-native-sdlc:verify-change, the pre-push hook
 // and CI.
 
 import { execFileSync } from "node:child_process";

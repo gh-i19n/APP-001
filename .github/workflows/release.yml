@@ -4,7 +4,7 @@ name: Release record
 # GitHub Release named vYYYY.MM.DD.N with generated notes, so there is a
 # permanent record of what reached production and when. The delivery metrics
 # workflow measures deployment frequency and lead time from these releases.
-# See docs/adrs/ADR-038-adopt-healthalyst-delivery-lifecycle.md.
+# See docs/adrs/ADR-038-adopt-ai-native-delivery-lifecycle.md.
 
 on:
   push:

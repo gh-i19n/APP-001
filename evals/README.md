@@ -2,7 +2,7 @@
 
 Real tasks with known good outcomes, run against Claude Code to check that
 this repository's instructions (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`), Claude
-settings and the HealthAlyst plugin still make Claude do the right thing. The
+settings and the ai-native-sdlc plugin still make Claude do the right thing. The
 `Agent evals` workflow runs them when any of those change, every Monday and on
 demand. The run fails when fewer than 80% pass. It skips until the repository
 has an `ANTHROPIC_API_KEY` secret.
@@ -43,5 +43,5 @@ on a clean checkout with `--reset-working-tree`:
 node evals/run-evals.mjs --reset-working-tree --task pull-request-targets-dev
 ```
 
-It needs Claude Code signed in, and the HealthAlyst plugin installed for the
+It needs Claude Code signed in, and the ai-native-sdlc plugin installed for the
 hook-based evals to pass.
