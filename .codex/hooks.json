@@ -1,0 +1,18 @@
+{
+  "description": "AI SDLC guardrails for supported Codex tools. Review and trust before use.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/ai-sdlc/codex-policy-hook.mjs\"",
+            "timeout": 15,
+            "statusMessage": "Checking AI SDLC policy"
+          }
+        ]
+      }
+    ]
+  }
+}

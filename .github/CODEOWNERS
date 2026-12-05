@@ -14,3 +14,6 @@
 /evals/             @gh-i19n
 /scripts/           @gh-i19n
 /.husky/            @gh-i19n
+
+/.codex/            @gh-i19n
+/.agents/           @gh-i19n

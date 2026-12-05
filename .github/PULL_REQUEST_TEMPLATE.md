@@ -42,7 +42,12 @@ if none changed. -->
 review against REVIEW.md (or run /ai-native-sdlc:verify-change and the
 security-reviewer agent), write the findings here, then tick the box. -->
 
-- [ ] I reviewed this change against `REVIEW.md` and recorded the findings above.
+- [ ] I reviewed this change against `REVIEW.md` and recorded the findings below.
+
+Findings:
+
+<!-- A person writes findings and ticks the manual-review box after reviewing.
+Assistant reviewer evidence is supporting evidence, not this attestation. -->
 
 ## AI assistance
 

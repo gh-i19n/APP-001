@@ -85,19 +85,19 @@ Read these before changing code, in this order of authority:
 
 ## How work flows
 
-This repository follows an AI-native delivery lifecycle, inspired by
+This repository follows a generic six-stage AI SDLC workflow, inspired by
 Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook),
 using the `ai-native-sdlc` plugin enabled in `.claude/settings.json`
-(ADR-038).
+(ADR-039).
 
-| Stage      | Produces                                                     | Accepted by                  |
-| ---------- | ------------------------------------------------------------ | ---------------------------- |
-| 1 Plan     | `docs/changes/<issue>-<slug>/intent.md` (`write-intent`)     | Product owner                |
-| 2 Design   | `spec.md` with concerns listed (`write-spec`)                | Lead developer               |
-| 3 Build    | `plan.md` in plan mode (`write-plan`), then the code         | The developer                |
-| 4 Test     | Check results, screenshots, `verifier` and security review   | Evidence in the pull request |
-| 5 Deploy   | A pull request into `dev`; a release pull request to `main`  | A code owner                 |
-| 6 Maintain | Incident reviews in `docs/incidents/` (`review-incident`)    | The developer on duty        |
+| Stage      | Produces                                                    | Accepted by                  |
+| ---------- | ----------------------------------------------------------- | ---------------------------- |
+| 1 Plan     | `docs/changes/<issue>-<slug>/intent.md` (`write-intent`)    | Product owner                |
+| 2 Design   | `spec.md` with concerns listed (`write-spec`)               | Lead developer               |
+| 3 Build    | `plan.md` in plan mode (`write-plan`), then the code        | The developer                |
+| 4 Test     | Check results, screenshots, `verifier` and security review  | Evidence in the pull request |
+| 5 Deploy   | A pull request into `dev`; a release pull request to `main` | A code owner                 |
+| 6 Maintain | Incident reviews in `docs/incidents/` (`review-incident`)   | The developer on duty        |
 
 - Small fixes (a typo, a one-file bug fix, a dependency update) start at
   stage 3 with no change record; the pull request explains them.
@@ -107,6 +107,22 @@ using the `ai-native-sdlc` plugin enabled in `.claude/settings.json`
   request checked with `/ai-native-sdlc:prepare-release`.
 - Agents never merge, never push to `main`, `dev` or `staging`, and never
   deploy to production.
+
+## Tools and branches
+
+- The same accepted intent, specification and plan apply to Claude and Codex.
+  Human acceptance is recorded with its source and date; an assistant never
+  supplies it. Resume accepted work without asking for the same gate again.
+- Codex: read `.agents/skills/ai-sdlc/SKILL.md` and the current procedure.
+  Claude: use the `ai-native-sdlc` plugin and these same repository rules.
+- Integration branch: `dev`. Production branch: `main`. Protected branches:
+  `main`, `dev`, `staging`. Feature branches use the `codex/` prefix for Codex.
+- New tests require explicit owner authorization. Keep missing cases in
+  `docs/testing/awaiting-tests.md`; never weaken an existing check.
+- Hook files are configuration, not proof of trust or execution. Follow
+  `docs/engineering/ai-sdlc-workflow.md` and disclose unverified controls.
+- Manual review and AI-assistance attestations belong to a person. Never tick
+  them for the owner. PR publication and external messages need authorization.
 
 ## Working agreement
 

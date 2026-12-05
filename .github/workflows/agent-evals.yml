@@ -12,6 +12,9 @@ on:
       - CLAUDE.md
       - REVIEW.md
       - .claude/**
+      - .codex/**
+      - .agents/**
+      - scripts/ai-sdlc/**
       - evals/**
       - client/**/AGENTS.md
       - client/**/CLAUDE.md

@@ -3,9 +3,8 @@ name: CI
 # The one gate every pull request must pass. The `verify` job is the required
 # status check in the main and dev rulesets (.github/settings/), and it only
 # passes when the backend, frontend and repository-script jobs all pass.
-# Formatting is enforced per file by the pre-commit hook and Claude's edit
-# hook, not here: 333 frontend files predate Prettier and are not yet
-# formatted.
+# Formatting checks only changed files; existing unformatted files are outside
+# this change. Local edit hooks remain an additional convenience.
 
 on:
   pull_request:
@@ -68,6 +67,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -83,6 +83,16 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check changed formatting
+        env:
+          FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$FORMAT_BASE" ] && [ "$FORMAT_BASE" != "0000000000000000000000000000000000000000" ]; then
+            node ../scripts/ai-sdlc/check-changed-format.mjs "$FORMAT_BASE"
+          else
+            node ../scripts/ai-sdlc/check-changed-format.mjs "$(git rev-parse HEAD^)"
+          fi
 
       - name: Lint
         run: pnpm run lint
