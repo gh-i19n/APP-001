@@ -122,6 +122,13 @@ required check. Do not guess a context or silently drop a required check.
 The existing settings script is the source for these settings; preview changes
 before any later reapplication.
 
+[Draft PR #27](https://github.com/gh-i19n/APP-001/pull/27) carries the setup
+into `dev`. Its live checks are blocked before steps by the account billing
+lock; the `AI SDLC review` job was skipped because the PR is a draft. The
+observed context name alone does not prove the review gate works. Keep it out
+of required statuses until a successful non-draft current-commit run is seen
+after trusted-base integration.
+
 The `AI SDLC review` job evaluates live PR/review metadata with
 `scripts/ai-sdlc/check-review.mjs` from the trusted base revision. It uses
 read-only credentials only to fetch metadata; no PR head code runs in that

@@ -17,8 +17,9 @@ Status: scoped repository implementation complete and independently reviewed; re
   CI repository-script gate. Owner authorization: "yes proceed" after the
   plain-English test explanation, followed by "finish it up and fix any broken workflow".
 
-The subsequent remote activation is recorded below. No merge or deployment has
-occurred. The owner's original unrelated work remains in its existing stash.
+The subsequent remote activation and draft PR are recorded below. No merge or
+production deployment was initiated by this work. The owner's original
+unrelated work remains in its existing stash.
 Human attestations remain unchecked. Written records and passing command tests
 are not proof of native-host or remote enforcement.
 
@@ -144,11 +145,24 @@ a guarantee that no sensitive content exists in the repository's history.
   current blocker, not a successful workflow execution.
 
 The rulesets currently require `verify`, `Dependency review` and CodeQL. The
-`AI SDLC review` context is not yet required because its resolved check name
-must be observed from a real run. The trusted-base checker still needs owner
+`AI SDLC review` context is not yet required because it has only appeared in
+a skipped draft run and has not passed. The trusted-base checker still needs owner
 integration, and GitHub Actions cannot currently run jobs. Secret scanning
 currently reports zero alerts; code scanning reports no analysis found, so
 there is no completed CodeQL result yet. The earlier
 full-gate product failures remain and are outside the owner's workflow-only
 scope. No product screen changed; browser screenshots are not applicable.
 This report is not a release approval, and incomplete controls are not waived.
+
+## Draft pull request update, 2026-12-06
+
+After the owner's explicit PR confirmation, the clean feature branch was
+pushed and [draft PR #27](https://github.com/gh-i19n/APP-001/pull/27) was
+opened into `dev` at `ea6742d3d4f8283d29b7ce97a7fc02a826dcf30f`.
+GitHub readback confirms the base, head, draft status and commit. The PR
+triggered CI, Dependency review, CodeQL and agent-eval checks; their jobs
+failed before running steps under the account billing lock. The draft review
+job was skipped, so no human-review gate has passed. GitHub exposed the exact
+check name `AI SDLC review` in that skipped run, but a successful non-draft
+run is still needed before making it a required status. Vercel preview checks
+started automatically on the PR; they are not production deployment evidence.
