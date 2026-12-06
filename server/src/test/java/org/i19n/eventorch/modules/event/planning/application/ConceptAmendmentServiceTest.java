@@ -6,14 +6,18 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.enums.EventStage;
 import org.i19n.eventorch.modules.event.planning.domain.enums.StageStatus;
 import org.i19n.eventorch.shared.TenantContext;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,6 +42,12 @@ class ConceptAmendmentServiceTest {
     private ConceptInternalReviewService conceptInternalReviewService;
     @Mock
     private EventImpactService eventImpactService;
+
+    // A real ApplicationTime on a fixed clock: @InjectMocks passes spies to the
+    // constructor too, so the lock timestamp the service writes is deterministic.
+    @Spy
+    private ApplicationTime applicationTime =
+        new ApplicationTime(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
 
     @InjectMocks
     private ConceptAmendmentService service;

@@ -69,7 +69,9 @@ class EventTeamMemberServiceTest {
         event.setOrganizationId(organizationId);
         event.setName("Access Bank SME Growth Forum");
         when(tenantContext.getOrganizationId()).thenReturn(organizationId);
-        when(eventRepository.findByIdAndOrganizationId(eventId, organizationId))
+        // Team changes load the event under a row lock (so concurrent removals
+        // cannot leave it without a Lead Planner), then check the tenant.
+        when(eventRepository.findByIdForUpdate(eventId))
             .thenReturn(Optional.of(event));
         lenient().when(teamMemberRepository.save(any(EventTeamMember.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));

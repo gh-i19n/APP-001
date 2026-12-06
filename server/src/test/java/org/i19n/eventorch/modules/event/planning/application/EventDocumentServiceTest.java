@@ -7,6 +7,7 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.EventDocument;
 import org.i19n.eventorch.shared.TenantContext;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -51,9 +52,18 @@ class EventDocumentServiceTest {
         when(documentPort.save(any(EventDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         byte[] content = "content".getBytes();
-        EventDocument saved = service.storeDocument(
-            eventId, "BRIEF_SOURCE", "brief.pdf", "application/pdf", content, userId,
-            "Extracted brief text");
+        // storeDocument runs inside @Transactional and registers a rollback hook
+        // that deletes the stored file. Without Spring here, open the
+        // synchronization scope that transaction would provide.
+        EventDocument saved;
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            saved = service.storeDocument(
+                eventId, "BRIEF_SOURCE", "brief.pdf", "application/pdf", content, userId,
+                "Extracted brief text");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
 
         assertThat(saved.getOrganizationId()).isEqualTo(orgId);
         assertThat(saved.getEventId()).isEqualTo(eventId);
