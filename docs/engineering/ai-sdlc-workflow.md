@@ -63,14 +63,21 @@ remain unverified where the inventory says so.
 | Security scans         | Workflows exist                                             | Same remote control                                            | Available license and successful uploaded results      |
 | Operations             | Existing workflows retained                                 | Same remote control                                            | Actual CI-health, metrics and release-record runs      |
 
-The audit observed `protected: false` on `main` and `dev`. Ruleset access
-returned HTTP 403 requiring an account upgrade or public repository. Keep
-the repository private unless the owner explicitly decides otherwise.
-Read-only metadata still exposes startup-failure runs with zero jobs; its
-cause is unresolved. This signature also affects generated Dependabot runs
-and predates the SDLC setup. All pinned action/reusable references resolve,
-and local actionlint passes. The available browser is signed out of GitHub,
-so the private run summary error banner could not be inspected. Do not infer a failed application test or billing cause.
+On 2026-12-06 the owner explicitly chose public visibility. The repository is
+public, the configured `Protect main` and `Protect dev` rulesets are active,
+and both branches report protected. Secret scanning, push protection and
+Dependabot security updates are enabled; the default Actions token is
+read-only. The prior 403 restriction is resolved.
+
+Actions remain blocked by a separate account issue. A manually dispatched
+`Delivery metrics` run created a job but no steps; its signed-in run summary
+states: "The job was not started because your account is locked due to a
+billing issue." This identifies the reason for that run. The earlier
+`BuildFailed` startup failures had no jobs and may share the account cause,
+but no retrospective GitHub diagnosis was available. The account owner must
+clear the lock before live CI, review, scanning and maintenance runs can be
+verified. All pinned action/reusable references resolve and local actionlint
+passes.
 
 ## Checks and evaluations
 
@@ -107,12 +114,13 @@ currently fails visibly until equivalent task limits are demonstrated.
 
 ## Remote activation and completion
 
-Remote configuration changes remain pending owner authorization and account
-capability. First inspect intended settings and live state. Confirm the exact
-resolved review-job context from a real run before adding it to the rulesets.
-Do not guess a context, silently drop a required check or apply unavailable
-settings. Use the existing settings script's preview when those prerequisites
-are resolved, then review the exact changes before applying them.
+Public visibility and repository settings were applied after the owner's
+2026-12-06 authorization and read back from GitHub. The configured rulesets
+currently require `verify`, `Dependency review` and CodeQL scanning. Confirm
+the exact resolved review-job context from a real run before adding it as a
+required check. Do not guess a context or silently drop a required check.
+The existing settings script is the source for these settings; preview changes
+before any later reapplication.
 
 The `AI SDLC review` job evaluates live PR/review metadata with
 `scripts/ai-sdlc/check-review.mjs` from the trusted base revision. It uses

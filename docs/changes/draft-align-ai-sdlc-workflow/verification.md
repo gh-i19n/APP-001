@@ -1,7 +1,7 @@
 # Generic AI SDLC setup verification
 
 Date: 2026-12-06. Branch: `codex/align-ai-sdlc-workflow`.
-Status: scoped repository implementation complete and independently reviewed; operational activation blocked by the prerequisites below.
+Status: scoped repository implementation complete and independently reviewed; remote settings applied, while live Actions and integration remain blocked by the prerequisites below.
 
 ## Implemented scope
 
@@ -17,7 +17,7 @@ Status: scoped repository implementation complete and independently reviewed; op
   CI repository-script gate. Owner authorization: "yes proceed" after the
   plain-English test explanation, followed by "finish it up and fix any broken workflow".
 
-No publication, account change, visibility change, merge or deployment has
+The subsequent remote activation is recorded below. No merge or deployment has
 occurred. The owner's original unrelated work remains in its existing stash.
 Human attestations remain unchecked. Written records and passing command tests
 are not proof of native-host or remote enforcement.
@@ -77,7 +77,7 @@ These findings do not justify weakening authorization or removing assertions.
 
 A reviewer agent supplies evidence, never human acceptance or release approval.
 
-## Remote Actions diagnosis
+## Initial remote Actions diagnosis (before the public change)
 
 Latest observed run: [47538431903](https://github.com/gh-i19n/APP-001/actions/runs/47538431903).
 It reports `startup_failure`, empty name, `path: BuildFailed`, zero jobs and
@@ -97,7 +97,7 @@ is reported, use these identifiers for a GitHub Support investigation. No
 support message has been sent. Do not invent a billing cause or rename
 workflows without evidence.
 
-## Remaining operational prerequisites
+## Initial operational prerequisites (before the public change)
 
 1. Live `main` and `dev` still report `protected: false`; rulesets API returns
    403 requiring account capability/public visibility. Public visibility was
@@ -115,5 +115,40 @@ workflows without evidence.
    metrics and release workflows need successful remote evidence after the
    Actions startup problem and activation prerequisites are resolved.
 
-No product screen changed. Product browser screenshots are not applicable.
+## Remote activation update, 2026-12-06
+
+The owner explicitly selected "Make the repository public" and asked to
+complete the workflow with GitHub access. Before the change, tracked names
+across Git history showed no credential files, and a current-tree scan found
+no common private-key or provider-token signatures. That limited scan is not
+a guarantee that no sensitive content exists in the repository's history.
+
+- Changed [gh-i19n/APP-001](https://github.com/gh-i19n/APP-001) from private
+  to public. Readback returned `visibility: public`.
+- Previewed `scripts/github/apply-repository-settings.sh`, then applied it.
+  GitHub created rulesets `Protect main` (28858729) and `Protect dev`
+  (28858734), alongside the existing `Collaboration rules` (19723446).
+  Both branches now report `protected: true`.
+- GitHub readback confirmed secret scanning, push protection and Dependabot
+  security updates enabled; default Actions token remains read-only and
+  workflow review approval disabled.
+- Final local rerun: 73 repository-script tests passed, accepted-record build
+  prerequisite passed, changed-file Prettier and `git diff --check` passed,
+  and actionlint v1.7.12 passed all local workflows with external shell and
+  Python linters disabled.
+- Dispatched [Delivery metrics run 47626239460](https://github.com/gh-i19n/APP-001/actions/runs/47626239460)
+  on `main` as a live Actions probe. The job failed before any step. The
+  signed-in run summary explicitly states the account is locked due to a
+  billing issue. The account owner must resolve this in GitHub billing; no
+  billing setting or payment was changed here. This run establishes the
+  current blocker, not a successful workflow execution.
+
+The rulesets currently require `verify`, `Dependency review` and CodeQL. The
+`AI SDLC review` context is not yet required because its resolved check name
+must be observed from a real run. The trusted-base checker still needs owner
+integration, and GitHub Actions cannot currently run jobs. Secret scanning
+currently reports zero alerts; code scanning reports no analysis found, so
+there is no completed CodeQL result yet. The earlier
+full-gate product failures remain and are outside the owner's workflow-only
+scope. No product screen changed; browser screenshots are not applicable.
 This report is not a release approval, and incomplete controls are not waived.

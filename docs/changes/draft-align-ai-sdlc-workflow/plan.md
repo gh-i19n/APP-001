@@ -7,8 +7,11 @@ Status: Accepted · Specification: [spec.md](./spec.md) · Date: 2026-12-05
 The owner accepted this plan and its architecture on 2026-12-05 with
 "accepted, proceed". This approval authorizes steps 1–6 within their stated
 boundaries. Current step: repository changes implemented and independently reviewed;
-operational activation remains pending. AI-SDLC-01 through AI-SDLC-09 were
-subsequently authorized; remote activation remains unauthorized. Acceptance is recorded
+remote settings are active, while Actions execution and integration are pending.
+AI-SDLC-01 through AI-SDLC-09 were
+subsequently authorized. On 2026-12-06 the owner explicitly chose to make the
+repository public and asked to complete the workflow using GitHub; remote
+settings activation is therefore authorized. Acceptance is recorded
 here for preservation in git history.
 
 The primary agent owns integration and final evidence. Implement the steps
@@ -16,9 +19,10 @@ in order because they share procedures, policy and configuration. A fresh
 verifier and security reviewer assess the finished change independently.
 
 Complete repository setup within this branch. Record external prerequisites
-as incomplete. Account purchases, visibility changes, global policy changes,
-pushes, PR publication, merges and production operations are not authorized
-by this plan. New test/eval cases require separate authorization.
+as incomplete. The later owner decision authorizes public visibility and
+repository settings activation; it does not authorize account purchases,
+merges or production operations. New test/eval cases require separate
+authorization.
 
 ## Reviewed baselines
 
@@ -196,11 +200,12 @@ passed.
 
 ### 7. Remote activation after prerequisites and authorization
 
-This step remains pending while account capability is unavailable. Once the
-owner resolves it and authorizes remote activation, preview the existing
-settings script and review the exact target and changes. Apply only the
-approved scope, then read back branch/ruleset/scanning settings and actual
-check results. Publish only through an explicitly authorized PR into `dev`.
+The owner authorized public visibility and GitHub workflow completion on
+2026-12-06. Inspect the exact target and changes with the existing settings
+script preview, apply only that scope, then read back branch/ruleset/scanning
+settings and actual check results. A billing lock may still stop Actions jobs;
+record its exact evidence and do not treat a queued or failed run as passing.
+Publish only through a reviewed PR into `dev` after the procedure's PR approval.
 
 Proof: before/after metadata, exact check contexts, passing current-commit
 checks and human review evidence. Only the owner controls merge/release.
