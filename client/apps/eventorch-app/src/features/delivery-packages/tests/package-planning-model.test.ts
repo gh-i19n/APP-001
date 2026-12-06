@@ -53,7 +53,10 @@ function packageFixture(overrides: Partial<DeliveryPackage>): DeliveryPackage {
 }
 
 describe("buildPackagePlanningModel", () => {
-  it("suggests likely package dependencies from event-planning signals", () => {
+  // Keyword-based dependency suggestions were removed on purpose (ac032cc6,
+  // ADR-034): suggestions now come only from the server's evidence-backed
+  // review, never from package-name signals.
+  it("does not infer package dependencies from event-planning keywords", () => {
     const model = buildPackagePlanningModel(
       [
         packageFixture({
@@ -71,13 +74,13 @@ describe("buildPackagePlanningModel", () => {
       new Date("2027-03-01T00:00:00"),
     );
 
-    expect(model.suggestedDependencies).toContainEqual(
+    expect(model.suggestedDependencies).not.toContainEqual(
       expect.objectContaining({
         predecessorPackageId: "branding",
         successorPackageId: "registration",
-        confidence: "HIGH",
       }),
     );
+    expect(model.suggestedDependencies).toEqual([]);
   });
 
   it("does not suggest a duplicate when the dependency already exists", () => {

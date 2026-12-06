@@ -126,7 +126,7 @@ export function AddServiceForm({
 
   return (
     <FormProvider {...methods}>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         <FormField
           name="serviceName"
           label="Service name"

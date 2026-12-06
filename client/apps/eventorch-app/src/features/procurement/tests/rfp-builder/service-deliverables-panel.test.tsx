@@ -1,6 +1,6 @@
 import { ServiceDeliverablesPanel } from "@/features/procurement/components/rfp-builder/service-deliverables-panel";
 import type { PackageDeliverable } from "@eventorch/api/contracts/coordination-commercial";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const deliverable: PackageDeliverable = {
@@ -75,10 +75,20 @@ describe("ServiceDeliverablesPanel output actions", () => {
     expect(
       screen.getByRole("button", { name: "Request changes" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Waive" })).toBeTruthy();
+    // Waive moved into the deliverable's actions menu (4dfd0992).
+    fireEvent.keyDown(
+      screen.getByRole("button", {
+        name: "Actions for Approved site readiness plan",
+      }),
+      { key: "Enter" },
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Waive deliverable" }),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark submitted" })).toBeNull();
   });
 
+  // The menu trigger is named after its deliverable (55a62246).
   it("shows edit only for unfinished deliverables", () => {
     const { rerender } = render(
       <ServiceDeliverablesPanel
@@ -92,7 +102,9 @@ describe("ServiceDeliverablesPanel output actions", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Deliverable actions" }),
+      screen.getByRole("button", {
+        name: "Actions for Approved site readiness plan",
+      }),
     ).toBeTruthy();
 
     rerender(
@@ -107,7 +119,9 @@ describe("ServiceDeliverablesPanel output actions", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Deliverable actions" }),
+      screen.queryByRole("button", {
+        name: "Actions for Approved site readiness plan",
+      }),
     ).toBeNull();
 
     rerender(
@@ -122,7 +136,9 @@ describe("ServiceDeliverablesPanel output actions", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Deliverable actions" }),
+      screen.queryByRole("button", {
+        name: "Actions for Approved site readiness plan",
+      }),
     ).toBeNull();
   });
 
