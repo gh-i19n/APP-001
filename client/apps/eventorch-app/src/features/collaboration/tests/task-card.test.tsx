@@ -1,5 +1,6 @@
 import { TaskCard } from "@/features/collaboration/components/task-card";
 import type { TaskDto } from "@eventorch/api/contracts/collaboration";
+import { ViewerTimeProvider } from "@eventorch/ui/lib/utils/viewer-time-provider";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -33,12 +34,16 @@ function task(overrides: Partial<TaskDto> = {}): TaskDto {
 
 describe("TaskCard", () => {
   it("shows title, source, and due date without repeating open status", () => {
+    // The due date formats once the viewer's timezone resolves (bd4268ae),
+    // so render inside the provider the app wraps every page in.
     render(
-      <TaskCard
-        contextLabel="Venue & site readiness"
-        item={task()}
-        onSelect={vi.fn()}
-      />,
+      <ViewerTimeProvider>
+        <TaskCard
+          contextLabel="Venue & site readiness"
+          item={task()}
+          onSelect={vi.fn()}
+        />
+      </ViewerTimeProvider>,
     );
 
     expect(screen.getByText("Confirm venue availability")).toBeInTheDocument();

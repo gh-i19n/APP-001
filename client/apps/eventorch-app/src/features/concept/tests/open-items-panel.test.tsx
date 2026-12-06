@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render as renderComponent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -33,6 +40,20 @@ const items: OpenItem[] = [
   },
 ];
 
+/**
+ * Resolution item cards read escalation status through React Query (661f2453),
+ * so each render needs the provider the app supplies. Queries stay disabled
+ * here because no event id is passed.
+ */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderComponent(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
+
 describe("ResolutionEngine", () => {
   it("renders each open item with its label", () => {
     render(
@@ -64,9 +85,11 @@ describe("ResolutionEngine", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "resolve-iss1" }));
     await waitFor(() => {
+      // Queue answers never write back to event details (7c34de3a).
       expect(onResolveIssue).toHaveBeenCalledWith({
         issueId: "iss1",
         answer: { value: "Power + rigging" },
+        applyToEventDetails: false,
       });
     });
   });
@@ -115,6 +138,7 @@ describe("ResolutionEngine", () => {
       expect(onResolveIssue).toHaveBeenCalledWith({
         issueId: "sponsor-branding",
         answer: { value: false },
+        applyToEventDetails: false,
       });
     });
   });
@@ -201,6 +225,7 @@ describe("ResolutionEngine", () => {
       expect(onResolveIssue).toHaveBeenCalledWith({
         issueId: "guest-tier",
         answer: { value: 250 },
+        applyToEventDetails: false,
       });
     });
   });
@@ -267,7 +292,7 @@ describe("ResolutionEngine", () => {
     ).toHaveTextContent("Unsupported input control: FILE_UPLOAD");
   });
 
-  it("filters persisted resolved items and calculates weighted readiness", () => {
+  it("filters persisted resolved items", () => {
     render(
       <ResolutionEngine
         items={[
@@ -289,12 +314,14 @@ describe("ResolutionEngine", () => {
           },
         ]}
         saving={false}
+        showHeader={false}
         onResolveIssue={() => {}}
         onAddService={() => {}}
       />,
     );
-    expect(screen.getByText("50%")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "RESOLVED" }));
+    // The readiness header was removed (d49b0a38); the filter bar shows when
+    // the header is hidden, and "Resolved" became "Finished" (661f2453).
+    fireEvent.click(screen.getByRole("button", { name: "Finished 1" }));
     expect(screen.getByText("Resolved issue")).toBeInTheDocument();
     expect(screen.queryByText("Open issue")).not.toBeInTheDocument();
   });

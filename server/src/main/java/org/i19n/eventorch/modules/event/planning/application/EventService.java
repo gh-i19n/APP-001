@@ -279,6 +279,12 @@ public class EventService {
 
     @Transactional
     public Event updateEvent(UUID eventId, UpdateEventCommand command) {
+        // Resolve the event inside the caller's organization before the baseline
+        // guard locks it: a missing or other-tenant event is a 404, never a lock
+        // on (or a message about) a record this caller cannot see.
+        if (!eventRepository.existsByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())) {
+            throw new EventNotFoundException(eventId);
+        }
         conceptBaselineService.requireEditableEvent(eventId);
         Event event = eventRepository.findByIdAndOrganizationId(eventId, tenantContext.getOrganizationId())
             .orElseThrow(() -> new EventNotFoundException(eventId));

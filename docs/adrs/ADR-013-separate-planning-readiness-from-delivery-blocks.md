@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (implemented for review)
+Accepted on 2026-12-06 by the repository owner.
 
 ## Context
 

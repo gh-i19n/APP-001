@@ -2,6 +2,7 @@ import {
   eachDayOfInterval,
   eachMonthOfInterval,
   eachWeekOfInterval,
+  format,
   isWeekend,
 } from "date-fns";
 import {
@@ -46,6 +47,23 @@ export interface AxisTick {
   readonly isWeekend: boolean;
 }
 
+/**
+ * Labels a tick in the viewer's locale once it is known, and otherwise with the
+ * locale-neutral pattern the Gantt's own day scale uses, so an axis never
+ * renders blank before (or without) a resolved viewer context.
+ */
+function tickLabel(
+  date: Date,
+  viewerTime: DateTimeContext | null | undefined,
+  options: Intl.DateTimeFormatOptions,
+  fallbackPattern: string,
+): string {
+  return (
+    formatPickerCalendarDate(date, viewerTime, options) ??
+    format(date, fallbackPattern)
+  );
+}
+
 export function axisTicks(
   range: GanttRange,
   granularity: GanttGranularity,
@@ -65,10 +83,8 @@ export function axisTicks(
       .map((date) => ({
         key: date.toISOString(),
         leftPct: fractionForDate(date, range) * 100,
-        label:
-          formatPickerCalendarDate(date, viewerTime, { month: "short" }) ?? "",
-        sublabel:
-          formatPickerCalendarDate(date, viewerTime, { year: "numeric" }) ?? "",
+        label: tickLabel(date, viewerTime, { month: "short" }, "MMM"),
+        sublabel: tickLabel(date, viewerTime, { year: "numeric" }, "yyyy"),
         isWeekend: false,
       }));
   }
@@ -79,10 +95,8 @@ export function axisTicks(
       .map((date) => ({
         key: date.toISOString(),
         leftPct: fractionForDate(date, range) * 100,
-        label:
-          formatPickerCalendarDate(date, viewerTime, { month: "short" }) ?? "",
-        sublabel:
-          formatPickerCalendarDate(date, viewerTime, { day: "2-digit" }) ?? "",
+        label: tickLabel(date, viewerTime, { month: "short" }, "MMM"),
+        sublabel: tickLabel(date, viewerTime, { day: "2-digit" }, "dd"),
         isWeekend: false,
       }));
   }
@@ -92,10 +106,8 @@ export function axisTicks(
     .map((date) => ({
       key: date.toISOString(),
       leftPct: fractionForDate(date, range) * 100,
-      label:
-        formatPickerCalendarDate(date, viewerTime, { weekday: "short" }) ?? "",
-      sublabel:
-        formatPickerCalendarDate(date, viewerTime, { day: "2-digit" }) ?? "",
+      label: tickLabel(date, viewerTime, { weekday: "short" }, "EEE"),
+      sublabel: tickLabel(date, viewerTime, { day: "2-digit" }, "dd"),
       isWeekend: isWeekend(date),
     }));
 }

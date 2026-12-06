@@ -11,6 +11,7 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Appro
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventClientContactRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -71,11 +72,21 @@ class ApprovalServiceTest {
     @Mock
     private StageReadinessService stageReadinessService;
 
+    @Mock
+    private ConceptBaselineService conceptBaselineService;
+
+    @Mock
+    private ConceptAmendmentService conceptAmendmentService;
+
+    // Fixtures below set sentAt/expiresAt from Instant.now(), so the service
+    // reads the real UTC clock too; a fixed clock would make them look expired.
+    private final ApplicationTime applicationTime = ApplicationTime.systemUtc();
+
     private ApprovalService service;
 
     private ApprovalService newService() {
         return new ApprovalService(
-                null, approvalRepository,
+                applicationTime, approvalRepository,
                 recipientRepository,
                 clientContactRepository,
                 externalPortalAccessService,
@@ -86,7 +97,7 @@ class ApprovalServiceTest {
                 approvalRequestEmailService,
                 commercialGuardrailService,
                 conceptInternalReviewService,
-                stageReadinessService, null, null);
+                stageReadinessService, conceptBaselineService, conceptAmendmentService);
     }
 
     private Approval conceptDraft(UUID eventId) {
@@ -108,6 +119,8 @@ class ApprovalServiceTest {
         UUID eventId = UUID.randomUUID();
         Approval draft = conceptDraft(eventId);
         when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        // Concept mutations re-read the approval under a row lock after locking the event.
+        when(approvalRepository.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
         when(commercialGuardrailService.isConfirmed(eventId)).thenReturn(true);
         when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
         when(stageReadinessService.conceptSubmissionBlockers(eventId))
@@ -127,6 +140,8 @@ class ApprovalServiceTest {
         UUID eventId = UUID.randomUUID();
         Approval draft = conceptDraft(eventId);
         when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        // Concept mutations re-read the approval under a row lock after locking the event.
+        when(approvalRepository.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
         when(commercialGuardrailService.isConfirmed(eventId)).thenReturn(true);
         when(conceptInternalReviewService.isApproved(eventId)).thenReturn(true);
         when(stageReadinessService.conceptSubmissionBlockers(eventId)).thenReturn(List.of());
@@ -147,6 +162,8 @@ class ApprovalServiceTest {
         service = newService();
         Approval draft = conceptDraft(UUID.randomUUID());
         when(approvalRepository.findById(draft.getId())).thenReturn(Optional.of(draft));
+        // Concept mutations re-read the approval under a row lock after locking the event.
+        when(approvalRepository.findByIdForUpdate(draft.getId())).thenReturn(Optional.of(draft));
 
         assertThatThrownBy(() -> service.withdraw(UUID.randomUUID(), draft.getId()))
                 .isInstanceOf(IllegalArgumentException.class)

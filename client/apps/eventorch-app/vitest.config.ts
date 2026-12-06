@@ -7,6 +7,12 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["@eventorch/test-utils/setup"],
+    // The HTTP client requires its public API URL at import time. CI sets the
+    // same localhost placeholder; worktrees and fresh checkouts have no .env.
+    env: {
+      NEXT_PUBLIC_API_URL:
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080",
+    },
   },
   resolve: {
     alias: {

@@ -8,13 +8,18 @@ import org.i19n.eventorch.modules.event.planning.domain.planning.EventTeamMember
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.ConceptInternalReviewRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventRepository;
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +45,17 @@ class ConceptInternalReviewServiceTest {
     private EventCollaborationService collaborationService;
     @Mock
     private ConceptApprovalSnapshotService snapshotService;
+    @Mock
+    private ConceptBaselineService conceptBaselineService;
+    @Mock
+    private CommercialGuardrailService commercialGuardrailService;
+    @Mock
+    private StageReadinessService stageReadinessService;
+    // A real ApplicationTime on a fixed clock: @InjectMocks passes spies to the
+    // constructor too, so decision timestamps are deterministic.
+    @Spy
+    private ApplicationTime applicationTime =
+        new ApplicationTime(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
 
     @InjectMocks
     private ConceptInternalReviewService service;
@@ -58,6 +74,10 @@ class ConceptInternalReviewServiceTest {
         lenient().when(snapshotService.buildSnapshotJson(eventId)).thenReturn("{\"version\":1}");
         lenient().when(snapshotService.fingerprint("{\"version\":1}")).thenReturn("current-hash");
         lenient().when(snapshotService.fingerprint(eventId)).thenReturn("current-hash");
+        // Requesting a review is gated on a confirmed commercial guardrail and a
+        // Concept with no readiness blockers (the mock's default empty list), so
+        // the request tests below reach the reviewer rules they exercise.
+        lenient().when(commercialGuardrailService.isConfirmed(eventId)).thenReturn(true);
     }
 
     @Test
