@@ -1,5 +1,11 @@
 // Checks recorded prerequisites; it does not authenticate a person or authorize release.
-import { lstatSync, readFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  openSync,
+  readFileSync,
+} from "node:fs";
 import path from "node:path";
 import { readCommandLineOptions } from "../command-line-options.mjs";
 
@@ -9,13 +15,37 @@ const prerequisites = {
   build: ["intent", "spec", "plan"],
 };
 
+/**
+ * Reads a change record only if it is a regular file, not a symbolic link.
+ * The file is opened once (refusing to follow a link where the platform
+ * supports O_NOFOLLOW) and then checked and read through that same handle, so
+ * nothing can swap the file between the check and the read.
+ */
+function readRegularFile(file, notRegularMessage) {
+  let descriptor;
+  try {
+    descriptor = openSync(
+      file,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+    );
+  } catch (error) {
+    if (error.code === "ELOOP") throw new Error(notRegularMessage);
+    throw error;
+  }
+  try {
+    if (!fstatSync(descriptor).isFile()) throw new Error(notRegularMessage);
+    return readFileSync(descriptor, "utf8");
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 /** Accepts explicit recorded evidence, without treating assistant verdicts as approvals. */
 function acceptedRecord(directory, name) {
-  const file = path.join(directory, `${name}.md`);
-  if (!lstatSync(file).isFile() || lstatSync(file).isSymbolicLink()) {
-    throw new Error(`${name}.md must be a regular change record`);
-  }
-  const text = readFileSync(file, "utf8");
+  const text = readRegularFile(
+    path.join(directory, `${name}.md`),
+    `${name}.md must be a regular change record`,
+  );
   const statuses = [...text.matchAll(/^Status:\s*(\w+)\b/gm)].map((match) =>
     match[1].toLowerCase(),
   );
