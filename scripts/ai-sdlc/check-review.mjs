@@ -2,17 +2,25 @@
 import { readFileSync } from "node:fs";
 
 /**
- * Removes HTML comments (template guidance) from a pull request body. One
- * regex pass can leave a new "<!--" behind (for example "<!<!---->--"), so
- * strip until nothing changes, then drop any opener that was never closed.
+ * Removes HTML comments (template guidance) from a pull request body, so a
+ * checkbox hidden in a comment never counts as an attestation. It cuts out
+ * one comment at a time and stops only when no "<!--" is left, because
+ * removing one comment can join pieces into a new opener (for example
+ * "<!<!---->--"). An unclosed comment hides the rest of the body, as it does
+ * when GitHub renders it. Each step removes at least four characters, so the
+ * loop always ends.
  */
 function withoutHtmlComments(text) {
-  let previous;
-  do {
-    previous = text;
-    text = text.replace(/<!--[\s\S]*?-->/g, "");
-  } while (text !== previous);
-  return text.replace(/<!--/g, "");
+  let remaining = text;
+  for (;;) {
+    const start = remaining.indexOf("<!--");
+    if (start === -1) return remaining;
+    const end = remaining.indexOf("-->", start + 4);
+    remaining =
+      end === -1
+        ? remaining.slice(0, start)
+        : remaining.slice(0, start) + remaining.slice(end + 3);
+  }
 }
 
 /** Evaluates latest actionable reviews and explicit author attestation. */
