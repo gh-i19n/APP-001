@@ -26,7 +26,7 @@ adds a dependency or vendor, or touches personal data.
 | [ADR-010 Coordination dependency directions and scope](ADR-010-coordination-dependency-directions-and-scope.md)            | Accepted       |
 | [ADR-011 Define service deliverables in provider-service forms](ADR-011-service-deliverables-in-provider-service-forms.md) | Proposed       |
 | [ADR-012 Keep package template outputs at their proper scope](ADR-012-package-template-deliverable-links.md)               | Proposed       |
-| [ADR-013 Separate planning readiness from delivery blocks](ADR-013-separate-planning-readiness-from-delivery-blocks.md)    | Proposed       |
+| [ADR-013 Separate planning readiness from delivery blocks](ADR-013-separate-planning-readiness-from-delivery-blocks.md)    | Accepted       |
 | [ADR-014 Provider service sourcing and award authority](ADR-014-package-provider-service-sourcing-and-award.md)            | Accepted       |
 | [ADR-015 Direct booking evidence and approval](ADR-015-direct-booking-evidence-and-approval.md)                            | Accepted       |
 | [ADR-016 Event roles and scoped authority](ADR-016-event-roles-and-scoped-authority.md)                                    | Implementation |

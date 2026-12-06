@@ -48,12 +48,15 @@ class EventPermissionsTaskTest {
         mock(ConceptInternalReviewRepository.class);
     private final CoordinationCommercialPort coordinationCommercialPort =
         mock(CoordinationCommercialPort.class);
+    // No custom event roles are assigned here (the mock grants nothing), so
+    // each decision below comes from the base event role or the assignment.
+    private final EventCustomRoleService customRoleService = mock(EventCustomRoleService.class);
 
     private final EventPermissions permissions = new EventPermissions(
         tenantContext, membershipService, teamMemberRepository, planRepository,
         eventRepository, planningIssuePort, serviceRequirementPort, taskPort,
         conceptInternalReviewRepository, coordinationCommercialPort,
-        mock(ProcurementPort.class), mock(AuthorizationAuditService.class), null
+        mock(ProcurementPort.class), mock(AuthorizationAuditService.class), customRoleService
     );
 
     private final UUID userId = UUID.randomUUID();
@@ -72,6 +75,9 @@ class EventPermissionsTaskTest {
         // the event team role.
         when(membershipService.isMember(any(), any())).thenReturn(true);
         when(membershipService.hasClaim(any(), any(), any())).thenReturn(false);
+        // Every event check is bound to the caller's tenant: the event must
+        // belong to the organization in the token.
+        when(eventRepository.existsByIdAndOrganizationId(eventId, organizationId)).thenReturn(true);
     }
 
     @Test
@@ -97,6 +103,9 @@ class EventPermissionsTaskTest {
     @Test
     void planEditorMayUpdateAnyTaskWithoutBeingAssignee() {
         onTeamAs(EventRole.DELIVERY_LEAD);
+        // The task must exist in this event before any role is considered.
+        when(taskPort.findByIdAndOrganizationId(taskId, organizationId))
+            .thenReturn(Optional.of(taskAssignedTo(UUID.randomUUID())));
 
         assertThat(permissions.canUpdateTask(eventId.toString(), taskId))
             .isTrue();
@@ -192,6 +201,7 @@ class EventPermissionsTaskTest {
 
     private Task taskAssignedTo(UUID assignee) {
         Task item = new Task();
+        item.setEventId(eventId);
         item.setAssignedTo(assignee);
         return item;
     }

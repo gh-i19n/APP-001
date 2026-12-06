@@ -7,10 +7,14 @@ import org.i19n.eventorch.modules.event.planning.domain.model.Event;
 import org.i19n.eventorch.modules.event.planning.domain.planning.PlanningIssue;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionItemType;
 import org.i19n.eventorch.modules.event.planning.domain.planning.ResolutionMode;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,8 +28,13 @@ class EventProjectionServiceTest {
     private final EventFieldMetadataRepository metadataRepository =
         mock(EventFieldMetadataRepository.class);
 
+    // The service stamps field metadata with the application clock, so a fixed
+    // clock keeps those timestamps deterministic for every test in this class.
+    private final ApplicationTime applicationTime =
+        new ApplicationTime(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
+
     private final EventProjectionService service =
-        new EventProjectionService(null, metadataRepository, new BriefDateNormalizer());
+        new EventProjectionService(applicationTime, metadataRepository, new BriefDateNormalizer());
 
     @Test
     void explicitBriefFieldsDoNotOverrideManualEventValues() {

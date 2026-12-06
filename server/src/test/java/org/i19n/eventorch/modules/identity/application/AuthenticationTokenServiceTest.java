@@ -10,6 +10,7 @@ import org.i19n.eventorch.modules.identity.infrastructure.OrganizationRepository
 import org.i19n.eventorch.modules.identity.infrastructure.RefreshTokenRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.shared.infrastructure.JsonWebTokenService;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,9 +40,13 @@ class AuthenticationTokenServiceTest {
     @Mock private OrganizationRepository organizationRepository;
     @Mock private MembershipService membershipService;
 
+    // Refresh rows below expire relative to Instant.now(), so the service
+    // checks expiry against the real UTC clock as well.
+    private final ApplicationTime applicationTime = ApplicationTime.systemUtc();
+
     private AuthenticationTokenService newService() {
         return new AuthenticationTokenService(
-            null, jwt, refreshTokenRepository, userRepository, organizationRepository, membershipService);
+            applicationTime, jwt, refreshTokenRepository, userRepository, organizationRepository, membershipService);
     }
 
     private User user(UUID id) {

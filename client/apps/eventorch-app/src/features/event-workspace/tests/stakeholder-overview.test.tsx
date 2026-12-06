@@ -11,19 +11,20 @@ describe("StakeholderOverview", () => {
       />,
     );
 
+    // The panel was redesigned as "Event ownership" with an Organization
+    // entry (71899bc0), so three people render as avatars.
     const region = screen.getByRole("region", {
-      name: "Stakeholder ownership",
+      name: "Event ownership",
     });
 
     expect(screen.queryByRole("heading")).toBeNull();
     expect(region.className).not.toContain("border");
     expect(region.className).not.toContain("bg-surface");
-    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3);
+    expect(screen.getByText("AG")).toBeTruthy();
     expect(screen.getByText("AO")).toBeTruthy();
     expect(screen.getByText("KI")).toBeTruthy();
-    expect(
-      screen.getByText("All stakeholder roles are assigned."),
-    ).toBeTruthy();
+    expect(screen.queryByText(/unassigned/)).toBeNull();
   });
 
   it("uses a neutral avatar placeholder and warning copy for missing people", () => {

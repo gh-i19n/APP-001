@@ -1,6 +1,10 @@
 import { EventActionGuard } from "@/features/event-workspace/components/event-permission-guard";
 import { Icon } from "@eventorch/icons";
 import { ActionButton } from "@eventorch/ui/components/action-button";
+import {
+  InlineNotice,
+  InlineNoticeDescription,
+} from "@eventorch/ui/components/inline-notice";
 import { cn, formatInitials } from "@eventorch/ui/lib/utils";
 import { MemberAvatar } from "@eventorch/ui/components/member-avatar";
 import {
@@ -55,6 +59,9 @@ export function StakeholderOverview({
       avatarUrl: createdByAvatarUrl,
     },
   ];
+  const missingCount = stakeholders.filter(
+    (stakeholder) => stakeholder.missing,
+  ).length;
   return (
     <section aria-label="Event ownership">
       <div className={cn("grid gap-x-8 gap-y-5 sm:grid-cols-3")}>
@@ -114,6 +121,13 @@ export function StakeholderOverview({
           </p>
         ) : null}
       </div>
+      {missingCount > 0 ? (
+        <InlineNotice className="mt-4" tone="warning">
+          <InlineNoticeDescription>
+            {`${missingCount} ${missingCount === 1 ? "role is" : "roles are"} unassigned — assign an owner so responsibility is clear.`}
+          </InlineNoticeDescription>
+        </InlineNotice>
+      ) : null}
     </section>
   );
 }
@@ -156,7 +170,10 @@ function StakeholderCard({
           <div className="min-w-0 flex-1">
             <p className="text-sm text-foreground-muted">{label}</p>
             <p
-              className="mt-1 truncate text-sm font-medium text-foreground"
+              className={cn(
+                "mt-1 truncate text-sm font-medium",
+                missing ? "text-warning" : "text-foreground",
+              )}
               title={value}
             >
               {value}

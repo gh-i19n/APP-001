@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.i19n.eventorch.modules.event.planning.application.EventPermissions;
 import org.springframework.web.context.WebApplicationContext;
+import com.jayway.jsonpath.JsonPath;
 
 import java.util.UUID;
 
@@ -40,25 +41,54 @@ class EventControllerIntegrationTest {
 
     private MockMvc mockMvc;
 
-    private static final UUID TEST_ORG_ID = UUID.randomUUID();
-    private static final UUID TEST_USER_ID = UUID.randomUUID();
-    private static final String TEST_EMAIL = "event-tester@example.com";
+    // Event creation checks the caller's stored organization membership for the
+    // events.create claim, so the token must name a real user and organization.
+    // Each test registers its own organization (the founder is ORG_ADMIN) and
+    // signs its requests as that founder.
+    private UUID testOrgId;
+    private UUID testUserId;
+    private String testEmail;
 
     @BeforeEach
-    void setup() {
+    void setup() throws Exception {
         when(eventPermissions.canByEventIdOrSlug(anyString(), anyString())).thenReturn(true);
         when(eventPermissions.canEventAction(anyString(), anyString())).thenReturn(true);
         mockMvc = MockMvcBuilders
                 .webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())
                 .build();
+        registerTestOrganization();
+    }
+
+    private void registerTestOrganization() throws Exception {
+        testEmail = "event-tester-%s@example.com".formatted(UUID.randomUUID());
+        String body = """
+                {
+                    "email": "%s",
+                    "password": "password123",
+                    "firstName": "Event",
+                    "lastName": "Tester",
+                    "organizationName": "Event Tester Org"
+                }
+                """.formatted(testEmail);
+
+        String response = mockMvc.perform(post("/api/v1/authentication/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        testUserId = UUID.fromString(JsonPath.read(response, "$.data.user.id"));
+        testOrgId = UUID.fromString(JsonPath.read(response, "$.data.activeOrganization.id"));
     }
 
     private org.springframework.test.web.servlet.request.RequestPostProcessor validJwt() {
         return jwt().jwt(j -> j
-                .subject(TEST_USER_ID.toString())
-                .claim("organization_id", TEST_ORG_ID.toString())
-                .claim("email", TEST_EMAIL));
+                .subject(testUserId.toString())
+                .claim("organization_id", testOrgId.toString())
+                .claim("email", testEmail));
     }
 
     private String registerAndReturnAccessToken() throws Exception {
@@ -122,7 +152,7 @@ class EventControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.createdBy", notNullValue()))
                     .andExpect(jsonPath("$.data.createdAt", notNullValue()))
                     .andExpect(jsonPath("$.data.updatedAt", notNullValue()))
-                    .andExpect(jsonPath("$.data.organizationId").value(TEST_ORG_ID.toString()));
+                    .andExpect(jsonPath("$.data.organizationId").value(testOrgId.toString()));
         }
 
         @Test
@@ -147,8 +177,10 @@ class EventControllerIntegrationTest {
         @Test
         @DisplayName("creates event with minimal fields (defaults apply)")
         void shouldCreateEventWithDefaults() throws Exception {
+            // A start date is the one field a manually created event must carry
+            // (only brief-created events may omit it); everything else defaults.
             String body = """
-                    {"name": "Minimal Event"}
+                    {"name": "Minimal Event", "startDate": "2026-09-15"}
                     """;
 
             mockMvc.perform(post("/api/v1/events")
@@ -160,7 +192,8 @@ class EventControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.eventType").value("CORPORATE_EVENT"))
                     .andExpect(jsonPath("$.data.status").value("PLANNING"))
                     .andExpect(jsonPath("$.data.blockPropagation").value("SOFT"))
-                    .andExpect(jsonPath("$.data.timezone").value("UTC"));
+                    // ADR-006: an unknown event timezone stays null; UTC is never implied.
+                    .andExpect(jsonPath("$.data.timezone").value(org.hamcrest.Matchers.nullValue()));
         }
     }
 
@@ -293,14 +326,15 @@ class EventControllerIntegrationTest {
                     .content(updateBody))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.name").value("Updated Name"))
-                    .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")))
+                    // Renaming keeps the slug so links already shared keep working.
+                    .andExpect(jsonPath("$.data.slug").value(originalSlug))
                     .andExpect(jsonPath("$.data.venueName").value("New Venue"));
 
             mockMvc.perform(get("/api/v1/events/" + originalSlug)
                     .with(validJwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.name").value("Updated Name"))
-                    .andExpect(jsonPath("$.data.slug").value(org.hamcrest.Matchers.startsWith("updated-name-")));
+                    .andExpect(jsonPath("$.data.slug").value(originalSlug));
         }
 
         @Test
@@ -410,10 +444,12 @@ class EventControllerIntegrationTest {
     }
 
     private String createEvent(String name, String eventType) throws Exception {
+        // Manually created events require a start date.
         String body = """
                 {
                     "name": "%s",
-                    "eventType": "%s"
+                    "eventType": "%s",
+                    "startDate": "2026-09-15"
                 }
                 """.formatted(name, eventType);
 

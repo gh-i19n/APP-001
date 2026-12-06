@@ -165,9 +165,10 @@ describe("buildEventBreadcrumbTrail", () => {
     ]);
   });
 
-  // A stage's index page is now its exact-match Overview section (89ef94ec),
-  // so the trail ends in that section like any other built section.
-  it("trails Events / event / stage / Overview on a stage's own index page", () => {
+  // The stage index page is the exact-match "Steps" section, and the trail
+  // deliberately ends at the stage itself there rather than repeating the
+  // stage root as a section (e98bb8f5, isStageRoot).
+  it("trails Events / event / stage on a stage's own index page", () => {
     expect(
       buildEventBreadcrumbTrail(
         "concept",
@@ -178,8 +179,7 @@ describe("buildEventBreadcrumbTrail", () => {
     ).toEqual([
       { label: "Events", href: "/events" },
       { label: "Product Summit", href: "/events/event-1/overview" },
-      { label: "Concept", href: "/events/event-1/concept" },
-      { label: "Overview" },
+      { label: "Concept" },
     ]);
   });
 
