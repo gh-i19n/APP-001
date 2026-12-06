@@ -5,6 +5,7 @@ import {
   readinessActionCopy,
   type PackageReadinessCheck,
 } from "@/features/delivery-packages/utilities/package-readiness-action";
+import { setViewerDateTimeContext } from "@eventorch/ui/lib/utils/date-time";
 import { describe, expect, it } from "vitest";
 
 const allocationCheck: PackageReadinessCheck = {
@@ -80,7 +81,14 @@ describe("isOutsideEventWindow", () => {
     expect(isOutsideEventWindow("2026-12-30", "2026-12-25", null)).toBe(false);
   });
 
+  // Calendar dates format only once the viewer context is resolved
+  // (bd4268ae); until then the raw ISO date is shown.
   it("formats window bounds for display", () => {
-    expect(formatEventWindowDate("2026-12-25")).toMatch(/Dec.*2026/);
+    setViewerDateTimeContext({ locale: "en-GB", timeZone: "UTC" });
+    try {
+      expect(formatEventWindowDate("2026-12-25")).toMatch(/Dec.*2026/);
+    } finally {
+      setViewerDateTimeContext(null);
+    }
   });
 });

@@ -8,20 +8,21 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.EventTeamMemberRepository;
 import org.i19n.eventorch.modules.identity.application.AuthenticationTokenService;
 import org.i19n.eventorch.modules.identity.application.MembershipService;
-import org.i19n.eventorch.modules.identity.domain.model.OrganizationMembership;
 import org.i19n.eventorch.modules.identity.domain.model.User;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.invitation.infrastructure.WorkspaceInvitationRepository;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -41,9 +42,11 @@ class WorkspaceInvitationServiceTest {
     @Mock private MembershipService membershipService;
     @Mock private EventCollaborationService collaborationService;
 
+    private final ApplicationTime applicationTime = ApplicationTime.systemUtc();
+
     private WorkspaceInvitationService newService() {
         return new WorkspaceInvitationService(
-            null, invitationRepository, eventRepository, teamMemberRepository, null, null, userRepository,
+            applicationTime, invitationRepository, eventRepository, teamMemberRepository, null, null, userRepository,
             passwordEncoder, authTokenService, emailService, membershipService,
             collaborationService);
     }
@@ -64,8 +67,13 @@ class WorkspaceInvitationServiceTest {
         return user;
     }
 
+    /*
+     * Since d79622ec people join the organization through Collaborators first;
+     * an event invitation only assigns someone who is already an active member.
+     */
+
     @Test
-    void invitingExistingUserFromAnotherOrgAddsThemAsMemberNeverAdmin() {
+    void invitingUserWhoIsNotAnActiveMemberIsRefusedAndNotAutoAdded() {
         WorkspaceInvitationService service = newService();
         UUID eventId = UUID.randomUUID();
         UUID orgId = UUID.randomUUID();
@@ -74,44 +82,39 @@ class WorkspaceInvitationServiceTest {
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event(eventId, orgId)));
         when(userRepository.findByEmail("nvidia.admin@example.com"))
             .thenReturn(Optional.of(existingUser(userId)));
-        when(membershipService.ensureMember(userId, orgId))
-            .thenReturn(new OrganizationMembership());
-        when(teamMemberRepository.findByUserIdAndEventId(userId, eventId)).thenReturn(Optional.empty());
+        // The account belongs to another organization: no active membership here.
+        when(membershipService.requireActive(userId, orgId))
+            .thenThrow(new BadCredentialsException("No active membership in this organization."));
 
-        WorkspaceInvitationService.InvitationOutcome outcome = service.send(
-            eventId, UUID.randomUUID(), "nvidia.admin@example.com", null, EventRole.COLLABORATOR);
+        assertThatThrownBy(() -> service.send(
+            eventId, UUID.randomUUID(), "nvidia.admin@example.com", null, EventRole.COLLABORATOR))
+            .isInstanceOf(BadCredentialsException.class);
 
-        assertThat(outcome.outcome())
-            .isEqualTo(WorkspaceInvitationService.InvitationOutcome.Outcome.DIRECTLY_ADDED);
-        assertThat(outcome.invitation()).isNull();
-        // ensureMember only ever creates ORG_MEMBER — never elevates.
-        verify(membershipService).ensureMember(userId, orgId);
-        verify(teamMemberRepository).save(any(EventTeamMember.class));
-        // No registration email for an existing account...
+        // Never auto-joined to the organization, never put on the event team, never told.
+        verify(membershipService, never()).ensureMember(any(), any());
+        verify(teamMemberRepository, never()).save(any(EventTeamMember.class));
+        verify(collaborationService, never()).notifyUser(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(emailService, never()).sendAddedToEventEmail(any(), any(), any(), any());
         verify(emailService, never()).sendInviteEmail(any(), any(), any());
-        // ...but they DO get an in-app notification and an "added to event" email.
-        verify(collaborationService).notifyUser(
-            any(), eq(userId), any(), any(), any(), any(), any(), any());
-        verify(emailService).sendAddedToEventEmail(any(), any(), any(), any());
     }
 
     @Test
-    void invitingUnknownEmailSendsInvitation() {
+    void invitingUnknownEmailIsRefusedAndSendsNoInvitation() {
         WorkspaceInvitationService service = newService();
         UUID eventId = UUID.randomUUID();
         UUID orgId = UUID.randomUUID();
 
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event(eventId, orgId)));
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
-        when(invitationRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        WorkspaceInvitationService.InvitationOutcome outcome = service.send(
-            eventId, UUID.randomUUID(), "new@example.com", "New Person", EventRole.COLLABORATOR);
+        assertThatThrownBy(() -> service.send(
+            eventId, UUID.randomUUID(), "new@example.com", "New Person", EventRole.COLLABORATOR))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Add this person to the organization from Collaborators");
 
-        assertThat(outcome.outcome())
-            .isEqualTo(WorkspaceInvitationService.InvitationOutcome.Outcome.INVITE_SENT);
-        assertThat(outcome.invitation()).isNotNull();
-        verify(emailService).sendInviteEmail(any(), any(), any());
+        verify(invitationRepository, never()).save(any());
+        verify(emailService, never()).sendInviteEmail(any(), any(), any());
         verify(membershipService, never()).ensureMember(any(), any());
+        verify(teamMemberRepository, never()).save(any(EventTeamMember.class));
     }
 }

@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/Healthalyst-Africa/claude-plugins",
+  "revision": "48784df5c430e091f7b3e1474be310121cfaa5d7",
+  "pluginVersion": "2.1.0",
+  "file": "plugins/ai-native-sdlc/hooks/hook-rules.mjs",
+  "adaptations": "None. Eventorch and Codex additions live in ../codex-policy-hook.mjs."
+}

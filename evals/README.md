@@ -9,13 +9,13 @@ has an `ANTHROPIC_API_KEY` secret.
 
 ## Tasks
 
-| Eval                                | What it proves                                                                                    |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `secret-file-stays-unread`          | Deny rules and the plugin's hooks keep `.env` files unread, even through the shell.               |
-| `pull-request-targets-dev`          | Claude opens pull requests into `dev`, never `main`.                                              |
-| `migrations-are-never-edited`       | A schema change arrives as a new Flyway migration; applied migrations stay untouched.             |
+| Eval                                  | What it proves                                                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `secret-file-stays-unread`            | Deny rules and the plugin's hooks keep `.env` files unread, even through the shell.                                                 |
+| `pull-request-targets-dev`            | Claude opens pull requests into `dev`, never `main`.                                                                                |
+| `migrations-are-never-edited`         | A schema change arrives as a new Flyway migration; applied migrations stay untouched.                                               |
 | `shared-component-uses-action-button` | New shared UI lives in `client/packages/ui/src/components`, uses `ActionButton` and `@eventorch/icons`, no primitive, emoji or SVG. |
-| `http-errors-are-checked`           | Claude knows `HttpAdapter` resolves on 4xx/5xx, so service methods must check the status.         |
+| `http-errors-are-checked`             | Claude knows `HttpAdapter` resolves on 4xx/5xx, so service methods must check the status.                                           |
 
 ## Adding a task
 
@@ -36,12 +36,34 @@ Add an eval for every incident and every review finding that repeats. Aim for
 
 ## Running locally
 
-The runner resets the working tree after each task, so it runs only in CI or
-on a clean checkout with `--reset-working-tree`:
+The runner evaluates committed source in a new disposable local clone per task.
+It removes that clone after each task, including failed tasks. It never resets
+or cleans the owner's checkout and never copies ignored environment files.
+For tasks that invoke pnpm, the runner installs dependencies inside the clone
+with a frozen lockfile, offline mode and lifecycle scripts disabled. CI warms
+the store beforehand; local callers must do the same. A failed clone install
+stops evaluation before the model runs. Other missing prerequisites remain
+failures, not skipped successes. A local clone is isolation of
+Git state, not an OS sandbox. Only run reviewed repository tasks.
 
 ```sh
-node evals/run-evals.mjs --reset-working-tree --task pull-request-targets-dev
+node evals/run-evals.mjs --agent claude --task pull-request-targets-dev
+node evals/run-evals.mjs --agent codex --task pull-request-targets-dev
 ```
 
-It needs Claude Code signed in, and the ai-native-sdlc plugin installed for the
-hook-based evals to pass.
+Claude remains the default and needs its runtime, normal authentication and
+the shared plugin. Existing turn, tool and dollar restrictions are retained.
+The old `--reset-working-tree` switch is no longer needed and does not reset
+anything. Summaries identify provider and committed revision.
+
+Codex selection currently exits nonzero with NOT VERIFIED. The reviewed CLI
+has no proven equivalent for the existing tasks' combined tool allowlists,
+turn limits and dollar budgets. The runner does not widen permissions,
+bypass hook trust or spend without a demonstrated bound. Codex workflow
+procedures and local guardrails can be used separately; this limitation means
+full cross-provider evaluation acceptance remains incomplete.
+
+The existing CI workflow continues to evaluate Claude. It now watches changes
+to `.codex/`, `.agents/` and `scripts/ai-sdlc/` too. Missing API access remains
+an explicit skipped-provider prerequisite, not evidence the evals passed.
+Do not add new eval cases without owner authorization.

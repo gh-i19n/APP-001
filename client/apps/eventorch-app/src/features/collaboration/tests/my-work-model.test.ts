@@ -82,15 +82,22 @@ describe("my-work-model", () => {
     ).toBe("Venue & site readiness");
   });
 
+  // The server decides overdue in the event's own timezone and sends it as
+  // `overdue` (bd4268ae); the client no longer compares dates itself.
   it("treats unfinished work before today as overdue", () => {
-    expect(isWorkOverdue({ dueDate: "2020-01-01", status: "OPEN" })).toBe(true);
-    expect(isWorkOverdue({ dueDate: "2020-01-01", status: "DONE" })).toBe(
-      false,
-    );
+    expect(
+      isWorkOverdue({ dueDate: "2020-01-01", status: "OPEN", overdue: true }),
+    ).toBe(true);
+    expect(
+      isWorkOverdue({ dueDate: "2020-01-01", status: "DONE", overdue: false }),
+    ).toBe(false);
   });
 
+  // Dates format only once the viewer's locale and timezone are known
+  // (bd4268ae), so the test supplies a resolved viewer context.
   it("formats due dates for display", () => {
-    expect(formatWorkDate("2026-10-31")).toMatch(/2026/);
-    expect(formatWorkDate(null)).toBeNull();
+    const viewerTime = { locale: "en-GB", timeZone: "UTC" };
+    expect(formatWorkDate("2026-10-31", viewerTime)).toMatch(/2026/);
+    expect(formatWorkDate(null, viewerTime)).toBeNull();
   });
 });

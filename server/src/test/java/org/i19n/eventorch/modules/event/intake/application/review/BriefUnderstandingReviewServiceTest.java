@@ -13,6 +13,7 @@ import org.i19n.eventorch.modules.event.planning.infrastructure.repository.Event
 import org.i19n.eventorch.modules.event.planning.infrastructure.repository.PlanningIssueRepository;
 import org.i19n.eventorch.modules.identity.infrastructure.UserRepository;
 import org.i19n.eventorch.modules.invitation.application.ExternalPortalAccessService;
+import org.i19n.eventorch.shared.util.time.ApplicationTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -56,6 +57,10 @@ class BriefUnderstandingReviewServiceTest {
     @Mock
     private EventCollaborationService collaborationService;
 
+    // Review tokens below expire relative to Instant.now(), so the service
+    // checks expiry against the real UTC clock as well.
+    private final ApplicationTime applicationTime = ApplicationTime.systemUtc();
+
     private BriefUnderstandingReviewService newService() {
         return new BriefUnderstandingReviewService(
             tokenRepository,
@@ -69,7 +74,7 @@ class BriefUnderstandingReviewServiceTest {
             issueResolutionService,
             externalPortalAccessService,
             eventPublisher,
-            collaborationService, null
+            collaborationService, applicationTime
         );
     }
 
