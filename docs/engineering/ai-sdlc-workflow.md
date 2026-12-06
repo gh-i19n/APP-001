@@ -51,17 +51,17 @@ Snapshot date: 2026-12-06. See the change record verification report for
 actual checks and independent verdicts. Native runtime and remote controls
 remain unverified where the inventory says so.
 
-| Control                | Claude                                                      | Codex                                                          | Evidence required                                      |
-| ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
-| Six-stage procedures   | Plugin configuration exists                                 | New CLI session discovered skill; host interception unverified | New-session discovery and shared-record resumption     |
-| Human gates            | Repository policy                                           | Same policy and record                                         | Human acceptance source, date and git history          |
-| File/Git guardrails    | Plugin enabled; runtime not observed                        | Native hook configured; trust/runtime not observed             | Actual intercepted synthetic calls in each host        |
-| Malformed policy input | Upstream behavior requires verification                     | Explicit denial adapter                                        | Payload response and separate host-error limits        |
-| PR review              | Automated workflow plus required manual fallback configured | Provider-neutral manual path                                   | Successful latest-commit gate on an authorized PR      |
-| Provider evals         | Existing tasks retained; runtime/key required               | NOT VERIFIED; restriction/turn/budget mapping unavailable      | Bounded, trusted execution without relaxed permissions |
-| Required branch checks | Intended JSON exists                                        | Same remote control                                            | Live protected branch and resolved required contexts   |
-| Security scans         | Workflows exist                                             | Same remote control                                            | Available license and successful uploaded results      |
-| Operations             | Existing workflows retained                                 | Same remote control                                            | Actual CI-health, metrics and release-record runs      |
+| Control                | Claude                                                      | Codex                                                          | Evidence required                                       |
+| ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| Six-stage procedures   | Plugin configuration exists                                 | New CLI session discovered skill; host interception unverified | New-session discovery and shared-record resumption      |
+| Human gates            | Repository policy                                           | Same policy and record                                         | Human acceptance source, date and git history           |
+| File/Git guardrails    | Plugin enabled; runtime not observed                        | Native hook configured; trust/runtime not observed             | Actual intercepted synthetic calls in each host         |
+| Malformed policy input | Upstream behavior requires verification                     | Explicit denial adapter                                        | Payload response and separate host-error limits         |
+| PR review              | Automated workflow plus required manual fallback configured | Provider-neutral manual path                                   | Successful latest-commit gate on an authorized PR       |
+| Provider evals         | Existing tasks retained; runtime/key required               | NOT VERIFIED; restriction/turn/budget mapping unavailable      | Bounded, trusted execution without relaxed permissions  |
+| Required branch checks | Main and dev rulesets active; review context pending        | Same remote control                                            | Resolved review context and passing current-commit runs |
+| Security scans         | Settings enabled; CodeQL has no analysis yet                | Same remote control                                            | Successful uploaded results                             |
+| Operations             | Existing workflows retained                                 | Same remote control                                            | Actual CI-health, metrics and release-record runs       |
 
 On 2026-12-06 the owner explicitly chose public visibility. The repository is
 public, the configured `Protect main` and `Protect dev` rulesets are active,

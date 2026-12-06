@@ -317,6 +317,10 @@ CI gate and update the operator guide and verification evidence. Do not
 purchase access, change visibility, merge or deploy. Public visibility remains
 under consideration, not authorized.
 
+This was the boundary when the plan was accepted on 2026-12-05. The owner's
+2026-12-06 public-visibility and remote-activation authorization superseded
+that restriction; it did not authorize a purchase, merge or deployment.
+
 ## Acceptance
 
 Accepted by: repository owner
