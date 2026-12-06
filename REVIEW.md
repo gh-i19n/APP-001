@@ -1,9 +1,13 @@
 # Review rules
 
-Claude reviews every pull request with these rules. Its findings inform the
+The reviewer assesses every pull request with these rules. Its findings inform the
 person who approves; they never approve or block a pull request on their own.
 Until the `ANTHROPIC_API_KEY` secret exists, the author applies these rules by
 hand and records the findings under **Manual review** in the pull request.
+
+For Codex, use the repository AI SDLC skill and its read-only reviewer guides.
+Review `.codex/`, `.agents/` and `scripts/ai-sdlc/` as policy and permission
+changes. Configuration presence does not prove runtime enforcement.
 
 ## Passes
 

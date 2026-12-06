@@ -7,10 +7,10 @@ owner picks the entry. Remove an entry when its test lands.
 
 ## Tests owed
 
-| Area                                 | Behaviour to cover                                          | Why it matters                      |
-| ------------------------------------ | ----------------------------------------------------------- | ----------------------------------- |
-| `CompleteStageService`               | Coordination is blocked without an approved baseline        | New gate from 4dbb6a23 has no test  |
-| `CoordinationControlHandoverService` | A retry without a baseline throws                           | New guard from 4dbb6a23 has no test |
+| Area                                 | Behaviour to cover                                   | Why it matters                      |
+| ------------------------------------ | ---------------------------------------------------- | ----------------------------------- |
+| `CompleteStageService`               | Coordination is blocked without an approved baseline | New gate from 4dbb6a23 has no test  |
+| `CoordinationControlHandoverService` | A retry without a baseline throws                    | New guard from 4dbb6a23 has no test |
 
 ## Coverage removed on 2026-11-29
 
@@ -29,18 +29,18 @@ wanted? If yes, it needs an intent and spec. If no, rewrite the conversation
 tests against `buildThreadConversations` and `filterThreadConversations` in
 `features/collaboration/utilities/messages-model.ts`.
 
-| Behaviour                                                              | Was passing |
-| ---------------------------------------------------------------------- | ----------- |
-| Uses clock time for today and a date for older activity                | No          |
-| Sorts conversations by latest activity; empty threads stay selectable  | No          |
-| Searches package, participant and message text together                | No          |
-| Orders a thread oldest-first and summarises participants               | No          |
-| Keeps only a still-available conversation selected                     | No          |
-| Notifies reachable planning-team members without manual selection      | No          |
-| Flags blocked, review and at-risk packages from real package state     | Yes         |
-| Keeps each escalation lane to its flagged requests and replies         | No          |
-| Routes lane requests to the lane target, otherwise the team            | No          |
-| Gates package chat on package-team membership, not event role          | No          |
+| Behaviour                                                             | Was passing |
+| --------------------------------------------------------------------- | ----------- |
+| Uses clock time for today and a date for older activity               | No          |
+| Sorts conversations by latest activity; empty threads stay selectable | No          |
+| Searches package, participant and message text together               | No          |
+| Orders a thread oldest-first and summarises participants              | No          |
+| Keeps only a still-available conversation selected                    | No          |
+| Notifies reachable planning-team members without manual selection     | No          |
+| Flags blocked, review and at-risk packages from real package state    | Yes         |
+| Keeps each escalation lane to its flagged requests and replies        | No          |
+| Routes lane requests to the lane target, otherwise the team           | No          |
+| Gates package chat on package-team membership, not event role         | No          |
 
 ## History
 
@@ -49,3 +49,22 @@ On 2026-11-29 three frontend test files that failed on `main`
 `dev` at the owner's request. Merging `dev` into `vendor-portal` kept
 `vendor-portal`'s rewritten copies of all three under
 `client/apps/eventorch-app/src/features/`, so that coverage was not lost.
+
+## AI SDLC workflow coverage (authorized 2026-12-05)
+
+The owner authorized AI-SDLC-01 through AI-SDLC-09 with "yes proceed" after
+the plain-English explanation. These cases are now implemented and are no
+longer awaiting test authorization. This does not authorize other product tests.
+
+| Cases         | Public interface and coverage                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI-SDLC-01    | `workflow-gates.test.mjs`: missing/draft/closed/superseded records, human acceptance and assistant rejection.                                                                |
+| AI-SDLC-02–05 | `policy-hook.test.mjs`: native/MCP/patch payloads, explicit error denials, template/credential/symlink paths, protected Git and merge policy. No forbidden command executes. |
+| AI-SDLC-06    | `workflow-gates.test.mjs`: absent/current/stale/commented attestations and current independent approvals, dismissals and requested changes.                                  |
+| AI-SDLC-07    | `format-and-evals.test.mjs`: changed regular paths, spaces/options, exclusions, deletion/symlinks, committed base and formatter failure.                                     |
+| AI-SDLC-08    | `format-and-evals.test.mjs`: clone isolation, cleanup after provider outcomes, caller edits/ignored files, removed remotes and missing offline dependencies.                 |
+| AI-SDLC-09    | `format-and-evals.test.mjs`: unsupported Codex limits return nonzero NOT VERIFIED without executing a model task.                                                            |
+
+Run `node --test scripts/ai-sdlc/*.test.mjs`. These public CLI tests use
+synthetic files and external executable doubles. They do not prove native
+hook interception, real provider execution or live GitHub enforcement.
