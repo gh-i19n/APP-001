@@ -7,8 +7,8 @@ Status: Accepted · Specification: [spec.md](./spec.md) · Date: 2026-12-05
 The owner accepted this plan and its architecture on 2026-12-05 with
 "accepted, proceed". This approval authorizes steps 1–6 within their stated
 boundaries. Current step: repository changes implemented and independently reviewed;
-operational activation remains pending. Remote activation
-and new automated test cases remain unauthorized. Acceptance is recorded
+operational activation remains pending. AI-SDLC-01 through AI-SDLC-09 were
+subsequently authorized; remote activation remains unauthorized. Acceptance is recorded
 here for preservation in git history.
 
 The primary agent owns integration and final evidence. Implement the steps
@@ -286,3 +286,51 @@ record the owner, date and chat evidence before implementation.
   traceable; source copies retain their mandatory legal notice.
 - Runtime hook trust must be reviewed in the native host. Direct adapter
   payload checks are separate from proof of interception in a new session.
+
+## Authorized workflow regression work (2026-12-05)
+
+The owner authorized AI-SDLC-01 through AI-SDLC-09 with "yes proceed" after
+reviewing their plain-English explanation. This supersedes the earlier
+restriction only for those workflow tests/evaluation cases. Product tests,
+repository visibility changes, remote writes and publication remain outside
+this authorization.
+
+Current step: add executable regression checks at the approved public
+interfaces, then fix confirmed setup defects and collect independent review.
+New files: `scripts/ai-sdlc/workflow-gates.test.mjs`, `policy-hook.test.mjs`,
+`format-and-evals.test.mjs`, and `test-fixtures.mjs`. Approval checks currently
+exist only in prose, so add `check-change.mjs` for recorded stage prerequisites
+and `check-review.mjs` for review decisions as necessary public commands.
+Their tests must not be described as native-host enforcement or proof that
+an acceptance was actually issued by a human. Configure the review workflow
+to exercise the reviewed local decision command with least privilege.
+
+Use synthetic records, payloads and disposable repositories. Test external
+provider executables with deterministic doubles; separately retain real
+provider/runtime prerequisites. Wire these checks into the existing script
+CI gate and update the operator guide and verification evidence. Do not
+purchase access, change visibility, merge or deploy. Public visibility remains
+under consideration, not authorized.
+
+## Acceptance
+
+Accepted by: repository owner
+Accepted on: 2026-12-05
+Evidence: Owner said "accepted, proceed" after the implementation plan acceptance request.
+
+## Finalization (2026-12-06)
+
+The owner requested "finish it up and fix any broken workflow". Finalization result: approved regression tests integrated; checks and
+independent reviews completed. Operational activation remains blocked.
+`AI SDLC review` reads its checker from the trusted base rather than PR head;
+bootstrap remains visible until the checker is reviewed into the base. Do not
+bypass this constraint to obtain a green check. All nine approved test groups
+have local executable coverage; real provider/native/remote activation remains
+separate. Inspect existing application check failures for workflow causes;
+product feature work and unrelated test additions remain outside this plan.
+
+The owner explicitly selected "Keep this work limited to workflow setup" on
+2026-12-06 after reviewing the existing application-test/API defects. Product
+code and test repairs are excluded. Full gates were rerun and their failures
+remain visible. This instruction does not waive those failures or permit a
+release. Repository setup completion is reported separately from activation.

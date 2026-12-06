@@ -22,18 +22,18 @@ Read `docs/incidents/` before diagnosing a failure.
 
 ## Commands
 
-| Purpose                   | Command (from the repository root)                                                                                                 | Healthy result                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Install the frontend      | `pnpm --dir client install --frozen-lockfile`                                                                                      | `Done in …`                         |
-| Database                  | `docker compose up -d postgres`                                                                                                    | Container `healthy` on port 5433    |
-| Backend compile           | `cd server && ./gradlew compileJava`                                                                                               | `BUILD SUCCESSFUL`                  |
-| Backend tests, one class  | `cd server && ./gradlew test --tests '<ClassName>'`                                                                                | `BUILD SUCCESSFUL`                  |
-| Backend gate              | `cd server && ./gradlew check`                                                                                                     | `BUILD SUCCESSFUL`                  |
-| Frontend types, one app   | `pnpm --dir client --filter @eventorch/planner typecheck`                                                                          | Exit code 0                         |
-| Frontend tests, one file  | `cd client/apps/eventorch-app && npx vitest run <file>`                                                                            | `Test Files  N passed`              |
-| Frontend gate             | `pnpm --dir client lint && pnpm --dir client typecheck && pnpm --dir client test && pnpm --dir client build`                       | `Tasks: N successful, N total` each |
-| Repository scripts, evals | `node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs` | `fail 0`                            |
-| Run the app               | `.claude/launch.json`: backend on 8080, planner on 3003 (portal 3004, vendor 3008)                                                 | Page loads with no console errors   |
+| Purpose                   | Command (from the repository root)                                                                                                                            | Healthy result                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Install the frontend      | `pnpm --dir client install --frozen-lockfile`                                                                                                                 | `Done in …`                         |
+| Database                  | `docker compose up -d postgres`                                                                                                                               | Container `healthy` on port 5433    |
+| Backend compile           | `cd server && ./gradlew compileJava`                                                                                                                          | `BUILD SUCCESSFUL`                  |
+| Backend tests, one class  | `cd server && ./gradlew test --tests '<ClassName>'`                                                                                                           | `BUILD SUCCESSFUL`                  |
+| Backend gate              | `cd server && ./gradlew check`                                                                                                                                | `BUILD SUCCESSFUL`                  |
+| Frontend types, one app   | `pnpm --dir client --filter @eventorch/planner typecheck`                                                                                                     | Exit code 0                         |
+| Frontend tests, one file  | `cd client/apps/eventorch-app && npx vitest run <file>`                                                                                                       | `Test Files  N passed`              |
+| Frontend gate             | `pnpm --dir client lint && pnpm --dir client typecheck && pnpm --dir client test && pnpm --dir client build`                                                  | `Tasks: N successful, N total` each |
+| Repository scripts, evals | `node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs scripts/ai-sdlc/*.test.mjs` | `fail 0`                            |
+| Run the app               | `.claude/launch.json`: backend on 8080, planner on 3003 (portal 3004, vendor 3008)                                                                            | Page loads with no console errors   |
 
 ## Verifying your work
 

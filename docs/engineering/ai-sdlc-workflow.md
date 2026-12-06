@@ -47,33 +47,57 @@ Directly invoking the adapter proves a policy response, not host interception.
 
 ## Control inventory
 
-Snapshot date: 2026-12-05. See the change record verification report for
+Snapshot date: 2026-12-06. See the change record verification report for
 actual checks and independent verdicts. Native runtime and remote controls
 remain unverified where the inventory says so.
 
-| Control                | Claude                                                      | Codex                                                     | Evidence required                                      |
-| ---------------------- | ----------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
-| Six-stage procedures   | Plugin configuration exists                                 | Local skill configured                                    | New-session discovery and shared-record resumption     |
-| Human gates            | Repository policy                                           | Same policy and record                                    | Human acceptance source, date and git history          |
-| File/Git guardrails    | Plugin enabled; runtime not observed                        | Native hook configured; trust/runtime not observed        | Actual intercepted synthetic calls in each host        |
-| Malformed policy input | Upstream behavior requires verification                     | Explicit denial adapter                                   | Payload response and separate host-error limits        |
-| PR review              | Automated workflow plus required manual fallback configured | Provider-neutral manual path                              | Successful latest-commit gate on an authorized PR      |
-| Provider evals         | Existing tasks retained; runtime/key required               | NOT VERIFIED; restriction/turn/budget mapping unavailable | Bounded, trusted execution without relaxed permissions |
-| Required branch checks | Intended JSON exists                                        | Same remote control                                       | Live protected branch and resolved required contexts   |
-| Security scans         | Workflows exist                                             | Same remote control                                       | Available license and successful uploaded results      |
-| Operations             | Existing workflows retained                                 | Same remote control                                       | Actual CI-health, metrics and release-record runs      |
+| Control                | Claude                                                      | Codex                                                          | Evidence required                                      |
+| ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| Six-stage procedures   | Plugin configuration exists                                 | New CLI session discovered skill; host interception unverified | New-session discovery and shared-record resumption     |
+| Human gates            | Repository policy                                           | Same policy and record                                         | Human acceptance source, date and git history          |
+| File/Git guardrails    | Plugin enabled; runtime not observed                        | Native hook configured; trust/runtime not observed             | Actual intercepted synthetic calls in each host        |
+| Malformed policy input | Upstream behavior requires verification                     | Explicit denial adapter                                        | Payload response and separate host-error limits        |
+| PR review              | Automated workflow plus required manual fallback configured | Provider-neutral manual path                                   | Successful latest-commit gate on an authorized PR      |
+| Provider evals         | Existing tasks retained; runtime/key required               | NOT VERIFIED; restriction/turn/budget mapping unavailable      | Bounded, trusted execution without relaxed permissions |
+| Required branch checks | Intended JSON exists                                        | Same remote control                                            | Live protected branch and resolved required contexts   |
+| Security scans         | Workflows exist                                             | Same remote control                                            | Available license and successful uploaded results      |
+| Operations             | Existing workflows retained                                 | Same remote control                                            | Actual CI-health, metrics and release-record runs      |
 
 The audit observed `protected: false` on `main` and `dev`. Ruleset access
 returned HTTP 403 requiring an account upgrade or public repository. Keep
 the repository private unless the owner explicitly decides otherwise.
 Read-only metadata still exposes startup-failure runs with zero jobs; its
-cause is unresolved. Do not infer a failed application test or billing cause.
+cause is unresolved. This signature also affects generated Dependabot runs
+and predates the SDLC setup. All pinned action/reusable references resolve,
+and local actionlint passes. The available browser is signed out of GitHub,
+so the private run summary error banner could not be inspected. Do not infer a failed application test or billing cause.
 
 ## Checks and evaluations
 
+Run the authorized workflow regressions with
+`node --test scripts/ai-sdlc/*.test.mjs`. CI includes them in its existing
+repository-script gate. These tests exercise public commands with synthetic
+records and external executable doubles; they do not run paid model tasks.
+
+Before each stage, validate the recorded prerequisites:
+
+```sh
+node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage design
+node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage plan
+node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage build
+```
+
+Acceptance sections use `Accepted by:`, `Accepted on:` (YYYY-MM-DD) and
+`Evidence:` fields, populated only from real human approval. The checker
+validates records, not identity or the authenticity of those claims. It is
+an explicit procedure step in both hosts, not a universal tool interceptor.
+
 Run changed formatting with `node scripts/ai-sdlc/check-changed-format.mjs`.
 CI passes a full base SHA and checks changed supported files only. The normal
-backend/frontend/script gates remain required. Report failures honestly.
+backend/frontend/script gates remain required. Report failures honestly. The
+2026-12-06 full run still has existing backend/frontend test failures outside
+this setup; the owner explicitly excluded product repairs. Do not treat the
+workflow regression results as a green application gate.
 
 Read `evals/README.md` before running provider tasks. The runner uses
 committed source in disposable local clones and never resets this checkout.
@@ -89,6 +113,20 @@ resolved review-job context from a real run before adding it to the rulesets.
 Do not guess a context, silently drop a required check or apply unavailable
 settings. Use the existing settings script's preview when those prerequisites
 are resolved, then review the exact changes before applying them.
+
+The `AI SDLC review` job evaluates live PR/review metadata with
+`scripts/ai-sdlc/check-review.mjs` from the trusted base revision. It uses
+read-only credentials only to fetch metadata; no PR head code runs in that
+job. Missing or stale human evidence fails. A current independent approval
+or the author's explicit current-commit attestation plus findings can pass.
+AI output never supplies that human attestation.
+
+Bootstrap constraint: the base branch must contain this checker before the
+job can run. Its introduction PR will fail visibly if the base lacks it;
+bootstrap requires the owner's reviewed integration decision. Do not add a
+fallback that executes the head checker, bypasses the gate or fakes approval.
+The job is configured locally; no successful remote run or required context
+has yet been observed. Remote activation must confirm the resulting context.
 
 The PR template leaves manual review and AI-assistance boxes unchecked.
 A person writes the findings and attests. Missing provider access is not

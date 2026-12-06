@@ -209,12 +209,12 @@ explicit push/PR authorization rule remains in force.
 
 ## Concerns
 
-| ID  | Concern and proposed treatment                                                                                                                                                                                                                                                  | Decision owner                         | State                                                                                                         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| C1  | Private-repository rulesets were unavailable in the audit. Keep the repository private while preparing local setup; choose an account capability remedy separately. Full alignment remains incomplete until live protection is verified.                                        | Repository owner/account administrator | Open: no upgrade or visibility change authorized.                                                             |
-| C2  | The handbook calls for regression evidence, while Eventorch requires explicit permission to write new tests. Preserve the owner rule, run existing checks and log proposed guardrail tests/evals in `docs/testing/awaiting-tests.md`. New cases require explicit authorization. | Repository owner/developer             | Treatment accepted for planning; new test authoring remains unauthorized, and the evidence gap remains open.  |
-| C3  | Codex hooks have trust requirements and coverage/failure limits. Adopt native hooks with explicit denials and a control inventory; retain independent remote enforcement and never claim universal parity from configuration alone.                                             | Lead developer and security owner      | Design accepted for planning; independent security review and runtime evidence remain required.               |
-| C4  | ADR-038 is proposed and some existing language is Claude-specific. Retain the same lifecycle and document tool adaptation in an ADR; preserve past status/history instead of silently marking adoption accepted.                                                                | Lead developer                         | Approach accepted for planning; document the concrete architecture in the implementation plan for acceptance. |
+| ID  | Concern and proposed treatment                                                                                                                                                                                                                                                  | Decision owner                         | State                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Private-repository rulesets were unavailable in the audit. Keep the repository private while preparing local setup; choose an account capability remedy separately. Full alignment remains incomplete until live protection is verified.                                        | Repository owner/account administrator | Open: no upgrade or visibility change authorized.                                                                                         |
+| C2  | The handbook calls for regression evidence, while Eventorch requires explicit permission to write new tests. Preserve the owner rule, run existing checks and log proposed guardrail tests/evals in `docs/testing/awaiting-tests.md`. New cases require explicit authorization. | Repository owner/developer             | Treatment accepted for planning; AI-SDLC-01 through AI-SDLC-09 authorized by the owner with "yes proceed"; implementation evidence below. |
+| C3  | Codex hooks have trust requirements and coverage/failure limits. Adopt native hooks with explicit denials and a control inventory; retain independent remote enforcement and never claim universal parity from configuration alone.                                             | Lead developer and security owner      | Design accepted for planning; independent security review and runtime evidence remain required.                                           |
+| C4  | ADR-038 is proposed and some existing language is Claude-specific. Retain the same lifecycle and document tool adaptation in an ADR; preserve past status/history instead of silently marking adoption accepted.                                                                | Lead developer                         | Approach accepted for planning; document the concrete architecture in the implementation plan for acceptance.                             |
 
 ## Stage and next step
 
@@ -229,5 +229,11 @@ Current stage: verification. The owner accepted the plan on 2026-12-05
 with "accepted, proceed".
 
 Repository setup is implemented; see `verification.md` for check results and
-remaining operational prerequisites. New tests remain unauthorized. Runtime hook
+remaining operational prerequisites. The owner subsequently authorized AI-SDLC-01 through AI-SDLC-09. Runtime hook
 verification is not yet established.
+
+## Acceptance
+
+Accepted by: repository owner
+Accepted on: 2026-12-05
+Evidence: Owner said "proceed" after the terminology correction and specification acceptance request.

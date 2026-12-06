@@ -48,3 +48,7 @@ commands shown above are Claude invocations, not Codex commands.
 Do not re-request an acceptance already given for the current artifact.
 New tests require owner authorization. No external messages, merges or
 production operations are authorized by reading this procedure.
+
+Before advancing, run `node scripts/ai-sdlc/check-change.mjs --record <change-directory> --stage design`.
+A failure stops progression. Record actual human acceptance using the template
+fields; never fill an approval from an assistant verdict.

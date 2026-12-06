@@ -1,104 +1,119 @@
 # Generic AI SDLC setup verification
 
-Date: 2026-12-05. Branch: `codex/align-ai-sdlc-workflow`.
-Status: repository setup implemented and reviewed; full operational alignment incomplete.
+Date: 2026-12-06. Branch: `codex/align-ai-sdlc-workflow`.
+Status: scoped repository implementation complete and independently reviewed; operational activation blocked by the prerequisites below.
 
 ## Implemented scope
 
-- Generic six-stage procedures, source-pinned templates and reviewer guides.
-- Native Codex hooks with explicit supported denials and documented coverage.
-- Review workflow pinned to the reviewed manual fallback, refresh events and
-  compatible human-attestation template.
-- Changed-file formatting in CI, explicit policy ownership and an accepted ADR.
-- Evaluation isolation in disposable clones. Frontend tasks provision their
-  clone dependencies from an offline store before the model executes.
-- Explicit missing-runtime and unsupported-Codex-eval prerequisites.
+- Shared six-stage procedures, source-pinned templates and reviewer guides.
+- Native Codex adapter with explicit supported denials and documented host limits.
+- Structured acceptance records and `check-change.mjs` for stage prerequisites.
+- `check-review.mjs` for current-commit human review evidence; CI reads policy
+  from the trusted base and fetches live metadata with read-only credentials.
+- Changed-file formatting, explicit policy ownership and accepted ADR-039.
+- Disposable eval clones with clone-local offline dependencies, cleanup on
+  outcomes and explicit unsupported/missing-provider failures.
+- Authorized AI-SDLC-01 through AI-SDLC-09 regressions, wired into the existing
+  CI repository-script gate. Owner authorization: "yes proceed" after the
+  plain-English test explanation, followed by "finish it up and fix any broken workflow".
 
-No application code, dependency versions, lockfiles, migrations, remote
-settings or production configuration changed. No new tests were authored.
-The owner's prior work remains in its original stash.
+No publication, account change, visibility change, merge or deployment has
+occurred. The owner's original unrelated work remains in its existing stash.
+Human attestations remain unchecked. Written records and passing command tests
+are not proof of native-host or remote enforcement.
 
-## Checks observed
+## Current focused checks
 
-| Check                             | Observed result                                                                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| JavaScript entrypoint syntax      | `node --check` passed for the adapter, formatter and eval runner.                                                                    |
-| Hook/provenance metadata          | JSON parsed; vendor policy bytes match reviewed source.                                                                              |
-| Workflow syntax                   | All three changed YAML files parsed with installed PyYAML. This does not validate live Actions execution.                            |
-| Changed-file formatting           | All matched files use Prettier code style.                                                                                           |
-| Existing repository script checks | 26 tests, 26 passed, 0 failed.                                                                                                       |
-| Frontend lint                     | 11 successful tasks, 11 total.                                                                                                       |
-| Full backend gate                 | `./gradlew check`: 241 tests completed, 64 failed; BUILD FAILED. Compilation passed.                                                 |
-| Frontend types                    | 12 successful tasks, 12 total.                                                                                                       |
-| Frontend test gate                | Failed in `@eventorch/ui`, existing `gantt-scale.test.ts` weekend assertion; UI result: 1 failed, 23 passed. Turbo stopped the gate. |
-| Frontend build                    | 3 successful tasks, 3 total, using documented CI placeholders.                                                                       |
-| Whitespace                        | `git diff --check` passed.                                                                                                           |
+- All nine authorized workflow groups have executable coverage through public
+  CLIs, synthetic records and disposable Git repositories.
+- `node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs scripts/ai-sdlc/*.test.mjs`: **73 tests passed, 0 failed, 0 skipped** (47 new workflow cases, 26 existing script/eval checks).
+- The accepted change record passes `check-change.mjs --stage build`.
+- Changed-file Prettier, JavaScript syntax and `git diff --check` passed; final documentation is included in the formatting recheck.
+- Official actionlint v1.7.12 passed all local workflows with external shell
+  and Python linters disabled (`-shellcheck= -pyflakes= -oneline`).
+- All 11 unique pinned action/reusable workflow references resolve via GitHub API.
 
-Long checks were interrupted by a chat instruction update before their final
-results could be collected. They were restarted with persistent logs under
-`/tmp/eventorch-ai-sdlc-checks-20261205/`; uncollected results are not claimed.
+The tests prove recorded gate decisions and adapter responses, not human
+identity, authentic approval provenance or actual native interception.
+Provider doubles prove runner behavior; they are not Claude/Codex evaluations.
+Unsupported Codex task limits still produce nonzero NOT VERIFIED.
 
-Direct synthetic adapter payloads allowed template paths and safe Git reads,
-and denied credential paths, patch rename to a sensitive target, a protected
-push string and malformed patch input. Additional payloads for direct and quoted-substitution `strings`,
-`source` and `cat` targeting the local application credential filename returned
-exit 2. No corresponding read/push/merge/deploy command was executed. These
-observations prove adapter responses, not Codex host interception.
+## Full repository gates
 
-Both provider prerequisite paths ran without paid model execution. Claude
-reported unavailable runtime and exited nonzero. Codex reported NOT VERIFIED
-for unproven allowed-tool/turn/dollar mappings and exited nonzero. Neither is
-a successful provider evaluation.
+Full backend/frontend gates were rerun on 2026-12-06 with logs under
+`/tmp/eventorch-ai-sdlc-checks-20261206/`:
+
+| Command                        | Observed result                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `cd server && ./gradlew check` | Failed: 241 tests completed, 64 failed; compilation passed.                                                        |
+| `pnpm --dir client lint`       | Passed: 11 tasks.                                                                                                  |
+| `pnpm --dir client typecheck`  | Passed: 12 tasks.                                                                                                  |
+| `pnpm --dir client test`       | Failed: Gantt weekend assertion; UI 1 failed, 23 passed. Turbo stopped the gate, so cancelled work is not claimed. |
+| `pnpm --dir client build`      | Passed: 3 tasks using the documented public CI placeholders.                                                       |
+
+These application/test failures are separate from GitHub's failure before
+creating any jobs. The owner explicitly chose **"Keep this work limited to
+workflow setup"** after being asked about those repairs. Product source/tests
+remain unchanged and their failed checks remain visible; none was skipped,
+weakened or removed. This repository is not release-ready.
+
+Read-only diagnosis found stale fixtures: omitted ApplicationTime and
+baseline collaborators, old repository stubs, missing tenant ownership and
+transaction synchronization, and obsolete event-assignment expectations.
+Controller fixtures lack persisted create permissions and valid creation
+inputs. The missing-event update also returns 400 through a generic exception
+where the existing API test expects 404; changing that assertion alone would
+hide a product defect. The Gantt test lacks the required viewer time context.
+These findings do not justify weakening authorization or removing assertions.
 
 ## Independent reviews
 
-- Fresh verifier: initially found missing frontend dependencies in eval clones
-  and a product-specific template example. Both were fixed. Recheck verdict:
-  **Pass for reviewed repository implementation; no Important findings**.
-- Security reviewer: identified a missing reader vocabulary in the local
-  credential-file shell exclusion. The adapter now mirrors upstream readers
-  and handles input redirection. Final recheck verdict: **No blocking findings**. Quoted command-substitution handling was also corrected and rechecked.
+- Security reviewer: **No blocking findings** in the new gate commands,
+  fixtures and trusted-base review job. Read-only token is confined to metadata
+  collection; no PR head code runs in that job.
+- Final verifier: **Pass for the scoped repository implementation; no Important findings**. Independently reran all 73 script tests, actionlint, accepted-record validation and diff checks.
+- Security final delta recheck: **No blocking findings** after the additional
+  failed-check/unavailable-provider/cleanup cases.
 
-Neither review is a human gate acceptance or a release approval.
+A reviewer agent supplies evidence, never human acceptance or release approval.
 
-## Acceptance evidence and gaps
+## Remote Actions diagnosis
 
-| Criterion | Evidence or remaining gap                                                                                                                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC1       | Procedures exist with valid router links; this repository skill now appears in the supplied Codex skill inventory. New-session behavior in both hosts remains unverified.                                   |
-| AC2       | Intent, specification and plan record the actual owner's successive acceptances. Missing-acceptance behavior is a documented procedure; no new behavioral eval was authorized.                              |
-| AC3–AC4   | Direct adapter denials observed. Native trust and host interception remain unverified. Coverage and host fail-open limits are disclosed.                                                                    |
-| AC5       | Pinned review caller, events and template configured. No authorized live PR exercise performed.                                                                                                             |
-| AC6       | Format, lint, types, build and 26 script checks passed. Backend/frontend test gates failed in untouched application/test source. Provider evaluations remain incomplete for their documented prerequisites. |
-| AC7       | Live branches report `protected: false`; rulesets endpoint returns 403. Exact review check context remains unobserved; intended ruleset files remain unchanged.                                             |
-| AC8       | Existing maintenance/scanning/release workflows retained. Startup-failure run 47361736506 has zero jobs and zero check runs; cause unresolved. No successful operational execution claimed.                 |
-| AC9       | Verifier passed; security reviewer reports no blocking findings. Human attestations remain unchecked.                                                                                                       |
-| AC10      | Scoped diff reviewed; no application source, migrations or lockfiles changed. Build-generated next-env files restored to their previously clean state. Original stash preserved.                            |
+Latest observed run: [47538431903](https://github.com/gh-i19n/APP-001/actions/runs/47538431903).
+It reports `startup_failure`, empty name, `path: BuildFailed`, zero jobs and
+zero check runs (suite 128546469810). Logs API returns 404. The same signature
+occurs in generated Dependabot runs and as early as August 23, before this
+setup. July CI ran successfully and August 5 reached ordinary job failures.
+Actions are enabled and allow all actions. The reusable source repository is
+public. Local actionlint and pin resolution reveal no workflow syntax/ref
+failure explaining this condition.
 
-## Not verified and owner prerequisites
+The available browser is signed out and shows GitHub's private-page 404, so
+it cannot expose the authenticated run-summary error banner. Billing metadata
+requires additional OAuth scope; no scope or account setting was changed.
+The exact GitHub service/account cause remains unconfirmed. Inspect the
+signed-in run summary and account Actions limits; if no account restriction
+is reported, use these identifiers for a GitHub Support investigation. No
+support message has been sent. Do not invent a billing cause or rename
+workflows without evidence.
 
-- Native Codex hook review/trust and new-session interception. Use the normal
-  hook review interface; no trust bypass or trust-database edit was used.
-- Claude runtime/plugin execution and safe bounded Codex provider evaluation.
-- GitHub account capability and remote activation. No upgrade, repository
-  visibility change, settings write, workflow dispatch, push or PR occurred.
-- Live review fallback, remote required contexts and successful security scans.
-- New regression cases are recorded in `docs/testing/awaiting-tests.md` for
-  explicit owner selection. No missing evidence is treated as success.
+## Remaining operational prerequisites
 
-No product screen changed, so product browser screenshots and mobile journey
-checks are not applicable. This report is not a production release decision.
+1. Live `main` and `dev` still report `protected: false`; rulesets API returns
+   403 requiring account capability/public visibility. Public visibility was
+   only considered; it was not authorized or applied.
+2. Publication and owner integration are pending. The trusted-base review job
+   cannot run until its checker is present on the base branch; it fails visibly
+   during bootstrap rather than executing a PR's replacement policy.
+3. Native Codex hook review/trust and intercepted synthetic calls require the
+   normal host review interface. No trust bypass or database edit was used.
+   A prior new Codex CLI session discovered the skill; interception was not proved.
+4. Claude CLI/runtime/plugin execution is unavailable locally. Real provider
+   evaluations remain unverified. Codex's existing allowed-tool/turn/dollar
+   semantics have no proven bounded mapping and therefore do not execute.
+5. Live manual review fallback, required contexts, security scans, CI-health,
+   metrics and release workflows need successful remote evidence after the
+   Actions startup problem and activation prerequisites are resolved.
 
-## Final repository gate status
-
-The full check failures are in application/test files outside this setup's
-changed paths. No source or test was edited to make them pass. Backend failure
-types include assertions and null-pointer failures; no broad root cause is
-asserted. The frontend failure is `axisTicks > marks weekends` in
-`client/packages/ui/src/components/gantt/__tests__/gantt-scale.test.ts`.
-Its failing gate does not establish results for work Turbo cancelled.
-Required test gates are not green, so this is not a release-ready repository.
-
-Scoped setup changes are committed locally after the required checks were
-run, with these failures explicitly retained as evidence. No remote action
-or deployment is part of that commit.
+No product screen changed. Product browser screenshots are not applicable.
+This report is not a release approval, and incomplete controls are not waived.

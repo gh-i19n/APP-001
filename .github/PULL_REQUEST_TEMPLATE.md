@@ -44,10 +44,15 @@ security-reviewer agent), write the findings here, then tick the box. -->
 
 - [ ] I reviewed this change against `REVIEW.md` and recorded the findings below.
 
+Reviewed commit:
+
 Findings:
 
 <!-- A person writes findings and ticks the manual-review box after reviewing.
 Assistant reviewer evidence is supporting evidence, not this attestation. -->
+<!-- Paste the full current head commit after "Reviewed commit:". A new commit
+requires a fresh review. An independent current-commit approval also satisfies
+the local review gate. Never let an assistant fill this attestation for you. -->
 
 ## AI assistance
 

@@ -25,6 +25,12 @@ Status: Draft · Specification: [spec.md](./spec.md) · Date: <yyyy-mm-dd>
 <The checks that show the whole change works: commands, tests, and the
 screens to capture at desktop and mobile widths.>
 
+## Acceptance
+
+Accepted by: <person or owner role>
+Accepted on: <yyyy-mm-dd>
+Evidence: <actual dated approval source; leave placeholders until accepted>
+
 ## Eventorch adapter rules
 
 Read the root instructions first. Both assistants use the same accepted

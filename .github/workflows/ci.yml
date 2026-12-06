@@ -122,7 +122,7 @@ jobs:
           node-version: 20
 
       - name: Test scripts and validate eval tasks
-        run: node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs
+        run: node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs scripts/ai-sdlc/*.test.mjs
 
   verify:
     name: verify

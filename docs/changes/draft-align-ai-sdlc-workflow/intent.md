@@ -55,6 +55,10 @@ rather than reported as completed compliance.
 
 ## Acceptance
 
+Accepted by: repository owner
+Accepted on: 2026-12-05
+Evidence: Owner said "proceed" in this chat after the intent acceptance request.
+
 Accepted by the repository owner on 2026-12-05 through the chat instruction
 "proceed", in response to the request to accept this intent and advance to
 specification. This acceptance is preserved with the change record in git history.

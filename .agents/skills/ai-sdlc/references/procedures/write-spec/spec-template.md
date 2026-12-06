@@ -46,6 +46,12 @@ offline phase this belongs to.>
 
 - <Conflict, ambiguity or risk> — decided by <role>.
 
+## Acceptance
+
+Accepted by: <person or owner role>
+Accepted on: <yyyy-mm-dd>
+Evidence: <actual dated approval source; leave placeholders until accepted>
+
 ## Eventorch adapter rules
 
 Read the root instructions first. Both assistants use the same accepted

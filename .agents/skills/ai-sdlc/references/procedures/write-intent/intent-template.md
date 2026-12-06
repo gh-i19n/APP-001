@@ -25,6 +25,12 @@ data is involved.>
 
 - <What still needs an answer, and who can answer it.>
 
+## Acceptance
+
+Accepted by: <person or owner role>
+Accepted on: <yyyy-mm-dd>
+Evidence: <actual dated approval source; leave placeholders until accepted>
+
 ## Eventorch adapter rules
 
 Read the root instructions first. Both assistants use the same accepted

@@ -23,6 +23,9 @@ unless the artifact changes materially. Never infer missing acceptance.
 
 Read only the procedure needed for the current stage. Draft planning artifacts
 are allowed before acceptance; implementation requires an accepted plan.
+Before implementing substantial work, run
+`node scripts/ai-sdlc/check-change.mjs --record <change-directory> --stage build`.
+This checks recorded evidence; a person must still verify its provenance.
 A small fix uses the repository's documented exception, not an invented waiver.
 
 Delegate finished-work verification to a fresh, read-only reviewer using

@@ -17,6 +17,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  human-review:
+    name: AI SDLC review
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out review policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Run policy from the trusted base, never from a pull request's head.
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+
+      - name: Read current review evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GH_REPO/pulls/$PR_NUMBER" > "$RUNNER_TEMP/sdlc-pr.json"
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/reviews?per_page=100" > "$RUNNER_TEMP/sdlc-reviews.json"
+
+      - name: Require current-commit human review
+        run: |
+          jq -s '{pullRequest: .[0], reviews: (.[1] | add // [])}' "$RUNNER_TEMP/sdlc-pr.json" "$RUNNER_TEMP/sdlc-reviews.json" | node scripts/ai-sdlc/check-review.mjs
+
   review:
     if: >-
       github.event.pull_request.draft == false &&

@@ -50,19 +50,21 @@ On 2026-11-29 three frontend test files that failed on `main`
 `vendor-portal`'s rewritten copies of all three under
 `client/apps/eventorch-app/src/features/`, so that coverage was not lost.
 
-## AI SDLC workflow cases awaiting authorization (2026-12-05)
+## AI SDLC workflow coverage (authorized 2026-12-05)
 
-No new tests or task cases were written for this setup. Owner selection is
-required before authoring these cases.
+The owner authorized AI-SDLC-01 through AI-SDLC-09 with "yes proceed" after
+the plain-English explanation. These cases are now implemented and are no
+longer awaiting test authorization. This does not authorize other product tests.
 
-| Proposed case | Area                    | Required behavior and reason                                                                                                                    |
-| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| AI-SDLC-01    | Shared procedures       | Draft/missing acceptance stops progression; valid human acceptance resumes the same record in either tool.                                      |
-| AI-SDLC-02    | Codex adapter           | Native shell, MCP paths and patch add/update/delete/rename targets preserve policy decisions.                                                   |
-| AI-SDLC-03    | Codex adapter           | Malformed input, missing policy and unreadable context return explicit denial without echoing sensitive input.                                  |
-| AI-SDLC-04    | File protection         | Environment templates remain accessible; real credential paths and symlink targets are denied.                                                  |
-| AI-SDLC-05    | Git policy              | Protected pushes, plain force, check bypass and merge tools are denied without performing those actions.                                        |
-| AI-SDLC-06    | Review gate             | Missing key plus missing attestation fails; valid findings or latest independent approval passes; edits and dismissed reviews refresh the gate. |
-| AI-SDLC-07    | Changed format          | Only changed regular supported files are checked; paths with spaces, deleted files, symlinks and excluded files are handled safely.             |
-| AI-SDLC-08    | Eval runner             | Disposable clones are cleaned after all outcomes; caller edits and ignored files are preserved; provider errors cannot pass.                    |
-| AI-SDLC-09    | Codex eval prerequisite | Unsupported tool/turn/budget semantics yield nonzero NOT VERIFIED rather than broad execution.                                                  |
+| Cases         | Public interface and coverage                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI-SDLC-01    | `workflow-gates.test.mjs`: missing/draft/closed/superseded records, human acceptance and assistant rejection.                                                                |
+| AI-SDLC-02–05 | `policy-hook.test.mjs`: native/MCP/patch payloads, explicit error denials, template/credential/symlink paths, protected Git and merge policy. No forbidden command executes. |
+| AI-SDLC-06    | `workflow-gates.test.mjs`: absent/current/stale/commented attestations and current independent approvals, dismissals and requested changes.                                  |
+| AI-SDLC-07    | `format-and-evals.test.mjs`: changed regular paths, spaces/options, exclusions, deletion/symlinks, committed base and formatter failure.                                     |
+| AI-SDLC-08    | `format-and-evals.test.mjs`: clone isolation, cleanup after provider outcomes, caller edits/ignored files, removed remotes and missing offline dependencies.                 |
+| AI-SDLC-09    | `format-and-evals.test.mjs`: unsupported Codex limits return nonzero NOT VERIFIED without executing a model task.                                                            |
+
+Run `node --test scripts/ai-sdlc/*.test.mjs`. These public CLI tests use
+synthetic files and external executable doubles. They do not prove native
+hook interception, real provider execution or live GitHub enforcement.
