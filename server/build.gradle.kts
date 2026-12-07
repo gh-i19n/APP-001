@@ -6,7 +6,7 @@ buildscript {
         // Flyway Gradle plugin runs on its own classpath and needs the JDBC
         // driver + postgres-specific Flyway module for `flywayClean` etc.
         classpath("org.postgresql:postgresql:42.7.11")
-        classpath("org.flywaydb:flyway-database-postgresql:12.4.0")
+        classpath("org.flywaydb:flyway-database-postgresql:13.13.0")
     }
 }
 
