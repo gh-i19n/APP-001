@@ -57,6 +57,9 @@ try {
       realpathSync(absolute).startsWith(root + path.sep) &&
       !/(^|\/)(?:\.env[^/]*|application-local\.ya?ml|node_modules|deprecated)(\/|$)/i.test(
         file,
+      ) &&
+      !/(^|\/)(?:pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lock(?:b)?)(?:$)/i.test(
+        file,
       )
     );
   });

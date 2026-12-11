@@ -35,6 +35,11 @@ test("AI-SDLC-07: formatting checks literal changed supported regular files only
   write(root, "a path with spaces.md", "new\n");
   write(root, "-option.md", "new\n");
   write(root, "ignored.bin", "not supported\n");
+  write(root, "client/pnpm-lock.yaml", "generated lockfile\n");
+  write(root, "client/package-lock.json", "generated lockfile\n");
+  write(root, "client/yarn.lock", "generated lockfile\n");
+  write(root, "client/bun.lock", "generated lockfile\n");
+  write(root, "config/workflow.yml", "authored config\n");
   write(root, ".env.json", "");
   write(root, "application-local.yml", "");
   write(root, "scripts/ai-sdlc/vendor/policy.mjs", "synthetic\n");
@@ -49,6 +54,7 @@ test("AI-SDLC-07: formatting checks literal changed supported regular files only
     [
       path.join(root, "-option.md"),
       path.join(root, "a path with spaces.md"),
+      path.join(root, "config/workflow.yml"),
     ].sort(),
   );
 });
