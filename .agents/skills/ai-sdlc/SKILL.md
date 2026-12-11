@@ -39,5 +39,8 @@ hook runs in Codex. See [the operator guide](../../../docs/engineering/ai-sdlc-w
 for trust, coverage and outstanding prerequisites.
 
 New tests require explicit owner authorization. Log missing cases instead.
-Publishing, external messages and production changes require the applicable
-explicit authorization. Never merge or attest a person's manual review.
+The repository owner creates, reviews and merges pull requests. The assistant
+prepares change evidence and a PR description; it does not create or publish
+the PR unless the owner explicitly asks. Feature PRs target `dev`; releases
+flow from `dev` to `main` with `prepare-release` evidence. Never claim the
+owner's review or merge on their behalf.
