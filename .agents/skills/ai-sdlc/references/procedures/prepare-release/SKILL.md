@@ -24,8 +24,8 @@ Read the branch names from the **Branches** section of the repository's
    them to the commits.
 2. For each pull request, confirm:
    - its checks passed (`gh pr checks <number>`);
-   - someone other than its author approved it, or the recorded
-     administrator bypass was used, and say which;
+   - the repository owner reviewed the change before merging. GitHub does not
+     record an approval from the PR author, and no approval check is required;
    - a feature has an accepted change record in `docs/changes/`.
 3. Check the latest CI run on the integration branch passed
    (`gh run list --branch <integration> --limit 5`).
@@ -48,6 +48,32 @@ Read the branch names from the **Branches** section of the repository's
      example, promote the previous production deployment on the hosting
      platform; then revert the merge on the production branch through a pull
      request).
+7. Give the completed report to the repository owner to review before they
+   create a release pull request. It is decision evidence; no automated PR or
+   review gate consumes it.
+
+   ```markdown
+   ## Release readiness
+
+   Status: Ready
+   Prepared from dev commit: <full current dev SHA>
+
+   ## Included changes
+
+   <one line per pull request>
+
+   ## Before release
+
+   <required actions, or Nothing>
+
+   ## Rollback
+
+   <verified rollback steps>
+   ```
+
+   Do not recommend a release when status is Not ready. The owner checks the
+   report against the current `dev` tip and decides whether to create and
+   merge the release PR.
 
 ## Eventorch adapter rules
 

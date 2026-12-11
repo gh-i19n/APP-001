@@ -16,7 +16,10 @@ it like code. The lifecycle itself is described in the
    person's acceptance before the next. Small fixes skip to the plan.
    Codex uses `.agents/skills/ai-sdlc/SKILL.md` to read the same procedures.
 3. `/ai-native-sdlc:verify-change` proves the work, then
-   `/ai-native-sdlc:open-pull-request` opens a pull request into `dev`.
+   `/ai-native-sdlc:open-pull-request` prepares the description and evidence
+   for the owner. The owner creates, reviews and merges the PR. Feature
+   changes target `dev`; releases use `dev` → `main` and include the
+   `prepare-release` report.
 
 Read `docs/incidents/` before diagnosing a failure.
 
@@ -71,4 +74,6 @@ See [the AI SDLC operator guide](docs/engineering/ai-sdlc-workflow.md) for
 Codex hook trust, coverage, source pins and remote activation prerequisites.
 Run `node scripts/ai-sdlc/check-changed-format.mjs` for changed-file formatting.
 Run evals only in disposable checkouts through `evals/run-evals.mjs`.
-Claude and Codex share records and human gates. Neither approves its own work.
+Claude and Codex share change records and human acceptance evidence. The owner
+performs their PR review; agents do not claim it or merge on the owner's
+behalf. GitHub approval is not an automated merge requirement.
