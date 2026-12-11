@@ -52,15 +52,15 @@ On 2026-11-29 three frontend test files that failed on `main`
 
 ## AI SDLC workflow coverage (authorized 2026-12-05)
 
-The owner authorized AI-SDLC-01 through AI-SDLC-09 with "yes proceed" after
-the plain-English explanation. These cases are now implemented and are no
-longer awaiting test authorization. This does not authorize other product tests.
+The owner authorized the AI SDLC workflow regression cases after the
+plain-English explanation. Custom PR review-gate cases were removed on
+2026-12-11 at the owner's request. Other product tests remain outside this
+authorization.
 
 | Cases         | Public interface and coverage                                                                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AI-SDLC-01    | `workflow-gates.test.mjs`: missing/draft/closed/superseded records, human acceptance and assistant rejection.                                                                |
 | AI-SDLC-02–05 | `policy-hook.test.mjs`: native/MCP/patch payloads, explicit error denials, template/credential/symlink paths, protected Git and merge policy. No forbidden command executes. |
-| AI-SDLC-06    | `workflow-gates.test.mjs`: absent/current/stale/commented attestations and current independent approvals, dismissals and requested changes.                                  |
 | AI-SDLC-07    | `format-and-evals.test.mjs`: changed regular paths, spaces/options, exclusions, deletion/symlinks, committed base and formatter failure.                                     |
 | AI-SDLC-08    | `format-and-evals.test.mjs`: clone isolation, cleanup after provider outcomes, caller edits/ignored files, removed remotes and missing offline dependencies.                 |
 | AI-SDLC-09    | `format-and-evals.test.mjs`: unsupported Codex limits return nonzero NOT VERIFIED without executing a model task.                                                            |
