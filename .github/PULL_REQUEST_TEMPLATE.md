@@ -42,6 +42,10 @@ if none changed. -->
 review against REVIEW.md (or run /ai-native-sdlc:verify-change and the
 security-reviewer agent), write the findings here, then tick the box. -->
 
+If you authored this PR, submit a GitHub review comment saying that you
+reviewed this PR on the current commit, or complete the attestation below.
+GitHub does not allow authors to approve their own PRs.
+
 - [ ] I reviewed this change against `REVIEW.md` and recorded the findings below.
 
 Reviewed commit:

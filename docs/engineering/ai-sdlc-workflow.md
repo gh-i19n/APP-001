@@ -134,7 +134,11 @@ The `AI SDLC review` job evaluates live PR/review metadata with
 read-only credentials only to fetch metadata; no PR head code runs in that
 job. Missing or stale human evidence fails. A current independent approval
 or the author's explicit current-commit attestation plus findings can pass.
-AI output never supplies that human attestation.
+Because GitHub does not let a PR author approve their own PR, the author's
+submitted `COMMENTED` review also counts when its body explicitly says the PR
+was reviewed and its `commit_id` matches the current head. Ordinary comments,
+bot reviews and stale reviews do not count. AI output never supplies human
+review evidence.
 
 Bootstrap constraint: the base branch must contain this checker before the
 job can run. Its introduction PR will fail visibly if the base lacks it;

@@ -136,9 +136,47 @@ function approval(state = "APPROVED", sha = commit, day = "01") {
   };
 }
 
+/** Models the PR author's submitted GitHub review action. */
+function authorReview(body, sha = commit, day = "01", state = "COMMENTED") {
+  return {
+    id: Number(day),
+    state,
+    body,
+    commit_id: sha,
+    submitted_at: `2026-12-${day}T10:00:00Z`,
+    user: { login: "fixture-author", type: "User" },
+  };
+}
+
 test("AI-SDLC-06: latest independent current-commit approval passes", () => {
   assert.equal(review("", [approval()]).status, 0);
   assert.equal(review("", [approval("APPROVED", "b".repeat(40))]).status, 1);
+});
+
+test("AI-SDLC-06: author's explicit current-commit GitHub review passes", () => {
+  assert.equal(
+    review("", [authorReview("This PR has been reviewed.")]).status,
+    0,
+  );
+  assert.equal(
+    review("", [authorReview("This PR has been reviewed.", "b".repeat(40))])
+      .status,
+    1,
+  );
+  assert.equal(review("", [authorReview("Looks good.")]).status, 1);
+  assert.equal(
+    review("", [
+      authorReview("This PR has been reviewed.", commit, "01", "DISMISSED"),
+    ]).status,
+    1,
+  );
+  assert.equal(
+    review("", [
+      authorReview("This PR has been reviewed.", commit, "01"),
+      authorReview("Looks good.", commit, "02"),
+    ]).status,
+    1,
+  );
 });
 
 test("AI-SDLC-06: dismissal or later requested changes invalidate approval", () => {

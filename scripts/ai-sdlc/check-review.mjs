@@ -62,6 +62,34 @@ function reviewEvidence({ pullRequest, reviews }) {
   }
   if (independent.some((review) => review.state === "APPROVED"))
     return "Independent approval of the current commit recorded.";
+
+  // GitHub does not allow a PR author to approve their own PR. A submitted
+  // COMMENTED review is therefore the author's available GitHub review
+  // action. Accept it only when its statement is explicit and it targets the
+  // exact current commit; ordinary comments and stale reviews do not qualify.
+  const latestAuthorReview = ordered
+    .filter(
+      (review) =>
+        review.user?.login === author &&
+        review.user.type !== "Bot" &&
+        ["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"].includes(
+          review.state,
+        ),
+    )
+    .at(-1);
+  const authorReviewBody = withoutHtmlComments(
+    String(latestAuthorReview?.body ?? ""),
+  ).trim();
+  if (
+    latestAuthorReview?.state === "COMMENTED" &&
+    latestAuthorReview.commit_id === head &&
+    /\b(?:(?:i|we) (?:have )?reviewed (?:this|the) (?:pr|pull request)|(?:this|the) (?:pr|pull request) (?:has|was) been reviewed)\b/i.test(
+      authorReviewBody,
+    )
+  ) {
+    return "Author's explicit GitHub review of the current commit recorded.";
+  }
+
   const body = withoutHtmlComments(String(pullRequest.body ?? ""));
   const section =
     body.match(
