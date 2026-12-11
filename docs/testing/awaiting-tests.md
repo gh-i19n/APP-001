@@ -7,10 +7,11 @@ owner picks the entry. Remove an entry when its test lands.
 
 ## Tests owed
 
-| Area                                 | Behaviour to cover                                   | Why it matters                      |
-| ------------------------------------ | ---------------------------------------------------- | ----------------------------------- |
-| `CompleteStageService`               | Coordination is blocked without an approved baseline | New gate from 4dbb6a23 has no test  |
-| `CoordinationControlHandoverService` | A retry without a baseline throws                    | New guard from 4dbb6a23 has no test |
+| Area                                   | Behaviour to cover                                                                           | Why it matters                                                                            |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `CompleteStageService`                 | Coordination is blocked without an approved baseline                                         | New gate from 4dbb6a23 has no test                                                        |
+| `CoordinationControlHandoverService`   | A retry without a baseline throws                                                            | New guard from 4dbb6a23 has no test                                                       |
+| `scripts/ai-sdlc/policy-hook.test.mjs` | A denied PreToolUse response writes its blocking reason to stderr alongside structured JSON. | Without stderr, Codex reports exit 2 as a hook failure instead of blocking the tool call. |
 
 ## Coverage removed on 2026-11-29
 

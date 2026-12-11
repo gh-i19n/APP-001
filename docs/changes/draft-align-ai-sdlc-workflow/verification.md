@@ -108,7 +108,8 @@ workflows without evidence.
    during bootstrap rather than executing a PR's replacement policy.
 3. Native Codex hook review/trust and intercepted synthetic calls require the
    normal host review interface. No trust bypass or database edit was used.
-   A prior new Codex CLI session discovered the skill; interception was not proved.
+   At this initial report, a new Codex CLI session discovered the skill;
+   interception was not proved. See the dated follow-up below.
 4. Claude CLI/runtime/plugin execution is unavailable locally. Real provider
    evaluations remain unverified. Codex's existing allowed-tool/turn/dollar
    semantics have no proven bounded mapping and therefore do not execute.
@@ -166,3 +167,21 @@ job was skipped, so no human-review gate has passed. GitHub exposed the exact
 check name `AI SDLC review` in that skipped run, but a successful non-draft
 run is still needed before making it a required status. Vercel preview checks
 started automatically on the PR; they are not production deployment evidence.
+
+## Codex hook runtime update, 2026-12-11
+
+- In a fresh local Codex CLI v0.177.1 session, `/hooks` listed the project's
+  `PreToolUse` hook as active and **Trusted**. The CLI updater was needed
+  because the previously installed v0.162.1 did not recognize `/hooks`.
+- In the active Codex desktop host, a harmless synthetic `exec_command`
+  containing the policy probe `false && vercel deploy --prod` was denied by
+  `PreToolUse` before the outer command ran. No deployment command ran.
+- The original adapter emitted the structured denial on stdout and exited 2,
+  which Codex reported as a hook failure because stderr had no blocking
+  reason. The adapter now writes the policy reason to stderr as well. The
+  existing AI-SDLC script suite passes: 47 tests, 0 failures.
+- A follow-up `false && vercel deploy --prod` call in the separate CLI session
+  was allowed and returned exit 1; `false` short-circuited before `vercel`.
+  This does not establish CLI host interception for that command shape.
+  Claude runtime also remains unverified. No hook trust database was edited
+  and no trust bypass was used.
