@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.1.0",
+    "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^5.1.1",
     "@eventorch/typescript-config": "workspace:*",
     "jsdom": "^25.0.1",
