@@ -36,25 +36,8 @@ if none changed. -->
       If ticked, link the data protection impact assessment or the decision
       that none is needed.
 
-## Manual review
-
-<!-- Until the ANTHROPIC_API_KEY secret exists, Claude review is a manual gate:
-review against REVIEW.md (or run /ai-native-sdlc:verify-change and the
-security-reviewer agent), write the findings here, then tick the box. -->
-
-- [ ] I reviewed this change against `REVIEW.md` and recorded the findings below.
-
-Reviewed commit:
-
-Findings:
-
-<!-- A person writes findings and ticks the manual-review box after reviewing.
-Assistant reviewer evidence is supporting evidence, not this attestation. -->
-<!-- Paste the full current head commit after "Reviewed commit:". A new commit
-requires a fresh review. An independent current-commit approval also satisfies
-the local review gate. Never let an assistant fill this attestation for you. -->
-
 ## AI assistance
 
-- [ ] Claude or another assistant wrote part of this change, and I have read
-      and understood all of it.
+Tools used:
+
+AI-authored changes:
