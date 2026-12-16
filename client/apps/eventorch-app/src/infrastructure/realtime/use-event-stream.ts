@@ -3,9 +3,6 @@
 import { deliveryPackagesQueryKeys } from "@/features/delivery-packages/services/query-keys";
 import { procurementQueryKeys } from "@/features/procurement/services/query-keys";
 import { invalidateBudgetData } from "@/features/budgeting/hooks/use-budget";
-import { BASE_URL } from "@/infrastructure/http/httpConfig";
-import { tokenManager } from "@/infrastructure/http/token-manager";
-
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -15,9 +12,8 @@ import { useEffect } from "react";
  * refetches immediately — the payload never rides the stream, only a signal.
  * Existing polling stays as the graceful fallback if the stream drops.
  *
- * EventSource cannot set an Authorization header, so the access token rides
- * the query string; the connection is torn down and reopened on error with a
- * freshly-read token, which also covers token expiry.
+ * A same-origin server route reads the HttpOnly session cookie and forwards
+ * Authorization to the API. EventSource URLs contain no access token.
  */
 export function useEventStream(eventId: string | undefined) {
   const queryClient = useQueryClient();
@@ -106,17 +102,15 @@ export function useEventStream(eventId: string | undefined) {
       invalidateBudgetData(queryClient);
     };
 
-    const connect = async () => {
-      const token = await tokenManager.getAccessToken();
-      if (cancelled || !token) return;
-      const url = `${BASE_URL}/api/v1/events/${eventId}/collaboration/stream?access_token=${encodeURIComponent(token)}`;
+    const connect = () => {
+      if (cancelled) return;
+      const url = `/api/events/${encodeURIComponent(eventId)}/collaboration/stream`;
       source = new EventSource(url);
       source.onmessage = (event) => handle(event.data);
       source.onerror = () => {
         source?.close();
         source = null;
-        // Manual reconnect with a fresh token (EventSource would otherwise
-        // retry the same, possibly-expired, URL).
+        // Reconnect so the server can refresh the cookie-backed session.
         if (!cancelled) retry = setTimeout(connect, 5000);
       };
     };

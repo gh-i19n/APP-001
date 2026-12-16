@@ -96,7 +96,7 @@ export const briefBuilderService = {
   ): Promise<Blob> {
     const response = await fetch(
       `/api/brief-builder/drafts/${id}/export?revision=${revision}&format=${format}`,
-      { cache: "no-store" },
+      { method: "POST", cache: "no-store" },
     );
     if (!response.ok) {
       const error = (await response.json()) as { message?: string };

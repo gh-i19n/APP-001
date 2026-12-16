@@ -299,7 +299,8 @@ public class PlanningIssueAnswerSchemaFactory {
         try {
             return objectMapper.writeValueAsString(schema);
         } catch (Exception exception) {
-            log.error("Unable to serialize planning issue answer schema.", exception);
+            log.error("Unable to serialize planning issue answer schema ({}).",
+                    exception.getClass().getSimpleName());
             throw new IllegalStateException("Unable to build planning issue answer schema.", exception);
         }
     }

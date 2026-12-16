@@ -129,13 +129,12 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
             String content = sendRequest(inputJson, bigIdeaSystemPrompt(), 0.7, 8192);
-            log.info("OpenRouter Big Idea raw response ({} chars): {}",
-                content == null ? 0 : content.length(),
-                content == null ? "null" : content.substring(0, Math.min(500, content.length())));
+            log.info("OpenRouter Big Idea response received ({} chars).",
+                content == null ? 0 : content.length());
             if (content == null || content.isBlank()) return null;
             return parseBigIdea(content);
         } catch (Exception e) {
-            log.warn("OpenRouter Big Idea generation failed: {}", e.getMessage());
+            log.warn("OpenRouter Big Idea generation failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -152,7 +151,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return parseObjectivePriorities(content);
         } catch (Exception e) {
-            log.warn("OpenRouter objective priorities generation failed: {}", e.getMessage());
+            log.warn("OpenRouter objective priorities generation failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -181,7 +180,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return BudgetEstimateAi.parse(content, objectMapper);
         } catch (Exception e) {
-            log.warn("OpenRouter budget estimate failed: {}", e.getMessage());
+            log.warn("OpenRouter budget estimate failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -199,8 +198,8 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return parseBigIdeaSection(content, prompt.sectionKey());
         } catch (Exception e) {
-            log.warn("OpenRouter Big Idea section regeneration failed for section {}: {}",
-                prompt.sectionKey(), e.getMessage());
+            log.warn("OpenRouter Big Idea section regeneration failed: {}",
+                e.getClass().getSimpleName());
             return null;
         }
     }
@@ -301,7 +300,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
                     : "null"
             );
         } catch (Exception e) {
-            log.warn("Failed to build section regeneration user content: {}", e.getMessage());
+            log.warn("Failed to build section regeneration user content: {}", e.getClass().getSimpleName());
             return "{}";
         }
     }
@@ -1378,7 +1377,7 @@ public class OpenRouterCorporateEventGateway implements CorporateEventAIPort {
                     new JsonSchemaSpec(name, true, mapper.readTree(schemaJson)));
             } catch (Exception e) {
                 log.warn("Falling back to plain JSON mode; estimate schema did not parse: {}",
-                    e.getMessage());
+                    e.getClass().getSimpleName());
                 return jsonObject();
             }
         }

@@ -44,7 +44,8 @@ const schema = z
     path: ["budgetMax"],
   });
 
-type FormValues = z.infer<typeof schema>;
+type FormInput = z.input<typeof schema>;
+type FormValues = z.output<typeof schema>;
 
 const EVENT_TYPE_OPTIONS = [
   "Corporate Conference",
@@ -78,7 +79,7 @@ const FACILITY_FIELDS = [
 export function RequirementsStep() {
   const { state, dispatch } = useWizard();
 
-  const form = useForm<FormValues>({
+  const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: state.requirements ?? {
       eventType: state.seedRequirements.eventType ?? "",

@@ -83,7 +83,7 @@ public class AnswerSchemaValidator {
                 default -> validateTextConstraints(key, stringValue, field, errors);
             }
         } catch (Exception e) {
-            log.warn("Answer schema validation error: {}", e.getMessage());
+            log.warn("Answer schema validation failed ({}).", e.getClass().getSimpleName());
             errors.add("Internal schema validation error.");
         }
         return errors;

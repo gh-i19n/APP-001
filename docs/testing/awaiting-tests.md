@@ -7,11 +7,15 @@ owner picks the entry. Remove an entry when its test lands.
 
 ## Tests owed
 
-| Area                                   | Behaviour to cover                                                                           | Why it matters                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `CompleteStageService`                 | Coordination is blocked without an approved baseline                                         | New gate from 4dbb6a23 has no test                                                        |
-| `CoordinationControlHandoverService`   | A retry without a baseline throws                                                            | New guard from 4dbb6a23 has no test                                                       |
-| `scripts/ai-sdlc/policy-hook.test.mjs` | A denied PreToolUse response writes its blocking reason to stderr alongside structured JSON. | Without stderr, Codex reports exit 2 as a hook failure instead of blocking the tool call. |
+| Area                                   | Behaviour to cover                                                                                                                                                                   | Why it matters                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Security remediation                   | Brief export quota changes only on same-origin `POST`; the old `GET` cannot consume quota.                                                                                           | Prevents a cross-site request from exhausting export capacity.                            |
+| Security remediation                   | SSE proxies reject cross-origin browser requests, keep access tokens out of URLs, and forward authorization only in the backend header while preserving event scoping and reconnect. | Protects session credentials and event data after moving EventSource behind the BFF.      |
+| Security remediation                   | Sensitive email, invitation, provider, brief and page content never appears in application logs or responsive-audit process output.                                                  | Prevents personal data, links and untrusted text from entering log storage or CI output.  |
+| Security remediation                   | Responsive audit uses a private unique output directory and never follows/replaces a target file or changes the selected parent directory's permissions.                             | Prevents symlink and predictable temporary-file attacks.                                  |
+| `CompleteStageService`                 | Coordination is blocked without an approved baseline                                                                                                                                 | New gate from 4dbb6a23 has no test                                                        |
+| `CoordinationControlHandoverService`   | A retry without a baseline throws                                                                                                                                                    | New guard from 4dbb6a23 has no test                                                       |
+| `scripts/ai-sdlc/policy-hook.test.mjs` | A denied PreToolUse response writes its blocking reason to stderr alongside structured JSON.                                                                                         | Without stderr, Codex reports exit 2 as a hook failure instead of blocking the tool call. |
 
 ## Coverage removed on 2026-11-29
 

@@ -308,7 +308,7 @@ public class EventProjectionService {
                 default -> false;
             };
         } catch (Exception e) {
-            log.warn("Failed to apply field {} with value {}: {}", fieldPath, value, e.getMessage());
+            log.warn("Failed to apply an extracted event field ({}).", e.getClass().getSimpleName());
             return false;
         }
     }
@@ -610,7 +610,7 @@ public class EventProjectionService {
         try {
             return objectMapper.writeValueAsString(Map.of("serviceCategories", categories));
         } catch (Exception e) {
-            log.warn("Failed to serialize affected objects for field {}", fieldPath);
+            log.warn("Failed to serialize affected objects for an extracted event field.");
             return null;
         }
     }

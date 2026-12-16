@@ -80,7 +80,7 @@ public class PasswordRecoveryService {
             try {
                 emailDeliveryPort.sendHtml(new EmailMessage(user.getEmail(), "Reset your Eventorch password", html));
             } catch (RuntimeException exception) {
-                log.warn("Password recovery email delivery failed for user {}", user.getId(), exception);
+                log.warn("Password recovery email delivery failed ({}).", exception.getClass().getSimpleName());
             }
         });
     }

@@ -11,6 +11,7 @@ import {
 import {
   updateEventSchema,
   type UpdateEventFormData,
+  type UpdateEventFormInput,
 } from "@/features/event-catalog/schemas/event-schema";
 import {
   useOrganizationMembers,
@@ -154,7 +155,7 @@ export function EditEventForm({
   const [validationAttempt, setValidationAttempt] = useState(0);
   const revealInvalidFields = useRef(false);
 
-  const form = useForm<UpdateEventFormData>({
+  const form = useForm<UpdateEventFormInput, unknown, UpdateEventFormData>({
     resolver: zodResolver(updateEventSchema),
     defaultValues: toFormValues(defaults),
   });

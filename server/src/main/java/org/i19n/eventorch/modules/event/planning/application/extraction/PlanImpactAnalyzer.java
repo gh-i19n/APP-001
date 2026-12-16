@@ -38,8 +38,8 @@ public class PlanImpactAnalyzer {
             Object newValue = entry.getValue();
 
             FieldImpactRegistry.FieldImpact impact = fieldImpactRegistry.forField(fieldPath);
-            log.debug("[PlanImpactAnalyzer.analyze] field={} hasImpact={} affectedCategories={}",
-                fieldPath, impact.hasImpact(), impact.affectedCategories());
+            log.debug("[PlanImpactAnalyzer.analyze] hasImpact={} affectedCategories={}",
+                impact.hasImpact(), impact.affectedCategories());
             if (!impact.hasImpact()) continue;
 
             for (ServiceRequirement service : services) {

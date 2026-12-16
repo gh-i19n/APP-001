@@ -11,6 +11,7 @@ import {
 import {
   createEventSchema,
   type CreateEventFormData,
+  type CreateEventFormInput,
 } from "@/features/event-catalog/schemas/event-schema";
 import {
   useCreateEventMutation,
@@ -66,7 +67,7 @@ export function CreateEventForm({
     value: m.id,
   }));
 
-  const form = useForm<CreateEventFormData>({
+  const form = useForm<CreateEventFormInput, unknown, CreateEventFormData>({
     resolver: zodResolver(createEventSchema),
     defaultValues: {
       name: "",
