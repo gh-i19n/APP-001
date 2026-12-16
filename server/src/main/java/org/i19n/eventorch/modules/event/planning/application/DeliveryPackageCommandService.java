@@ -94,7 +94,7 @@ public class DeliveryPackageCommandService {
         this.applicationTime = applicationTime;
     }
 
-    /** Compatibility constructor for focused command tests that do not exercise notifications. */
+    /** Compatibility constructor for callers using the earlier signature without notifications. */
     public DeliveryPackageCommandService(
         CoordinationCommercialPort commercialPort,
         EventCollaborationPort eventPort,

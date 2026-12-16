@@ -88,7 +88,7 @@ public class PackageDeliveryService {
         this.applicationTime = applicationTime;
     }
 
-    /** Compatibility constructor for focused tests using the previous service signature. */
+    /** Compatibility constructor for callers using the previous service signature without application time. */
     public PackageDeliveryService(
         CoordinationCommercialPort commercialPort,
         ProcurementPort procurementPort,

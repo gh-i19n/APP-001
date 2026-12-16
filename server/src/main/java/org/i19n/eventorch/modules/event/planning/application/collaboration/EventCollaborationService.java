@@ -100,8 +100,8 @@ public class EventCollaborationService {
     }
 
     /**
-     * Keeps lightweight unit tests and non-HTTP callers focused on collaboration
-     * behavior; production wiring uses the full policy-aware constructor.
+     * Supports internal non-HTTP callers; production wiring uses the full
+     * policy-aware constructor.
      */
     public EventCollaborationService(
         ConversationPort conversationPort,

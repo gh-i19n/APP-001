@@ -43,10 +43,9 @@ COPY src ./src
 
 # bootJar is Spring Boot's Gradle task that produces a single executable
 # "fat jar" — the compiled app plus all its dependencies bundled inside,
-# runnable directly with `java -jar`. We skip `test` here deliberately:
-# tests already ran in CI (.github/workflows/ci.yml) before this image is
-# ever built; re-running them during the image build would just slow down
-# every build for no new information.
+# runnable directly with `java -jar`. CI compiles the backend application
+# and runs the repository's workflow and evaluation checks; it does not run
+# backend product tests.
 RUN ./gradlew bootJar --no-daemon -x test
 
 # ---------------------------------------------------------------------------
