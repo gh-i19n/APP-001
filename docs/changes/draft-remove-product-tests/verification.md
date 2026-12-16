@@ -19,8 +19,9 @@ repository scripts inventory lists six retained `*.test.mjs` files.
 - `cd server && ./gradlew compileJava` — **passed** (`BUILD SUCCESSFUL`).
 - `pnpm --dir client install --frozen-lockfile` — **passed**; the lockfile was
   current.
-- `pnpm --dir client check` — **passed**; lint, type-check, and production
-  builds all succeeded for the client workspace.
+- `pnpm --dir client lint` — **passed** (11 tasks).
+- `pnpm --dir client typecheck` — **passed** (11 tasks).
+- `pnpm --dir client build` — **passed** (3 tasks).
 - `node --test scripts/ci-health/detect-drift.test.mjs scripts/delivery-metrics/measure-delivery.test.mjs evals/evaluation.test.mjs scripts/ai-sdlc/*.test.mjs`
   — **65 passed, 0 failed**.
 - `node scripts/ai-sdlc/check-changed-format.mjs` — **passed**.
@@ -43,14 +44,20 @@ repository scripts inventory lists six retained `*.test.mjs` files.
 
 ## Scope notes
 
-No product runtime behavior, API, database, or screen was changed. The pre-
-existing local change to `server/gradlew.bat` was preserved without editing.
-Stale comments in the Dockerfile and three compatibility constructors were
-corrected to avoid claiming that deleted tests run or are used. No commit,
-push, pull request, or merge was performed.
+No product runtime behavior, API, database, or screen was changed. Stale
+comments in the Dockerfile and three compatibility constructors were corrected
+to avoid claiming that deleted tests run or are used.
 
-The feature branch is one commit ahead of local `dev`, while `origin/dev` has
-diverged and contains an alternate merge of the earlier AI PR-review cleanup.
-This verification covers the current test-removal worktree diff against
-`HEAD`; reconcile the branch against current `origin/dev` before publishing a
-pull request.
+The owner authorized committing and pushing the feature branch on 2026-12-16.
+The application-test removal is committed as `8c19d093`; the separate
+line-ending normalization for `server/gradlew.bat` is `176333cd`. The feature
+branch was pushed to `origin/codex/remove-product-application-tests`, and the
+local and remote feature refs matched at final readback. No PR, merge, or
+deployment was created.
+
+At final readback before this verification update, local `main` and `dev` each
+matched their remote refs. The feature branch was four commits behind and
+seven commits ahead of `origin/dev`; its history was not rebased because
+conflicts appeared in older AI-SDLC verification and workflow documents. This
+verification update adds one commit. The feature branch has not been merged
+with current `dev`.
