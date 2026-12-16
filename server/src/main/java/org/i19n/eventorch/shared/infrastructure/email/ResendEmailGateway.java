@@ -63,13 +63,12 @@ public class ResendEmailGateway implements EmailDeliveryPort {
                 HttpResponse.BodyHandlers.ofString()
             );
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                log.warn("Resend email delivery failed status={} body={}",
-                    response.statusCode(), abbreviate(response.body()));
+                log.warn("Resend email delivery failed with status {}.", response.statusCode());
                 throw new EmailDeliveryException(
                     "Email provider rejected the message with status " + response.statusCode() + "."
                 );
             }
-            log.info("Email sent via Resend to {} with subject '{}'", message.to(), message.subject());
+            log.info("Email sent via Resend.");
         } catch (IOException exception) {
             throw new EmailDeliveryException("Email provider request failed.", exception);
         } catch (InterruptedException exception) {
@@ -85,11 +84,6 @@ public class ResendEmailGateway implements EmailDeliveryPort {
             || message.html() == null || message.html().isBlank()) {
             throw new EmailDeliveryException("Email message must include recipient, subject, and HTML body.");
         }
-    }
-
-    private String abbreviate(String value) {
-        if (value == null) return "";
-        return value.length() <= 500 ? value : value.substring(0, 500);
     }
 
     private record SendEmailRequest(

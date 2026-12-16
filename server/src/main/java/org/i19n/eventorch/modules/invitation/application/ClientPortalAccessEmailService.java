@@ -35,11 +35,7 @@ public class ClientPortalAccessEmailService {
         }
         String portalUrl = clientPortalUrl + "/client/" + access.getToken();
         if (!emailDeliveryPort.available()) {
-            log.warn(
-                "Client portal email delivery is not configured. Share this portal URL manually with {}: {}",
-                access.getEmail(),
-                portalUrl
-            );
+            log.warn("Client portal email delivery is not configured.");
             return;
         }
         try {
@@ -73,10 +69,8 @@ public class ClientPortalAccessEmailService {
             emailDeliveryPort.sendHtml(new EmailMessage(access.getEmail(), subject, html));
         } catch (Exception e) {
             log.warn(
-                "Failed to send client portal invite to {}: {}. Share this portal URL manually: {}",
-                access.getEmail(),
-                e.getMessage(),
-                portalUrl
+                "Failed to send client portal invite: {}",
+                e.getClass().getSimpleName()
             );
         }
     }

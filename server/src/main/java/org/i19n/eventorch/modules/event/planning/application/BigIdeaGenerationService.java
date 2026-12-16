@@ -113,7 +113,7 @@ public class BigIdeaGenerationService {
         try {
             plan.setBigIdeaJson(objectMapper.writeValueAsString(bigIdea));
         } catch (Exception e) {
-            log.warn("Failed to serialise Big Idea for plan {}: {}", planId, e.getMessage());
+            log.warn("Failed to serialise Big Idea for plan {} ({}).", planId, e.getClass().getSimpleName());
             throw new IllegalStateException("Failed to store Big Idea.", e);
         }
         planRepository.save(plan);
@@ -149,7 +149,8 @@ public class BigIdeaGenerationService {
         try {
             existingJson = objectMapper.writeValueAsString(existing);
         } catch (Exception e) {
-            log.warn("Failed to serialise existing Big Idea for plan {}: {}", planId, e.getMessage());
+            log.warn("Failed to serialise existing Big Idea for plan {} ({}).",
+                planId, e.getClass().getSimpleName());
             existingJson = null;
         }
 
@@ -197,7 +198,8 @@ public class BigIdeaGenerationService {
         try {
             plan.setBigIdeaJson(objectMapper.writeValueAsString(updated));
         } catch (Exception e) {
-            log.warn("Failed to serialise updated Big Idea for plan {}: {}", planId, e.getMessage());
+            log.warn("Failed to serialise updated Big Idea for plan {} ({}).",
+                planId, e.getClass().getSimpleName());
             throw new IllegalStateException("Failed to store updated Big Idea.", e);
         }
         planRepository.save(plan);
@@ -293,7 +295,8 @@ public class BigIdeaGenerationService {
         try {
             return objectMapper.readValue(plan.getBigIdeaJson(), BigIdea.class);
         } catch (Exception e) {
-            log.warn("Failed to deserialise Big Idea for plan {}: {}", planId, e.getMessage());
+            log.warn("Failed to deserialise Big Idea for plan {} ({}).",
+                planId, e.getClass().getSimpleName());
             return null;
         }
     }

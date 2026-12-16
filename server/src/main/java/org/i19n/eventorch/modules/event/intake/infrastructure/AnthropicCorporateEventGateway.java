@@ -129,13 +129,12 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
         try {
             String inputJson = objectMapper.writeValueAsString(prompt);
             String content = sendRequest(inputJson, bigIdeaSystemPrompt(), 0.7, 8192);
-            log.info("Anthropic Big Idea raw response ({} chars): {}",
-                content == null ? 0 : content.length(),
-                content == null ? "null" : content.substring(0, Math.min(500, content.length())));
+            log.info("Anthropic Big Idea response received ({} chars).",
+                content == null ? 0 : content.length());
             if (content == null || content.isBlank()) return null;
             return parseBigIdea(content);
         } catch (Exception e) {
-            log.warn("Anthropic Big Idea generation failed: {}", e.getMessage());
+            log.warn("Anthropic Big Idea generation failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -153,8 +152,8 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return parseBigIdeaSection(content, prompt.sectionKey());
         } catch (Exception e) {
-            log.warn("Anthropic Big Idea section regeneration failed for section {}: {}",
-                prompt.sectionKey(), e.getMessage());
+            log.warn("Anthropic Big Idea section regeneration failed: {}",
+                e.getClass().getSimpleName());
             return null;
         }
     }
@@ -171,7 +170,7 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return parseObjectivePriorities(content);
         } catch (Exception e) {
-            log.warn("Anthropic objective priorities generation failed: {}", e.getMessage());
+            log.warn("Anthropic objective priorities generation failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -188,7 +187,7 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
             if (content == null || content.isBlank()) return null;
             return BudgetEstimateAi.parse(content, objectMapper);
         } catch (Exception e) {
-            log.warn("Anthropic budget estimate failed: {}", e.getMessage());
+            log.warn("Anthropic budget estimate failed: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -277,7 +276,7 @@ public class AnthropicCorporateEventGateway implements CorporateEventAIPort {
                     : "null"
             );
         } catch (Exception e) {
-            log.warn("Failed to build section regeneration user content: {}", e.getMessage());
+            log.warn("Failed to build section regeneration user content: {}", e.getClass().getSimpleName());
             return "{}";
         }
     }

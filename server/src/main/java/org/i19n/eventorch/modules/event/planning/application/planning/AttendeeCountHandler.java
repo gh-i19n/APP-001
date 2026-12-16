@@ -35,7 +35,7 @@ public class AttendeeCountHandler implements ResolutionHandler {
                 );
             }
         } catch (Exception e) {
-            log.warn("Failed to apply attendee count from resolution: {}", e.getMessage());
+            log.warn("Failed to apply attendee count from resolution ({}).", e.getClass().getSimpleName());
         }
         return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
     }

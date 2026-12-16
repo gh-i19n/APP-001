@@ -1,8 +1,5 @@
 "use client";
 
-import { BASE_URL } from "@/infrastructure/http/httpConfig";
-import { tokenManager } from "@/infrastructure/http/token-manager";
-
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -52,11 +49,9 @@ export function useUserNotificationStream(enabled = true) {
       }
     };
 
-    const connect = async () => {
-      const token = await tokenManager.getAccessToken();
-      if (cancelled || !token) return;
-      const url = `${BASE_URL}/api/v1/notifications/stream?access_token=${encodeURIComponent(token)}`;
-      source = new EventSource(url);
+    const connect = () => {
+      if (cancelled) return;
+      source = new EventSource("/api/notifications/stream");
       source.onmessage = (event) => handle(event.data);
       source.onerror = () => {
         source?.close();

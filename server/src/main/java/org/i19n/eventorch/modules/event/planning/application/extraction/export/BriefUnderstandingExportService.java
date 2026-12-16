@@ -227,7 +227,7 @@ public class BriefUnderstandingExportService {
         try {
             return eventService.findEventById(eventId);
         } catch (Exception e) {
-            log.warn("Could not load event {} for export: {}", eventId, e.getMessage());
+            log.warn("Could not load event {} for export ({}).", eventId, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -237,7 +237,7 @@ public class BriefUnderstandingExportService {
             String draftJson = understandingService.getDraftJson(planId);
             return draftJson != null ? objectMapper.readTree(draftJson) : null;
         } catch (Exception e) {
-            log.warn("Could not read understanding draft for export: {}", e.getMessage());
+            log.warn("Could not read understanding draft for export ({}).", e.getClass().getSimpleName());
             return null;
         }
     }

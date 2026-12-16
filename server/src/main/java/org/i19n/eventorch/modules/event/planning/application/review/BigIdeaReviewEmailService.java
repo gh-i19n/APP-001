@@ -37,15 +37,15 @@ public class BigIdeaReviewEmailService {
             String subject = "Blueprint ready for your review — " + eventName;
             String html = buildEmailHtml(clientName, plannerName, eventName, bigIdea, portalUrl);
             emailDeliveryPort.sendHtml(new EmailMessage(clientEmail, subject, html));
-            log.info("Big Idea review email sent to {} for event '{}'", clientEmail, eventName);
+            log.info("Big Idea review email sent.");
         } catch (EmailDeliveryException exception) {
-            log.error("Review email delivery failed: {}", exception.getMessage());
+            log.error("Big Idea review email delivery failed ({}).", exception.getClass().getSimpleName());
             throw new ReviewEmailDeliveryException(
                 "The review email could not be delivered. Please verify RESEND_API_KEY and EMAIL_FROM.",
                 exception
             );
         } catch (Exception e) {
-            log.error("Failed to send Big Idea review email to {}: {}", clientEmail, e.getMessage(), e);
+            log.error("Big Idea review email delivery failed ({}).", e.getClass().getSimpleName());
             throw new ReviewEmailDeliveryException(
                 "The review email could not be delivered. Please try again.",
                 e

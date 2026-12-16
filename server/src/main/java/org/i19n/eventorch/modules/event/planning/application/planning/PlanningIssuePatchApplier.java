@@ -42,7 +42,7 @@ public class PlanningIssuePatchApplier {
                 default -> fail(patch, "Patch operation is not supported for automatic application.");
             };
         } catch (Exception exception) {
-            log.warn("Failed to apply plan patch {}: {}", patch.getId(), exception.getMessage());
+            log.warn("Failed to apply plan patch {} ({}).", patch.getId(), exception.getClass().getSimpleName());
             patch.setFailureReason(exception.getMessage());
             return PlanPatch.PatchStatus.FAILED;
         }

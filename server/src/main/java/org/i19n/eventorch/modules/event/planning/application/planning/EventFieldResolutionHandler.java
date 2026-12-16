@@ -78,8 +78,8 @@ public class EventFieldResolutionHandler implements ResolutionHandler {
                 )
                 : new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
         } catch (Exception exception) {
-            log.warn("Failed to apply event field resolution for {}: {}",
-                issue.getFieldPath(), exception.getMessage());
+            log.warn("Failed to apply event field resolution: {}",
+                exception.getClass().getSimpleName());
             return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
         }
     }

@@ -429,7 +429,7 @@ public class PlanningIssueResolutionService {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (Exception e) {
-            log.warn("Failed to serialize resolution data: {}", e.getMessage());
+            log.warn("Failed to serialize resolution data ({}).", e.getClass().getSimpleName());
             return "{}";
         }
     }

@@ -80,6 +80,7 @@ export const createEventSchema = createEventFieldsSchema.refine(
 );
 
 export type CreateEventFormData = z.infer<typeof createEventSchema>;
+export type CreateEventFormInput = z.input<typeof createEventSchema>;
 
 export const updateEventSchema = createEventFieldsSchema
   .partial()
@@ -92,11 +93,12 @@ export const updateEventSchema = createEventFieldsSchema
   );
 
 export type UpdateEventFormData = z.infer<typeof updateEventSchema>;
+export type UpdateEventFormInput = z.input<typeof updateEventSchema>;
 
 export const quickAddProviderSchema = z.object({
   name: z.string().trim().min(1, "Provider name is required."),
   category: z.enum(PROVIDER_CATEGORY_VALUES, {
-    errorMap: () => ({ message: "Category is required." }),
+    error: "Category is required.",
   }),
   location: z.string().trim().min(1, "Location is required."),
   eventTypes: z

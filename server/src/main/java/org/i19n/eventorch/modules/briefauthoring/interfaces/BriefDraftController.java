@@ -61,7 +61,7 @@ public class BriefDraftController {
     public ResponseEntity<?> dismiss(@RequestHeader("X-Brief-Capability") String capability, @PathVariable UUID id, @PathVariable UUID attemptId) {
         return ResponseEntity.ok(ApiResponse.success(service.dismiss(capability,id,attemptId)));
     }
-    @GetMapping("/{id}/export")
+    @PostMapping("/{id}/export")
     public ResponseEntity<byte[]> export(@RequestHeader("X-Brief-Capability") String capability, @PathVariable UUID id,
                                          @RequestParam int revision, @RequestParam(defaultValue="docx") String format) {
         var document = exports.export(service.exportSnapshot(capability,id,revision),format);

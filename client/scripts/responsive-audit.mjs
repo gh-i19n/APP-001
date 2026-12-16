@@ -1,11 +1,12 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join, parse, resolve, sep } from "node:path";
 
 const chromeBaseUrl = process.env.CHROME_URL ?? "http://127.0.0.1:9222";
 const appBaseUrl = process.env.APP_URL ?? "http://localhost:3003";
 const email = process.env.EVENTORCH_EMAIL;
 const password = process.env.EVENTORCH_PASSWORD;
-const outputDirectory =
-  process.env.AUDIT_OUTPUT ?? "/tmp/eventorch-responsive-audit";
+const configuredOutputDirectory = process.env.AUDIT_OUTPUT;
 const viewportWidth = Number(process.env.AUDIT_WIDTH ?? 390);
 const viewportHeight = Number(process.env.AUDIT_HEIGHT ?? 844);
 const serviceWorkspaceId = process.env.AUDIT_SERVICE_ID;
@@ -24,17 +25,33 @@ class CdpClient {
   async connect() {
     await new Promise((resolve, reject) => {
       this.socket.addEventListener("open", resolve, { once: true });
-      this.socket.addEventListener("error", reject, { once: true });
+      this.socket.addEventListener(
+        "error",
+        () => reject(new Error("Responsive audit browser connection failed.")),
+        { once: true },
+      );
     });
 
     this.socket.addEventListener("message", (event) => {
-      const message = JSON.parse(event.data);
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        for (const pending of this.pending.values()) {
+          pending.reject(
+            new Error("Responsive audit browser response could not be parsed."),
+          );
+        }
+        this.pending.clear();
+        return;
+      }
       if (!message.id) return;
       const pending = this.pending.get(message.id);
       if (!pending) return;
       this.pending.delete(message.id);
-      if (message.error) pending.reject(new Error(message.error.message));
-      else pending.resolve(message.result);
+      if (message.error) {
+        pending.reject(new Error("Responsive audit browser command failed."));
+      } else pending.resolve(message.result);
     });
   }
 
@@ -42,7 +59,12 @@ class CdpClient {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.socket.send(JSON.stringify({ id, method, params }));
+      try {
+        this.socket.send(JSON.stringify({ id, method, params }));
+      } catch {
+        this.pending.delete(id);
+        reject(new Error("Responsive audit browser command failed."));
+      }
     });
   }
 
@@ -62,7 +84,7 @@ async function evaluate(client, expression) {
   });
 
   if (result.exceptionDetails) {
-    throw new Error(result.exceptionDetails.text);
+    throw new Error("Responsive audit page evaluation failed.");
   }
 
   return result.result.value;
@@ -79,7 +101,15 @@ async function capture(client, name) {
     captureBeyondViewport: false,
     fromSurface: true,
   });
-  await writeFile(`${outputDirectory}/${name}.png`, screenshot.data, "base64");
+  try {
+    await writeFile(`${outputDirectory}/${name}.png`, screenshot.data, {
+      encoding: "base64",
+      flag: "wx",
+      mode: 0o600,
+    });
+  } catch {
+    throw new Error("Responsive audit screenshot could not be saved.");
+  }
 }
 
 async function inspectPage(client) {
@@ -148,16 +178,98 @@ async function inspectPage(client) {
   );
 }
 
-await mkdir(outputDirectory, { recursive: true });
+const outputRoot = configuredOutputDirectory
+  ? resolve(configuredOutputDirectory)
+  : tmpdir();
 
-const targets = await fetch(`${chromeBaseUrl}/json/list`).then((response) =>
-  response.json(),
-);
+class AuditOutputError extends Error {}
+
+// Validate each path component before creating the private per-run directory.
+async function ensureSafeOutputRoot(directory) {
+  const { root } = parse(directory);
+  const segments = directory.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+
+  // Reject links, non-directories and locations other users can replace.
+  const assertTrustedDirectory = (stats) => {
+    if (stats.isSymbolicLink()) {
+      throw new AuditOutputError("Audit output path contains a symbolic link.");
+    }
+    if (!stats.isDirectory()) {
+      throw new AuditOutputError(
+        "Audit output path component is not a directory.",
+      );
+    }
+    if (
+      typeof process.getuid === "function" &&
+      stats.uid !== 0 &&
+      stats.uid !== process.getuid()
+    ) {
+      throw new AuditOutputError(
+        "Audit output directory ownership is not trusted.",
+      );
+    }
+    const sharedWrite = stats.mode & 0o022;
+    const sticky = stats.mode & 0o1000;
+    if (sharedWrite && !sticky) {
+      throw new AuditOutputError(
+        "Audit output directory is writable by other users.",
+      );
+    }
+  };
+
+  assertTrustedDirectory(await lstat(current));
+  for (const segment of segments) {
+    const candidate = join(current, segment);
+    try {
+      await lstat(candidate);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      try {
+        await mkdir(candidate, { mode: 0o700 });
+      } catch (mkdirError) {
+        if (mkdirError.code !== "EEXIST") throw mkdirError;
+      }
+    }
+    assertTrustedDirectory(await lstat(candidate));
+    current = candidate;
+  }
+}
+
+let outputDirectory;
+try {
+  await ensureSafeOutputRoot(outputRoot);
+  if (configuredOutputDirectory) {
+    const rootStats = await lstat(outputRoot);
+    if (!rootStats.isDirectory()) {
+      throw new AuditOutputError("AUDIT_OUTPUT must be a directory.");
+    }
+  }
+  outputDirectory = await mkdtemp(
+    join(outputRoot, "eventorch-responsive-audit-"),
+  );
+} catch (error) {
+  if (error instanceof AuditOutputError) throw error;
+  throw new Error("Responsive audit output directory could not be prepared.");
+}
+
+let targets;
+try {
+  const response = await fetch(`${chromeBaseUrl}/json/list`);
+  targets = await response.json();
+} catch {
+  throw new Error("Responsive audit could not read browser targets.");
+}
 const pageTarget = targets.find((target) => target.type === "page");
 if (!pageTarget) throw new Error("No Chrome page target is available.");
 
-const client = new CdpClient(pageTarget.webSocketDebuggerUrl);
-await client.connect();
+let client;
+try {
+  client = new CdpClient(pageTarget.webSocketDebuggerUrl);
+  await client.connect();
+} catch {
+  throw new Error("Responsive audit browser connection failed.");
+}
 await client.send("Page.enable");
 await client.send("Runtime.enable");
 await client.send("Network.enable");
@@ -193,8 +305,7 @@ const loginResult = await evaluate(
     if (!response.ok || !auth) {
       return {
         authenticated: false,
-        status: response.status,
-        message: payload?.message || "Authentication failed"
+        status: response.status
       };
     }
 
@@ -230,9 +341,7 @@ const loginResult = await evaluate(
 );
 
 if (!loginResult.authenticated) {
-  throw new Error(
-    `Login failed with status ${loginResult.status}: ${loginResult.message ?? "session creation failed"}`,
-  );
+  throw new Error(`Login failed with status ${loginResult.status}.`);
 }
 
 await navigate(client, `${appBaseUrl}${loginResult.destination}`);
@@ -241,11 +350,7 @@ await capture(client, "01-after-login");
 
 const authenticatedUrl = await evaluate(client, "location.href");
 if (authenticatedUrl.includes("/login")) {
-  const errorText = await evaluate(
-    client,
-    `document.body.innerText.slice(0, 1200)`,
-  );
-  throw new Error(`Login did not complete. Page text: ${errorText}`);
+  throw new Error("Login did not complete; the application remained on login.");
 }
 
 await navigate(client, `${appBaseUrl}/events`);
@@ -299,10 +404,24 @@ for (const [route, name] of routes) {
   report.push({ route, ...(await inspectPage(client)) });
 }
 
-await writeFile(
-  `${outputDirectory}/report.json`,
-  JSON.stringify({ eventHref, report }, null, 2),
-);
+try {
+  await writeFile(
+    `${outputDirectory}/report.json`,
+    JSON.stringify({ eventHref, report }, null, 2),
+    { flag: "wx", mode: 0o600 },
+  );
+} catch {
+  throw new Error("Responsive audit report could not be saved.");
+}
 
-console.log(JSON.stringify({ outputDirectory, eventHref, report }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      outputDirectory: basename(outputDirectory),
+      routesCaptured: report.length,
+    },
+    null,
+    2,
+  ),
+);
 client.close();

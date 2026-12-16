@@ -68,7 +68,7 @@ public class BigIdeaExportService {
         try {
             return objectMapper.readValue(json, BigIdea.class);
         } catch (Exception e) {
-            log.warn("Failed to deserialize BigIdea JSON: {}", e.getMessage());
+            log.warn("Failed to deserialize BigIdea JSON ({}).", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -78,7 +78,7 @@ public class BigIdeaExportService {
         try {
             return eventService.findEventById(eventId);
         } catch (Exception e) {
-            log.warn("Could not load event {} for export: {}", eventId, e.getMessage());
+            log.warn("Could not load event {} for export ({}).", eventId, e.getClass().getSimpleName());
             return null;
         }
     }

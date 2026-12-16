@@ -46,11 +46,7 @@ public class ApprovalRequestEmailService {
         }
         String portalUrl = clientPortalUrl + "/client/" + access.getToken();
         if (!emailDeliveryPort.available()) {
-            log.warn(
-                "Client email delivery is not configured. Share this approval link manually with {}: {}",
-                access.getEmail(),
-                portalUrl
-            );
+            log.warn("Client email delivery is not configured for approval requests.");
             return;
         }
         try {
@@ -87,13 +83,11 @@ public class ApprovalRequestEmailService {
             );
 
             emailDeliveryPort.sendHtml(new EmailMessage(access.getEmail(), subject, html));
-            log.info("Approval request email sent to {} for approval '{}'", access.getEmail(), approval.getTitle());
+            log.info("Approval request email sent.");
         } catch (Exception e) {
             log.warn(
-                "Failed to send approval request email to {}: {}. Share this approval link manually: {}",
-                access.getEmail(),
-                e.getMessage(),
-                portalUrl
+                "Failed to send approval request email: {}",
+                e.getClass().getSimpleName()
             );
         }
     }

@@ -95,15 +95,15 @@ public class BriefUnderstandingAnswerMergeService {
 
             if (answer == null || fieldPath == null || fieldPath.isBlank()) {
                 if (isSubstantiveAndNotFalse(resolved.getAnswerJson())) {
-                    log.warn("Skipping merge for issue {}: {} has no parseable answer or fieldPath",
-                            resolved.getId(), question);
+                    log.warn("Skipping merge for issue {}: answer or field path is missing or unparseable",
+                            resolved.getId());
                 }
                 iterator.remove();
                 continue;
             }
 
             if (!isValidFieldPath(fieldPath)) {
-                log.warn("Rejected unsafe fieldPath '{}' for issue {}", fieldPath, resolved.getId());
+                log.warn("Rejected unsafe field path for issue {}", resolved.getId());
                 continue;
             }
 
@@ -111,7 +111,7 @@ public class BriefUnderstandingAnswerMergeService {
             trackAudienceMerge(mergedAudienceFields, fieldPath);
             removeContradiction(root, resolved.getQuestion());
             iterator.remove();
-            log.debug("Merged answer for issue {} at path {}", resolved.getId(), fieldPath);
+            log.debug("Merged resolved answer for issue {}", resolved.getId());
         }
 
         for (PlanningIssue issue : resolvedIssues) {
@@ -126,7 +126,7 @@ public class BriefUnderstandingAnswerMergeService {
             applyAnswerToNode(root, fieldPath, answer);
             trackAudienceMerge(mergedAudienceFields, fieldPath);
             removeContradiction(root, issue.getQuestion());
-            log.debug("Merged resolved issue {} at path {}", issue.getId(), fieldPath);
+            log.debug("Merged resolved answer for issue {}", issue.getId());
         }
 
         if (!mergedAudienceFields.isEmpty()) {
@@ -136,7 +136,8 @@ public class BriefUnderstandingAnswerMergeService {
         try {
             return objectMapper.treeToValue(root, CorporateEventNormalization.class);
         } catch (Exception e) {
-            log.error("Failed to produce merged normalization: {}. Returning unmerged.", e.getMessage());
+            log.error("Failed to produce merged normalization. Returning unmerged ({}).",
+                    e.getClass().getSimpleName());
             return normalization;
         }
     }
@@ -166,8 +167,8 @@ public class BriefUnderstandingAnswerMergeService {
             ((ObjectNode) audienceNode).setAll(
                     (ObjectNode) objectMapper.valueToTree(reconciled));
         } catch (Exception exception) {
-            log.warn("Failed to reconcile audience derivations after answer merge: {}",
-                    exception.getMessage());
+            log.warn("Failed to reconcile audience derivations after answer merge ({}).",
+                    exception.getClass().getSimpleName());
         }
     }
 
@@ -182,7 +183,7 @@ public class BriefUnderstandingAnswerMergeService {
                 return node.get("answer");
             return node;
         } catch (Exception e) {
-            log.debug("Could not parse answer JSON: {}", e.getMessage());
+            log.debug("Could not parse answer JSON.");
             return null;
         }
     }

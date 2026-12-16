@@ -201,7 +201,7 @@ public class BriefIngestionService {
             try {
                 plan.setPrimarySubtype(CorporateEventSubtype.valueOf(c.primarySubtype()));
             } catch (IllegalArgumentException e) {
-                log.warn("Unknown primary subtype: {}", c.primarySubtype());
+                log.warn("Brief classification returned an unsupported primary subtype.");
             }
         }
         plan.setSecondarySubtypes(serialize(c.secondarySubtypes()));

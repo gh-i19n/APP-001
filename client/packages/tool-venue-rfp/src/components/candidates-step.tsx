@@ -22,7 +22,8 @@ const schema = z.object({
   contactPhone: z.string(),
 });
 
-type FormValues = z.infer<typeof schema>;
+type FormInput = z.input<typeof schema>;
+type FormValues = z.output<typeof schema>;
 
 // Generates a short random id for a new candidate — good enough for
 // client-side list keys since candidates never leave this wizard's local state.
@@ -48,7 +49,7 @@ export function CandidatesStep() {
   const { state, dispatch } = useWizard();
   const [adding, setAdding] = useState(false);
 
-  const form = useForm<FormValues>({
+  const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: "",

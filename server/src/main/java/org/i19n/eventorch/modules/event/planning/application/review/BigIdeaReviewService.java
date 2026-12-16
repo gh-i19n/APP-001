@@ -220,8 +220,7 @@ public class BigIdeaReviewService {
             } catch (RuntimeException exception) {
                 token.setDeliveryStatus("FAILED");
                 failedRecipients.add(token.getClientEmail());
-                log.warn("Big Idea review delivery failed for plan {} and recipient {}",
-                    token.getPlanId(), token.getId(), exception);
+                log.warn("Big Idea review delivery failed ({}).", exception.getClass().getSimpleName());
             }
             tokenRepository.save(token);
         }

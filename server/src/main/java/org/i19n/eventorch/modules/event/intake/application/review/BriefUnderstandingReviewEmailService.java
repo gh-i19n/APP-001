@@ -37,16 +37,15 @@ public class BriefUnderstandingReviewEmailService {
             emailDeliveryPort.sendHtml(
                 new EmailMessage(clientEmail, subject, buildHtml(clientName, plannerName, eventName, portalUrl))
                                       );
-            log.info("Brief understanding review email sent to {} for event '{}'",
-                clientEmail, eventName);
+            log.info("Brief understanding review email sent.");
         } catch (EmailDeliveryException exception) {
             throw new ReviewEmailDeliveryException(
                 "The review email could not be delivered. Please verify RESEND_API_KEY and EMAIL_FROM.",
                 exception
             );
         } catch (Exception exception) {
-            log.error("Failed to send brief understanding review email to {}: {}",
-                clientEmail, exception.getMessage(), exception);
+            log.error("Brief understanding review email delivery failed ({}).",
+                exception.getClass().getSimpleName());
             throw new ReviewEmailDeliveryException(
                 "The review email could not be delivered. Please try again.",
                 exception

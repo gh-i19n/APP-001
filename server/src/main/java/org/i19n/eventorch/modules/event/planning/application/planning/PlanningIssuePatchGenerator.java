@@ -155,7 +155,7 @@ public class PlanningIssuePatchGenerator {
                 }
             }
         } catch (Exception e) {
-            log.warn("Failed to parse affected objects JSON: {}", e.getMessage());
+            log.warn("Failed to parse affected objects JSON ({}).", e.getClass().getSimpleName());
         }
         return ids;
     }
