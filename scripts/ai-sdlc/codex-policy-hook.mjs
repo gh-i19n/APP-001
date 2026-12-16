@@ -8,7 +8,7 @@ const FIXED_BRANCHES = ["main", "dev", "staging"];
 const PATH_KEYS =
   /^(file_path|notebook_path|path|paths|file|filename|filePath|directory)$/;
 
-/** Emits only a policy reason, never the original command, patch or file content. */
+/** Emits a structured denial and the stderr reason Codex requires for exit code 2. */
 function deny(reason) {
   process.stdout.write(
     JSON.stringify({
@@ -19,6 +19,7 @@ function deny(reason) {
       },
     }) + "\n",
   );
+  process.stderr.write(`${reason}\n`);
   process.exitCode = 2;
 }
 

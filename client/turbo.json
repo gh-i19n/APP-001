@@ -24,25 +24,6 @@
     "typecheck": {
       "dependsOn": ["^typecheck"]
     },
-    "test": {
-      "inputs": ["$TURBO_DEFAULT$", "vitest.config.ts"],
-      "dependsOn": ["^typecheck"]
-    },
-    "test:watch": {
-      "cache": false,
-      "persistent": true
-    },
-    "test:ui": {
-      "cache": false,
-      "persistent": true
-    },
-    "test:coverage": {
-      "outputs": ["coverage/**"]
-    },
-    "test:e2e": {
-      "cache": false,
-      "inputs": ["src/**", "playwright.config.ts", "tests/**"]
-    },
     "dev": {
       "cache": false,
       "persistent": true

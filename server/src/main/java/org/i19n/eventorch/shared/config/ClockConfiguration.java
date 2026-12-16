@@ -10,8 +10,8 @@ import java.time.Clock;
 import java.util.Optional;
 
 /**
- * Exposes a {@link Clock} bean so application services can inject time
- * instead of calling {@code Instant.now()} directly — makes unit tests deterministic.
+ * Exposes a {@link Clock} bean so application services use one consistent
+ * source of time instead of calling {@code Instant.now()} directly.
  */
 @Configuration
 @EnableJpaAuditing(dateTimeProviderRef = "applicationDateTimeProvider")
