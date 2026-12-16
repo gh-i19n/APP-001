@@ -76,9 +76,9 @@ public class PlanningIssueNotificationService {
     private void send(String to, String subject, String html) {
         try {
             emailDeliveryPort.sendHtml(new EmailMessage(to, subject, html));
-            log.info("Notification sent to {}: {}", to, subject);
+            log.info("Planning issue notification sent.");
         } catch (Exception e) {
-            log.warn("Failed to send notification to {}: {}", to, e.getMessage());
+            log.warn("Planning issue notification delivery failed ({}).", e.getClass().getSimpleName());
         }
     }
 

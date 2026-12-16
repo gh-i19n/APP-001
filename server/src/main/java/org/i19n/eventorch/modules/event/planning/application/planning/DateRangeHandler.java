@@ -66,7 +66,7 @@ public class DateRangeHandler implements ResolutionHandler {
                 }
             }
         } catch (Exception e) {
-            log.warn("Failed to apply date from resolution: {}", e.getMessage());
+            log.warn("Failed to apply date from resolution ({}).", e.getClass().getSimpleName());
         }
         return new ResolutionExecutionResult(List.of(), List.of(), List.of(), List.of());
     }

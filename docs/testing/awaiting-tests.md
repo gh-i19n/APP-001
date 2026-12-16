@@ -7,10 +7,15 @@ owner picks the entry. Remove an entry when its test lands.
 
 ## Tests owed
 
-| Area                                 | Behaviour to cover                                   | Why it matters                      |
-| ------------------------------------ | ---------------------------------------------------- | ----------------------------------- |
-| `CompleteStageService`               | Coordination is blocked without an approved baseline | New gate from 4dbb6a23 has no test  |
-| `CoordinationControlHandoverService` | A retry without a baseline throws                    | New guard from 4dbb6a23 has no test |
+| Area                                   | Behaviour to cover                                                                                                                                                                   | Why it matters                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Security remediation                   | Brief export quota changes only on same-origin `POST`; the old `GET` cannot consume quota.                                                                                           | Prevents a cross-site request from exhausting export capacity.                            |
+| Security remediation                   | SSE proxies reject cross-origin browser requests, keep access tokens out of URLs, and forward authorization only in the backend header while preserving event scoping and reconnect. | Protects session credentials and event data after moving EventSource behind the BFF.      |
+| Security remediation                   | Sensitive email, invitation, provider, brief and page content never appears in application logs or responsive-audit process output.                                                  | Prevents personal data, links and untrusted text from entering log storage or CI output.  |
+| Security remediation                   | Responsive audit uses a private unique output directory and never follows/replaces a target file or changes the selected parent directory's permissions.                             | Prevents symlink and predictable temporary-file attacks.                                  |
+| `CompleteStageService`                 | Coordination is blocked without an approved baseline                                                                                                                                 | New gate from 4dbb6a23 has no test                                                        |
+| `CoordinationControlHandoverService`   | A retry without a baseline throws                                                                                                                                                    | New guard from 4dbb6a23 has no test                                                       |
+| `scripts/ai-sdlc/policy-hook.test.mjs` | A denied PreToolUse response writes its blocking reason to stderr alongside structured JSON.                                                                                         | Without stderr, Codex reports exit 2 as a hook failure instead of blocking the tool call. |
 
 ## Coverage removed on 2026-11-29
 
@@ -50,12 +55,22 @@ On 2026-11-29 three frontend test files that failed on `main`
 `vendor-portal`'s rewritten copies of all three under
 `client/apps/eventorch-app/src/features/`, so that coverage was not lost.
 
+## Application test coverage removed on 2026-12-16
+
+At the repository owner's request, all application test suites were removed:
+48 backend Java test files and 22 frontend test files. The test-only backend
+resource configuration, frontend test configuration, support package,
+commands and dependencies were removed too.
+CI still compiles, lints, type-checks and builds the applications. AI-SDLC,
+CI-health and evaluation tests remain in the repository scripts job. Product
+behavior no longer has automated regression coverage.
+
 ## AI SDLC workflow coverage (authorized 2026-12-05)
 
 The owner authorized the AI SDLC workflow regression cases after the
 plain-English explanation. Custom PR review-gate cases were removed on
-2026-12-11 at the owner's request. Other product tests remain outside this
-authorization.
+2026-12-11 at the owner's request. Product application tests were removed on
+2026-12-16. Workflow tests in this section remain active.
 
 | Cases         | Public interface and coverage                                                                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

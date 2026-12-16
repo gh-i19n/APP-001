@@ -575,9 +575,8 @@ public class BudgetEstimateService {
                 line.catalogServiceSlug() == null ? null
                     : optionsBySlug.get(line.catalogServiceSlug());
             if (option == null) {
-                log.info("Estimate line \"{}\" names no catalog service ({}); "
-                    + "moving it to uncatalogued scope for planner resolution.",
-                    line.label(), line.catalogServiceSlug());
+                log.info("Budget estimate line had no matching catalog service; "
+                    + "moving it to uncatalogued scope for planner resolution.");
                 uncatalogued.add(withId(new BudgetEstimateDraft.UncataloguedItem(
                     null, line.label(), line.estimatedAmount(),
                     line.rationale(), line.justifyingSection(),
@@ -749,7 +748,7 @@ public class BudgetEstimateService {
         try {
             return objectMapper.readValue(json, BudgetEstimateDocument.class);
         } catch (Exception e) {
-            log.warn("Failed to deserialise budget estimate: {}", e.getMessage());
+            log.warn("Failed to deserialise budget estimate ({}).", e.getClass().getSimpleName());
             return null;
         }
     }

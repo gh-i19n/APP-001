@@ -65,7 +65,7 @@ public class PackageCommercialService {
         this.applicationTime = applicationTime;
     }
 
-    /** Compatibility constructor for focused tests using the prior signature. */
+    /** Compatibility constructor for callers using the prior signature without application time. */
     public PackageCommercialService(
         CoordinationCommercialPort commercialPort,
         EventCollaborationPort eventPort,

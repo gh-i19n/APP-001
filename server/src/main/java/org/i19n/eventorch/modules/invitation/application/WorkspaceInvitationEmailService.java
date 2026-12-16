@@ -32,11 +32,7 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
     void sendInviteEmail(WorkspaceInvitation invitation, UUID eventId, UUID invitedByUserId) {
         String acceptUrl = appUrl + "/invite/" + invitation.getToken();
         if (!emailDeliveryPort.available()) {
-            log.warn(
-                "Workspace invitation email delivery is not configured. Share this invite URL manually with {}: {}",
-                invitation.getEmail(),
-                acceptUrl
-            );
+            log.warn("Workspace invitation email delivery is not configured.");
             return;
         }
         try {
@@ -57,10 +53,8 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
             emailDeliveryPort.sendHtml(new EmailMessage(invitation.getEmail(), subject, html));
         } catch (Exception e) {
             log.warn(
-                "Failed to send workspace invitation email to {}: {}. Share this invite URL manually: {}",
-                invitation.getEmail(),
-                e.getMessage(),
-                acceptUrl
+                "Failed to send workspace invitation email: {}",
+                e.getClass().getSimpleName()
             );
         }
     }
@@ -77,9 +71,7 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
         }
         String eventName = event.getName() != null ? event.getName() : "an event";
         if (!emailDeliveryPort.available()) {
-            log.warn(
-                "Email delivery is not configured. {} was added to \"{}\" — no notification email sent.",
-                email, eventName);
+            log.warn("Email delivery is not configured; no added-to-event notification was sent.");
             return;
         }
         try {
@@ -116,7 +108,10 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
             );
             emailDeliveryPort.sendHtml(new EmailMessage(email, subject, html));
         } catch (Exception e) {
-            log.warn("Failed to send added-to-event email to {}: {}", email, e.getMessage());
+            log.warn(
+                "Failed to send added-to-event notification: {}",
+                e.getClass().getSimpleName()
+            );
         }
     }
 
@@ -127,9 +122,7 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
         }
         String eventName = event.getName() != null ? event.getName() : "an event";
         if (!emailDeliveryPort.available()) {
-            log.warn(
-                "Email delivery is not configured. {} was removed from \"{}\" — no notification email sent.",
-                email, eventName);
+            log.warn("Email delivery is not configured; no removal notification was sent.");
             return;
         }
         try {
@@ -154,7 +147,10 @@ public class WorkspaceInvitationEmailService implements EventTeamMemberEmailPort
             );
             emailDeliveryPort.sendHtml(new EmailMessage(email, subject, html));
         } catch (Exception e) {
-            log.warn("Failed to send removal email to {}: {}", email, e.getMessage());
+            log.warn(
+                "Failed to send removal notification: {}",
+                e.getClass().getSimpleName()
+            );
         }
     }
 

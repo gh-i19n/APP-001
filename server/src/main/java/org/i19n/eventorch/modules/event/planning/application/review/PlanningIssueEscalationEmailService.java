@@ -42,9 +42,9 @@ public class PlanningIssueEscalationEmailService {
                 plannerName, clientName, eventName, question, answerSummary
             );
             emailDeliveryPort.sendHtml(new EmailMessage(plannerEmail, subject, html));
-            log.info("Planner response notification sent to {} for event '{}'", plannerEmail, eventName);
+            log.info("Planner response notification sent.");
         } catch (Exception e) {
-            log.warn("Failed to send planner response notification to {}: {}", plannerEmail, e.getMessage());
+            log.warn("Planner response notification delivery failed ({}).", e.getClass().getSimpleName());
         }
     }
 
@@ -130,14 +130,14 @@ public class PlanningIssueEscalationEmailService {
             );
 
             emailDeliveryPort.sendHtml(new EmailMessage(clientEmail, subject, html));
-            log.info("Escalation email sent to {} for event '{}'", clientEmail, eventName);
+            log.info("Planning issue escalation email sent.");
         } catch (EmailDeliveryException e) {
-            log.error("Escalation email delivery failed: {}", e.getMessage());
+            log.error("Planning issue escalation email delivery failed ({}).", e.getClass().getSimpleName());
             throw new ReviewEmailDeliveryException(
                 "The escalation email could not be delivered. Please verify RESEND_API_KEY and EMAIL_FROM.", e
             );
         } catch (Exception e) {
-            log.error("Failed to send escalation email to {}: {}", clientEmail, e.getMessage(), e);
+            log.error("Planning issue escalation email delivery failed ({}).", e.getClass().getSimpleName());
             throw new ReviewEmailDeliveryException(
                 "The escalation email could not be delivered. Please try again.", e
             );

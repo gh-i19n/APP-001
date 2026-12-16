@@ -165,11 +165,7 @@ public class PackageWorkflowNotificationService {
                 html
             ));
         } catch (Exception exception) {
-            log.warn(
-                "Failed to send package assignment email to {}: {}",
-                packageLead.getEmail(),
-                exception.getMessage()
-            );
+            log.warn("Package assignment email delivery failed ({}).", exception.getClass().getSimpleName());
         }
     }
 }

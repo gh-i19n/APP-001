@@ -34,7 +34,6 @@ The planner separates authentication, onboarding, invitations, organisation, eve
 | `@eventorch/tool-venue-rfp`    | Venue RFP tool implementation                                                           |
 | `@eventorch/eslint-config`     | Shared lint and architecture import rules                                               |
 | `@eventorch/typescript-config` | Strict compiler presets                                                                 |
-| `@eventorch/test-utils`        | Existing Vitest setup and utilities                                                     |
 
 Applications never import another application's source. A shared package never imports an application. Import through package exports and declare workspace dependencies in the consuming package.
 

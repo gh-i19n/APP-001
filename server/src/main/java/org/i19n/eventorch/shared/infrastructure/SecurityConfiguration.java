@@ -47,6 +47,12 @@ public class SecurityConfiguration {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         return http
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
+            // This API does not authenticate from cookies or HTTP sessions.
+            // Protected application calls use explicit bearer headers; public
+            // routes use their capability credentials. Cookie-backed browser
+            // flows stay on the same-origin Next BFF, which checks Origin and
+            // Fetch Metadata before forwarding. Do not add cookie authentication
+            // here without enabling CSRF.
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(sessionManagement ->
                 sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -69,10 +75,7 @@ public class SecurityConfiguration {
                     if (shouldIgnoreBearerToken(request.getMethod(), request.getRequestURI())) {
                         return null;
                     }
-                    // EventSource (SSE) cannot set an Authorization header, so
-                    // the token also arrives as ?access_token= on the stream.
                     DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
-                    resolver.setAllowUriQueryParameter(true);
                     return resolver.resolve(request);
                 })
                 .jwt(jwtConfigurer -> jwtConfigurer.decoder(jwtDecoder()))

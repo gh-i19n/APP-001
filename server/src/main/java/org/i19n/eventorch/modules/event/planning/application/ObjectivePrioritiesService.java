@@ -49,7 +49,8 @@ public class ObjectivePrioritiesService {
         try {
             norm = briefUnderstandingService.confirmedNormalization(planId).orElse(null);
         } catch (IllegalStateException e) {
-            log.warn("Skipping objective priorities draft for plan {}: {}", planId, e.getMessage());
+            log.warn("Skipping objective priorities draft for plan {} ({}).",
+                planId, e.getClass().getSimpleName());
             return;
         }
         if (norm == null || norm.objectives() == null) {

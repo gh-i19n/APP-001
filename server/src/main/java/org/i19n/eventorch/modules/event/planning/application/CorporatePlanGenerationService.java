@@ -795,7 +795,7 @@ public class CorporatePlanGenerationService {
                 case "constraints" -> sr.setConstraintsJson(serialize(entry.getValue()));
                 case "assignedTeamMemberId" -> sr.setAssignedTeamMemberId(
                         entry.getValue() == null ? null : UUID.fromString(entry.getValue().toString()));
-                default -> log.warn("Unknown service requirement field: {}", entry.getKey());
+                default -> log.warn("Unknown service requirement field in generated output.");
             }
         }
 
@@ -903,7 +903,7 @@ public class CorporatePlanGenerationService {
                 T enumValue = Enum.valueOf(enumType, s.trim().toUpperCase());
                 setter.accept(enumValue);
             } catch (IllegalArgumentException e) {
-                log.warn("Invalid enum value {} for {}", s, enumType.getSimpleName());
+                log.warn("Invalid enum value for {}.", enumType.getSimpleName());
             }
         }
     }
@@ -2438,7 +2438,7 @@ public class CorporatePlanGenerationService {
         try {
             return objectMapper.readValue(bigIdeaJson, BigIdea.class);
         } catch (Exception e) {
-            log.debug("Could not parse Big Idea JSON: {}", e.getMessage());
+            log.debug("Could not parse Big Idea JSON: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -2568,7 +2568,9 @@ public class CorporatePlanGenerationService {
         try {
             return Optional.of(objectMapper.readValue(json, PlanningPlanGeneration.class));
         } catch (Exception e) {
-            log.warn("Stored Coordination proposal could not be read; it will be regenerated.", e);
+            log.warn(
+                    "Stored Coordination proposal could not be read ({}); it will be regenerated.",
+                    e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

@@ -209,6 +209,8 @@ public class EventPermissions {
         String action
     ) {
         UUID eventId = resolveEventId(idOrSlug);
+        // Missing or invalid route identifiers deny access before any role or
+        // package lookup; they never bypass the authorization checks below.
         if (eventId == null || packageId == null) return false;
         UUID userId = tenantContext.getUserId();
         if (userId == null || !can(eventId, EventPermission.READ.name())) return false;
@@ -216,7 +218,7 @@ public class EventPermissions {
         EventAuthorizationAction requested;
         try {
             requested = EventAuthorizationAction.valueOf(action);
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException | NullPointerException exception) {
             return false;
         }
 

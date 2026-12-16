@@ -217,13 +217,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
-        log.error("Data integrity violation", exception);
+        log.error("Data integrity violation ({}).", exception.getClass().getSimpleName());
         return error(HttpStatus.CONFLICT, "This record conflicts with existing data. Check for duplicates.", null);
     }
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleGenericException(RuntimeException exception) {
-        log.error("Unhandled exception", exception);
+        log.error("Unhandled exception ({}).", exception.getClass().getSimpleName());
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", null);
     }
 
