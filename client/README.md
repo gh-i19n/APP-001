@@ -16,13 +16,12 @@ The apps use ports 3003, 3004 and 3008 respectively. `pnpm dev` runs all app dev
 ```sh
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
 pnpm check-format
 pnpm check
 ```
 
-`pnpm check` runs lint, type checking, existing tests and production builds. A passing command only establishes the checks it actually executes. The existing `test:e2e` script reports that no end-to-end suite is configured; it is not browser evidence. New/changed packages must declare their own relevant check scripts so Turbo includes them.
+`pnpm check` runs lint, type checking and production builds. It does not check product behavior. New or changed packages must declare their own relevant check scripts so Turbo includes them.
 
 All applications use `src/app` for routes and `src/features` for owned workflows. Runtime providers, session adapters, HTTP transport and realtime setup live under `src/infrastructure`. Applications import shared code through declared workspace package exports, never through another application's source.
 

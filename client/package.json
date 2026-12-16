@@ -8,11 +8,6 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
-    "test": "turbo test",
-    "test:watch": "turbo test:watch",
-    "test:ui": "turbo test:ui",
-    "test:coverage": "turbo test:coverage",
-    "test:e2e": "echo 'No E2E tests configured yet — configure Playwright per app and add test:e2e script'",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "changeset": "changeset",
     "changeset:version": "changeset version",
@@ -21,7 +16,7 @@
     "rename": "node --import tsx/esm scripts/rename.ts",
     "clean": "turbo clean && rm -rf node_modules .turbo",
     "check-format": "prettier --check \"apps/**/*.{ts,tsx,js,json,css}\" \"packages/**/*.{ts,tsx,js,json,css}\"",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm build"
   },
   "devDependencies": {
     "@changesets/cli": "^2.27.8",

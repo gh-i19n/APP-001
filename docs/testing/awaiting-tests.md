@@ -51,12 +51,22 @@ On 2026-11-29 three frontend test files that failed on `main`
 `vendor-portal`'s rewritten copies of all three under
 `client/apps/eventorch-app/src/features/`, so that coverage was not lost.
 
+## Application test coverage removed on 2026-12-16
+
+At the repository owner's request, all application test suites were removed:
+48 backend Java test files and 22 frontend test files. The test-only backend
+resource configuration, frontend test configuration, support package,
+commands and dependencies were removed too.
+CI still compiles, lints, type-checks and builds the applications. AI-SDLC,
+CI-health and evaluation tests remain in the repository scripts job. Product
+behavior no longer has automated regression coverage.
+
 ## AI SDLC workflow coverage (authorized 2026-12-05)
 
 The owner authorized the AI SDLC workflow regression cases after the
 plain-English explanation. Custom PR review-gate cases were removed on
-2026-12-11 at the owner's request. Other product tests remain outside this
-authorization.
+2026-12-11 at the owner's request. Product application tests were removed on
+2026-12-16. Workflow tests in this section remain active.
 
 | Cases         | Public interface and coverage                                                                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
