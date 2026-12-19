@@ -67,7 +67,7 @@ function acceptedRecord(directory, name) {
   const evidence = acceptance.match(/^Evidence:\s*(.+)$/m)?.[1]?.trim();
   if (
     !actor ||
-    /\b(assistant|claude|codex|agent|verifier|security-reviewer)\b/i.test(
+    /\b(ai|assistant|automated|bot|codex|claude|agent|model|verifier|security-reviewer)\b/i.test(
       actor,
     ) ||
     !date ||

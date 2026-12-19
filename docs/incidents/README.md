@@ -5,12 +5,12 @@ and repeated review findings. Read these before diagnosing a failure: the
 same cause often returns.
 
 - Name each review `<yyyy-mm-dd>-<short-name>.md`, dated when the incident
-  started. Write it with `/ai-native-sdlc:review-incident`.
+  started. Write it with `$review-incident`.
 - Open a GitHub issue labelled `incident` for every production incident. The
   delivery metrics use these issues to measure change fail rate and recovery
   time.
-- Every review ends with what will catch the problem next time: a test, an
-  eval in `evals/tasks/`, a line in `CLAUDE.md`, a rule in `REVIEW.md` or a
+- Every review ends with what will catch the problem next time: an authorized
+  test, an eval in `evals/tasks/`, an instruction in `AGENTS.md`, a rule in `REVIEW.md` or a
   lint rule.
 - A personal data breach must be reported to the Nigeria Data Protection
   Commission within 72 hours of discovery. Start that report, and contain the

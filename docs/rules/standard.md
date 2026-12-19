@@ -6,9 +6,9 @@
 
 ## Authority, product goal & deprecated material
 
-1. **Read the highest-authority instruction file first.** `CLAUDE.md` /
-   `AGENTS.md` (or the equivalent) is the highest-authority repository
-   instruction for planning, implementation, review, refactor, and
+1. **Read the highest-authority instruction file first.** `AGENTS.md` (or its
+   equivalent) is the highest-authority repository instruction for planning,
+   implementation, review, refactor, and
    documentation.
 
 2. **Canonical product goal.** Every implementation must move the product
@@ -130,7 +130,7 @@ LLM or agent is driving.
 
 6. **Commit in logical, reviewable units.** One logical change per commit.
    Format: `type(scope): imperative summary`, blank line, body explaining
-   *why*. Split multi-part work into the sequence of commits a reviewer could
+   _why_. Split multi-part work into the sequence of commits a reviewer could
    approve independently. Never bundle unrelated changes into one commit, and
    never commit files you didn't intentionally change (check status/diff
    before staging).
@@ -149,10 +149,10 @@ LLM or agent is driving.
    Explicitly state what's out of scope.
 
 10. **Update state after each meaningful chunk.** Current-feature and
-   last-output state files must reflect reality so the next session doesn't
-   have to re-derive context. If a decision supersedes something in the
-   decisions file, record the supersession — don't leave both as live,
-   conflicting guidance.
+    last-output state files must reflect reality so the next session doesn't
+    have to re-derive context. If a decision supersedes something in the
+    decisions file, record the supersession — don't leave both as live,
+    conflicting guidance.
 
 11. **Keep `docs/` honest.** It is committed, linkable documentation, not a
     one-time audit snapshot. Treat a stale claim in it the same as a failing
