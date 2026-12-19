@@ -8,7 +8,7 @@ adds a dependency or vendor, or touches personal data.
 - File names are `ADR-NNN-short-title.md`, numbered in order. Take the next
   unused number (gaps are numbers reserved or abandoned on other branches).
 - New records use the [MADR 4.0](https://adr.github.io/madr/) sections in
-  [`template.md`](template.md). Write them with `/ai-native-sdlc:write-adr`.
+  [`template.md`](template.md). Write them with `$write-adr`.
 - A record is accepted when its pull request merges. Never rewrite an
   accepted record; supersede it with a new one and link both ways.
 
@@ -48,4 +48,5 @@ adds a dependency or vendor, or touches personal data.
 | [ADR-034 Evidence-backed preparation handoffs](ADR-034-evidence-backed-preparation-handoffs.md)                            | Accepted       |
 | [ADR-037 Grounded dependency proposals and explicit review outcomes](ADR-037-grounded-dependency-review-results.md)        | Implemented    |
 | [ADR-038 Adopt the AI-native delivery lifecycle and retire ai-sdlc gates](ADR-038-adopt-ai-native-delivery-lifecycle.md)   | Proposed       |
-| [ADR-039 Generic AI SDLC tool adapters](ADR-039-generic-ai-sdlc-tool-adapters.md)                                          | Accepted       |
+| [ADR-039 Generic AI SDLC tool adapters](ADR-039-generic-ai-sdlc-tool-adapters.md)                                          | Superseded     |
+| [ADR-040 Codex-native AI SDLC](ADR-040-codex-native-ai-sdlc.md)                                                            | Proposed       |

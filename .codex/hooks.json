@@ -3,13 +3,26 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "*",
+        "matcher": ".*",
         "hooks": [
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/scripts/ai-sdlc/codex-policy-hook.mjs\"",
             "timeout": 15,
             "statusMessage": "Checking AI SDLC policy"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/ai-sdlc/codex-format-hook.mjs\"",
+            "timeout": 120,
+            "statusMessage": "Formatting edited frontend file"
           }
         ]
       }

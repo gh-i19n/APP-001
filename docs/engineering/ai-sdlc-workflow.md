@@ -1,116 +1,96 @@
-# Generic AI SDLC workflow
+# AI SDLC workflow
 
-Eventorch uses Plan → Design → Build → Test → Deploy → Maintain. This process
-is shared by Claude, Codex and people working in the repository.
+Eventorch follows six delivery stages. Codex and the repository owner use the
+same change records, acceptance gates and engineering rules. Start in Codex
+with `$ai-sdlc`, or ask in ordinary language. The repository skills are in
+`.agents/skills/`.
 
-## Start or resume
+## The six stages
 
-1. Read `AGENTS.md`, `CLAUDE.md` and the current change folder.
-2. Continue from the last accepted stage. Record human acceptance with its
-   source and date; an assistant cannot supply acceptance.
-3. Claude uses the `ai-native-sdlc` plugin. Codex reads
-   `.agents/skills/ai-sdlc/SKILL.md` and the procedure for the current task.
-4. Follow the accepted plan. New tests require explicit owner authorization.
-5. Run relevant checks and report their actual results.
+| Stage        | Work and evidence                                                                                                                                                                                                                                        | Gate                                                                                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Plan**     | `$write-intent` creates `docs/changes/<issue>-<slug>/intent.md`, describing the problem, outcome, users and scope.                                                                                                                                       | Product owner accepts the intent.                                                                                     |
+| **Design**   | `$write-spec` records expected behavior, states, data/API effects, accessibility and security/privacy concerns.                                                                                                                                          | Lead developer accepts the specification and resolves concerns.                                                       |
+| **Build**    | `$write-plan` lists files, sequence, risks and checks. Run `node scripts/ai-sdlc/check-change.mjs --record <folder> --stage build` before a substantial implementation.                                                                                  | Developer accepts the plan before code is written. Update the plan if implementation departs from it.                 |
+| **Test**     | `$verify-change` runs required checks and gathers evidence. Request a fresh read-only verifier and a separate security review where the change requires them. Record missing tests in `docs/testing/awaiting-tests.md` unless the owner authorizes them. | The evidence supports review; an assistant cannot accept a human gate.                                                |
+| **Deploy**   | Prepare a clear summary and verification evidence for the owner. Feature PRs target `dev`; a release PR goes from `dev` to `main` and uses `$prepare-release`.                                                                                           | The repository owner creates, reviews and merges PRs. No automated PR authoring or AI review gate is configured here. |
+| **Maintain** | `$review-incident` records what happened, impact, evidence, contributing conditions and follow-up actions. CI health alerts are deterministic and reviewed by a person.                                                                                  | The developer on duty owns incident follow-up.                                                                        |
 
-Small fixes may start at Build under the documented exception. Feature PRs
-target `dev`; releases go from `dev` to `main`. The repository owner creates,
-reviews and merges PRs. Assistants can prepare evidence and review findings,
-but never represent them as the owner's review or merge on the owner's behalf.
+Small fixes such as a typo, one-file bug fix or dependency update may start at
+Build without a change record, as allowed in `AGENTS.md`. Do not use this
+exception to skip acceptance for substantial work.
 
-## Stage evidence
+## Use the Codex skills
 
-| Stage    | Evidence                                                             | Human decision                                         |
-| -------- | -------------------------------------------------------------------- | ------------------------------------------------------ |
-| Plan     | Intent in `docs/changes/<issue>-<slug>/intent.md`                    | Product owner accepts the outcome.                     |
-| Design   | `spec.md` with named concerns                                        | Lead developer accepts the design.                     |
-| Build    | Accepted `plan.md` and implementation                                | Developer follows or updates the plan.                 |
-| Test     | Relevant check results, screenshots when applicable, review evidence | A person reviews the evidence and accepts their gates. |
-| Deploy   | Owner-created feature or release PR                                  | Owner reviews and decides whether to merge.            |
-| Maintain | Incident review in `docs/incidents/`                                 | Developer on duty triages follow-up work.              |
+The main entry is `$ai-sdlc`. Use a direct skill when the needed step is
+already clear:
 
-A draft or passing check is not human acceptance. If scope changes, update the
-accepted plan before proceeding. Small-fix and test-authorization rules in
-`AGENTS.md` still apply.
+- `$write-intent`, `$write-spec`, `$write-plan`
+- `$write-adr`, `$verify-change`, `$open-pull-request`
+- `$prepare-release`, `$review-incident`
 
-## Codex hook trust and coverage
+Each skill includes its procedure and links to a single template. Existing
+accepted change records are resumed without asking for the same acceptance
+again. The checker validates that required records are present and marked
+accepted; it cannot authenticate the person who accepted them.
 
-The native configuration is `.codex/hooks.json`. Review its handler and the
-vendored source before trusting it. In a fresh local Codex session use
-`/hooks`, or the desktop hook-review interface, to trust the current
-configuration. After changes, repeat that review. Do not edit the trust
-database or use a bypass flag. A session started before a configuration
-change does not prove the new hook is active.
+## Local hooks
 
-The adapter handles supported local tool payloads such as shell commands,
-native patch targets, explicit file paths and direct protected-branch
-operations. It adds application credential-file exclusion, symlink resolution
-for explicit paths, malformed-input denial and nonempty interactive-input
-denial. Unknown payloads, arbitrary programs, shell aliases, API variants,
-interactive sessions, hosted tools and hook host failures are not fully
-covered. Keep OS permissions, credential limits, server checks and remote
-branch protection. Never describe the hooks as a complete security boundary.
+`.codex/hooks.json` registers two local hooks:
 
-Use synthetic fixtures and harmless blocked-command strings when checking
-interception. Direct adapter invocation proves a policy response, not that a
-host intercepted the call.
+- **PreToolUse** checks supported Codex file and command payloads for
+  credential paths, protected branch pushes, merge commands and production
+  deploy commands.
+- **PostToolUse** runs Prettier on supported frontend files changed through
+  `apply_patch`, `Edit` or `Write` tools.
 
-## GitHub controls
+Codex only runs project hooks after the owner reviews and trusts the current
+hook definitions. In Codex CLI, use `/hooks` to inspect and trust them. If a
+hook changes, review its new definition again. The policy and formatter
+handler tests exercise the scripts directly; they do not prove that the active
+Codex session loaded or trusted the hooks.
 
-Live readback on 2026-12-11 confirms `Protect dev` and `Protect main` remain
-active. Both keep the pull request requirement, `verify` and `Dependency
-review` checks, CodeQL scanning, branch deletion protection and force-push
-protection. Neither requires an approving review, code-owner approval, stale
-review dismissal, last-push approval, review-thread resolution or an AI review
-status check. The repository owner can create, review and merge their own PRs.
+These handlers are local guardrails. The policy parser is not a shell
+sandbox, hooks may be disabled or fail, and they do not replace server-side
+authorization, CI, or GitHub controls. Do not treat a local hook as proof that
+a push, review or deployment is protected remotely.
 
-The AI SDLC PR App, its workflow and helper have been removed. The `Claude`
-PR-comment workflow and `Claude review` workflow are disabled; Claude will no
-longer run from PR review comments or push fixes to PR branches. The
-`ai-sdlc-pr` Actions environment has been deleted. Developer Settings now
-shows no GitHub Apps. No App key was stored as an Actions secret. Ordinary CI,
-Dependency review, CodeQL and Agent eval workflows remain in place.
+## CI and optional evaluations
 
-This removes the custom review blocker. It does not make unrelated formatter,
-application, security or CI failures pass; report their actual results and fix
-them through the same six-stage process.
+GitHub Actions runs the deterministic repository checks, ordinary application
+build and lint checks, dependency review, CodeQL and release workflow. The
+workflow setup does not install a coding-agent plugin, run a model evaluation,
+or require a provider API key. CI health alerting uses arithmetic over workflow
+results and opens or updates an issue for a person to review.
 
-## Checks and evaluations
+Optional model-based behavior evaluations are manual and local. Read
+[`evals/README.md`](../../evals/README.md) first. They use Codex CLI in a
+temporary clone with a per-task read-only or workspace-write sandbox, disabled
+hooks and MCP tools, and a 15-minute timeout. A Codex account is used for
+authentication; account charges may apply. The runner cannot enforce a
+per-task spending cap. Evaluation results are not a substitute for repository
+CI or product-level regression checks.
 
-Run the AI SDLC checks with:
+## Change gates and verification commands
+
+The accepted `intent.md`, `spec.md` and `plan.md` must be separate and remain
+the source of truth for substantial work. Before implementation, verify the
+record:
 
 ```sh
-node --test scripts/ai-sdlc/*.test.mjs
-```
-
-The tests use synthetic records and executable doubles; they do not prove
-native hook interception, real provider execution or live GitHub enforcement.
-
-Validate recorded prerequisites before advancing:
-
-```sh
-node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage design
-node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage plan
 node scripts/ai-sdlc/check-change.mjs --record docs/changes/<issue>-<slug> --stage build
 ```
 
-The checker validates record shape, not identity or truth of human claims. Use
-`node scripts/ai-sdlc/check-changed-format.mjs` for changed supported files.
-The regular backend, frontend and repository-script gates remain in CI. Do not
-call an unrun or failed check successful.
+Run workflow checks and changed-file formatting with the commands in
+[`development-guide.md`](development-guide.md). Report which commands ran,
+their actual results, and any hook trust or live application behavior that
+could not be verified. Do not call an unrun or failed check successful.
 
-Read `evals/README.md` before running provider tasks. The runner uses committed
-source in disposable local clones and does not reset this checkout. Clone
-isolation is not a sandbox. Never copy application environment files or bypass
-hook trust. Codex evaluation remains unverified until its task limits are
-shown to match the Claude path.
+## Related decisions
 
-## Maintenance
-
-Procedure provenance is in `.agents/skills/ai-sdlc/references/source.md` and
-policy provenance is in `scripts/ai-sdlc/vendor/source.json`. Review upstream
-diffs, update pins and licenses deliberately, and repeat relevant checks,
-trust review and evaluations. If a guardrail blocks legitimate work, record
-the tool shape without secret content and fix the narrow handler through the
-normal workflow. Incident reviews feed the next intent through the same six
-stages.
+- [ADR-039](../adrs/ADR-039-generic-ai-sdlc-tool-adapters.md) records the
+  earlier multi-tool setup and is superseded by proposed ADR-040.
+- [ADR-040](../adrs/ADR-040-codex-native-ai-sdlc.md) records the Codex-native
+  direction.
+- The [2026-12-05 alignment audit](ai-sdlc-alignment-audit-2026-12-05.md) is
+  historical evidence of the repository before this setup was changed.

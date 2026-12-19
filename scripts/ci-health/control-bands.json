@@ -12,7 +12,7 @@
   "tiers": {
     "0": "Within the usual range. Nothing to do.",
     "1": "Above one standard deviation. Logged in the workflow summary only.",
-    "2": "A sustained rise. The ci-health issue is opened or updated and Claude adds a read-only diagnosis.",
+    "2": "A sustained rise. A ci-health issue is opened or updated for owner review.",
     "3": "Above three standard deviations. Treat as urgent: fix forward or revert through a pull request."
   }
 }

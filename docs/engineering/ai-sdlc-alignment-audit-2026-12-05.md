@@ -1,3 +1,7 @@
+> **Historical audit:** This describes the repository setup observed on
+> 2026-12-05. Its tool configuration findings were superseded by the
+> Codex-native workflow change; its original sources and evidence are retained.
+
 # Eventorch AI SDLC alignment audit
 
 Date: 2026-12-05. Result: partially adopted, not fully enforced.

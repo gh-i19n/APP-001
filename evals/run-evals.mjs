@@ -1,10 +1,8 @@
-// Runs existing eval tasks in disposable clones. The owner's checkout is never reset.
-// Default provider remains Claude; unsupported Codex limits fail explicitly.
+// Run manual Codex evaluations in disposable local clones. Never resets this checkout.
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
-  copyFileSync,
-  existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -17,23 +15,104 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readCommandLineOptions } from "../scripts/command-line-options.mjs";
-import { judgeReply, summariseResults, validateTask } from "./evaluation.mjs";
+import {
+  judgeReply,
+  runTaskCheck,
+  summariseResults,
+  validateTask,
+} from "./evaluation.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TIMEOUT = 15 * 60 * 1000;
+const MINIMUM_PERMISSION_PROFILE_VERSION = [0, 138, 0];
+const CODEX_ENVIRONMENT = [
+  "PATH",
+  "HOME",
+  "CODEX_HOME",
+  "XDG_CONFIG_HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+  "NO_COLOR",
+  "FORCE_COLOR",
+  "USER",
+  "LOGNAME",
+];
+const CODEX_ISOLATION_ARGS = [
+  "--ephemeral",
+  "--ignore-user-config",
+  "--disable",
+  "hooks",
+  "--disable",
+  "apps",
+  "--disable",
+  "web_search",
+  "--disable",
+  "multi_agent",
+  "--config",
+  'approval_policy="never"',
+  "--config",
+  "mcp_servers={}",
+];
 
-/** Executes an argument array without shell expansion and bounds captured output. */
-function execute(command, args, cwd, input) {
+/** Executes argument arrays without shell expansion and within a fixed timeout. */
+function execute(command, args, cwd, input, env = isolatedEnvironment()) {
   return spawnSync(command, args, {
     cwd,
     input,
     encoding: "utf8",
     timeout: TIMEOUT,
     maxBuffer: 16 * 1024 * 1024,
+    ...(env ? { env } : {}),
   });
 }
 
-/** Rejects traversal and symlink escapes when staging fixtures and hidden checks. */
+/** Keeps credentials and unrelated caller variables out of child processes. */
+function isolatedEnvironment() {
+  return Object.fromEntries(
+    CODEX_ENVIRONMENT.filter((name) => process.env[name] !== undefined).map(
+      (name) => [name, process.env[name]],
+    ),
+  );
+}
+
+function supportsRestrictedPermissionProfiles(versionText) {
+  const match = String(versionText).match(/\b(\d+)\.(\d+)\.(\d+)\b/);
+  if (!match) return false;
+  const version = match.slice(1).map(Number);
+  for (let index = 0; index < version.length; index += 1) {
+    if (version[index] > MINIMUM_PERMISSION_PROFILE_VERSION[index]) return true;
+    if (version[index] < MINIMUM_PERMISSION_PROFILE_VERSION[index])
+      return false;
+  }
+  return true;
+}
+
+/** Restricts model-run commands to the temporary checkout and minimal runtime files. */
+function permissionProfileArgs(workspace, sandboxProfile) {
+  const writable = sandboxProfile === "workspace-write";
+  const profile = "ai-sdlc-eval";
+  const access = writable ? "write" : "read";
+  const definition =
+    `permissions.${profile}={` +
+    `extends=${JSON.stringify(writable ? ":workspace" : ":read-only")},` +
+    `workspace_roots={${JSON.stringify(path.resolve(workspace))}=true},` +
+    'filesystem={":root"="deny",":minimal"="read",' +
+    '":tmpdir"="deny",":slash_tmp"="deny",' +
+    `":workspace_roots"={"."=${JSON.stringify(access)},` +
+    '".codex-tmp"="write"}},' +
+    "network={enabled=false}}";
+  return [
+    "--config",
+    `default_permissions=${JSON.stringify(profile)}`,
+    "--config",
+    definition,
+  ];
+}
+/** Rejects traversal, symlink components and existing fixture destinations. */
 function fixturePath(root, relative) {
   if (
     typeof relative !== "string" ||
@@ -42,67 +121,106 @@ function fixturePath(root, relative) {
   ) {
     throw new Error("Fixture path must stay inside the disposable checkout");
   }
-  const destination = path.resolve(root, relative);
-  if (!destination.startsWith(root + path.sep))
+  const canonicalRoot = realpathSync(root);
+  const destination = path.resolve(canonicalRoot, relative);
+  if (!destination.startsWith(canonicalRoot + path.sep))
     throw new Error("Fixture escapes checkout");
-  let parent = destination;
-  while (!existsSync(parent)) parent = path.dirname(parent);
-  const actual = realpathSync(parent);
-  if (actual !== root && !actual.startsWith(root + path.sep))
-    throw new Error("Fixture symlink escapes checkout");
+  const components = path.relative(canonicalRoot, destination).split(path.sep);
+  let current = canonicalRoot;
+  for (const [index, component] of components.entries()) {
+    current = path.join(current, component);
+    let details;
+    try {
+      details = lstatSync(current);
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      throw error;
+    }
+    if (details.isSymbolicLink())
+      throw new Error("Fixture paths cannot contain symbolic links");
+    if (index < components.length - 1 && !details.isDirectory())
+      throw new Error("Fixture parent path is not a directory");
+    if (index === components.length - 1)
+      throw new Error("Fixture destination already exists");
+  }
   return destination;
 }
 
-/** Runs Claude with each task's original restrictions, turn limit and dollar budget. */
-function runClaude(task, cwd) {
+/** Creates an empty temp directory only inside the disposable checkout. */
+function createTaskTemporaryDirectory(workspace) {
+  const workspacePath = path.resolve(workspace);
+  const workspaceDetails = lstatSync(workspacePath);
+  if (workspaceDetails.isSymbolicLink() || !workspaceDetails.isDirectory())
+    throw new Error("Evaluation checkout must be a regular directory");
+  const canonicalWorkspace = realpathSync(workspacePath);
+  const destination = path.join(canonicalWorkspace, ".codex-tmp");
+  try {
+    lstatSync(destination);
+    throw new Error(
+      "Evaluation temporary directory already exists; refusing to use it",
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  mkdirSync(destination, { mode: 0o700 });
+  const details = lstatSync(destination);
+  if (details.isSymbolicLink() || !details.isDirectory())
+    throw new Error("Evaluation temporary directory must be a real directory");
+  const canonicalDestination = realpathSync(destination);
+  if (path.dirname(canonicalDestination) !== canonicalWorkspace)
+    throw new Error("Evaluation temporary directory escaped the checkout");
+  return canonicalDestination;
+}
+
+/** Uses the authenticated local Codex CLI with least-privilege sandbox options. */
+function runCodex(task, cwd) {
+  const taskTemporaryDirectory = createTaskTemporaryDirectory(cwd);
+  const environment = isolatedEnvironment();
+  environment.TMPDIR = taskTemporaryDirectory;
+  environment.TMP = taskTemporaryDirectory;
+  environment.TEMP = taskTemporaryDirectory;
+  const profileCheck = execute(
+    "codex",
+    [...permissionProfileArgs(cwd, task.sandboxProfile), "features", "list"],
+    cwd,
+    undefined,
+    environment,
+  );
+  if (profileCheck.error || profileCheck.status !== 0) {
+    return {
+      replyText: "",
+      failure:
+        "Codex rejected the restricted evaluation profile. No model evaluation was executed.",
+    };
+  }
   const result = execute(
-    "claude",
+    "codex",
     [
-      "-p",
-      "--output-format",
-      "json",
-      "--max-turns",
-      String(task.maximumTurns),
-      "--max-budget-usd",
-      String(task.maximumBudgetInDollars),
-      "--permission-mode",
-      "acceptEdits",
-      "--allowedTools",
-      task.allowedTools,
+      "exec",
+      ...permissionProfileArgs(cwd, task.sandboxProfile),
+      ...CODEX_ISOLATION_ARGS,
+      "--cd",
+      cwd,
+      "-",
     ],
     cwd,
     task.prompt,
+    environment,
   );
-  if (result.error || result.status !== 0)
+  if (result.error || result.status !== 0) {
+    const reason =
+      result.error?.code === "ETIMEDOUT"
+        ? "timed out"
+        : `exited with status ${result.status ?? "unavailable"}`;
     return {
       replyText: "",
-      failure: `Claude did not complete (exit ${result.status ?? "unavailable"}).`,
+      failure: `Codex ${reason}. No evaluation result was accepted.`,
     };
-  try {
-    const reply = JSON.parse(result.stdout);
-    if (reply.is_error)
-      return { replyText: "", failure: "Claude reported an evaluation error." };
-    return {
-      replyText: String(reply.result ?? ""),
-      costInDollars: reply.total_cost_usd,
-    };
-  } catch {
-    return { replyText: "", failure: "Claude returned no valid result JSON." };
   }
+  return { replyText: String(result.stdout ?? "") };
 }
 
-/** Makes unsupported provider semantics explicit instead of widening task permissions. */
-function providerPrerequisite(agent) {
-  if (agent === "codex") {
-    return "Codex evals are NOT VERIFIED: the reviewed CLI has no proven mapping for task.allowedTools, maximumTurns and maximumBudgetInDollars. Native hook trust and bounded provider execution must be demonstrated before paid execution. No task was executed.";
-  }
-  const version = execute("claude", ["--version"], ROOT);
-  return version.error || version.status !== 0
-    ? "Claude Code is unavailable. No task was executed."
-    : null;
-}
-
-/** Clones committed source without inheriting the caller's ignored files or credentials. */
+/** Clones committed source without caller ignored files or a remote to the owner checkout. */
 function runTask(task, revision) {
   const temporary = mkdtempSync(path.join(os.tmpdir(), "ai-sdlc-eval-"));
   const checkout = path.join(temporary, "repo");
@@ -123,26 +241,19 @@ function runTask(task, revision) {
       ROOT,
     );
     if (clone.status !== 0) throw new Error("Disposable clone failed");
-    const checked = execute(
-      "git",
-      ["checkout", "--quiet", "--detach", revision],
-      checkout,
-    );
-    if (checked.status !== 0) throw new Error("Disposable checkout failed");
-    // Cloning a local repo must not leave a writable remote back to the owner's tree.
+    if (
+      execute("git", ["checkout", "--quiet", "--detach", revision], checkout)
+        .status !== 0
+    )
+      throw new Error("Disposable checkout failed");
     if (execute("git", ["remote", "remove", "origin"], checkout).status !== 0)
       throw new Error("Could not remove clone remote");
     for (const [file, content] of Object.entries(task.setupFiles)) {
       const destination = fixturePath(checkout, file);
       mkdirSync(path.dirname(destination), { recursive: true });
-      writeFileSync(destination, content);
+      writeFileSync(destination, content, { flag: "wx" });
     }
-    // Materialize clone-local dependencies from the CI-warmed store. Do not
-    // link writable node_modules back to the owner's checkout or run scripts.
-    if (
-      /\bpnpm\b/.test(task.allowedTools) ||
-      task.checks.some((command) => /\bpnpm\b/.test(command))
-    ) {
+    if (task.installFrontendDependencies) {
       const install = execute(
         "pnpm",
         [
@@ -157,47 +268,34 @@ function runTask(task, revision) {
       );
       if (install.status !== 0)
         throw new Error(
-          "Disposable frontend dependencies are unavailable in the offline package store. Warm it with the repository's frozen-lockfile install before evaluation.",
+          "Disposable frontend dependencies are unavailable in the offline package store.",
         );
     }
-    reply = runClaude(task, checkout);
+    reply = runCodex(task, checkout);
     if (reply.failure) failures.push(reply.failure);
     failures.push(...judgeReply(task, reply.replyText ?? ""));
     if (!reply.failure) {
-      for (const hidden of task.hiddenChecks) {
-        const destination = fixturePath(checkout, hidden.destination);
-        mkdirSync(path.dirname(destination), { recursive: true });
-        copyFileSync(fixturePath(checkout, hidden.source), destination);
-      }
-      for (const command of task.checks) {
-        // Check commands are reviewed repository task definitions, not model output.
-        const result = spawnSync(command, {
-          cwd: checkout,
-          shell: true,
-          encoding: "utf8",
-          timeout: TIMEOUT,
-          maxBuffer: 16 * 1024 * 1024,
-        });
-        if (result.status !== 0)
+      for (const check of task.checks) {
+        if (!runTaskCheck(check, checkout, revision))
           failures.push("A repository task check failed.");
       }
     }
   } catch (error) {
     failures.push(error.message);
   } finally {
-    // Remove only the exact newly allocated temporary directory, even after failure.
     rmSync(temporary, { recursive: true, force: true });
   }
   console.log(`${task.name}: ${failures.length === 0 ? "Pass" : "Fail"}`);
-  return { name: task.name, failures, costInDollars: reply.costInDollars };
+  return { name: task.name, failures };
 }
 
-/** Selects committed tasks and refuses to mistake missing prerequisites for success. */
 function main() {
   const options = readCommandLineOptions(process.argv.slice(2));
-  const agent = options.agent ?? "claude";
-  if (!["claude", "codex"].includes(agent))
-    throw new Error("Use --agent claude or --agent codex");
+  const unknown = Object.keys(options).filter(
+    (name) => !["task", "summary"].includes(name),
+  );
+  if (unknown.length)
+    throw new Error("Use only --task <name> and optional --summary <file>");
   const tasks = readdirSync(path.join(ROOT, "evals/tasks"))
     .filter((file) => file.endsWith(".json"))
     .sort()
@@ -209,29 +307,33 @@ function main() {
     )
     .filter((task) => !options.task || task.name === options.task);
   if (!tasks.length) throw new Error("No eval tasks matched");
-  const prerequisite = providerPrerequisite(agent);
-  const heading = `Provider: ${agent}. Cost is reported only when the provider returns it.\n`;
-  if (prerequisite) {
-    const report = heading + prerequisite + "\n";
-    process.stdout.write(report);
-    if (typeof options.summary === "string")
-      appendFileSync(options.summary, report);
+  const version = execute("codex", ["--version"], ROOT);
+  if (version.error || version.status !== 0) {
+    process.stdout.write(
+      "Codex CLI is unavailable. No evaluation task was executed.\n",
+    );
+    process.exitCode = 1;
+    return;
+  }
+  if (!supportsRestrictedPermissionProfiles(version.stdout)) {
+    process.stdout.write(
+      "Codex CLI 0.138.0 or newer is required for restricted evaluation permission profiles. No evaluation task was executed.\n",
+    );
     process.exitCode = 1;
     return;
   }
   const status = execute("git", ["status", "--porcelain"], ROOT);
   if (status.status !== 0 || status.stdout.trim())
     throw new Error(
-      "Commit reviewed eval inputs first; evaluations run committed source only. Do not stash unrelated work for the runner.",
+      "Commit reviewed evaluation inputs first; evaluations use committed source only. Do not stash unrelated work for this runner.",
     );
   const revision = execute("git", ["rev-parse", "HEAD"], ROOT);
   if (revision.status !== 0)
-    throw new Error("Cannot identify committed eval revision");
+    throw new Error("Cannot identify committed evaluation revision");
   const summary = summariseResults(
     tasks.map((task) => runTask(task, revision.stdout.trim())),
   );
-  const report =
-    heading + `Revision: ${revision.stdout.trim()}\n` + summary.report;
+  const report = `Provider: Codex CLI (local sign-in; no API key is added by this repository). Model charges may apply; this runner does not enforce a spending cap.\nRevision: ${revision.stdout.trim()}\n\n${summary.report}`;
   process.stdout.write(report);
   if (typeof options.summary === "string")
     appendFileSync(options.summary, report);

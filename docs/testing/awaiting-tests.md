@@ -72,13 +72,14 @@ plain-English explanation. Custom PR review-gate cases were removed on
 2026-12-11 at the owner's request. Product application tests were removed on
 2026-12-16. Workflow tests in this section remain active.
 
-| Cases         | Public interface and coverage                                                                                                                                                |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AI-SDLC-01    | `workflow-gates.test.mjs`: missing/draft/closed/superseded records, human acceptance and assistant rejection.                                                                |
-| AI-SDLC-02–05 | `policy-hook.test.mjs`: native/MCP/patch payloads, explicit error denials, template/credential/symlink paths, protected Git and merge policy. No forbidden command executes. |
-| AI-SDLC-07    | `format-and-evals.test.mjs`: changed regular paths, spaces/options, exclusions, deletion/symlinks, committed base and formatter failure.                                     |
-| AI-SDLC-08    | `format-and-evals.test.mjs`: clone isolation, cleanup after provider outcomes, caller edits/ignored files, removed remotes and missing offline dependencies.                 |
-| AI-SDLC-09    | `format-and-evals.test.mjs`: unsupported Codex limits return nonzero NOT VERIFIED without executing a model task.                                                            |
+| Cases         | Public interface and coverage                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI-SDLC-01    | `workflow-gates.test.mjs`: missing/draft/closed/superseded records, human acceptance and assistant rejection.                                                                                       |
+| AI-SDLC-02–05 | `policy-hook.test.mjs`: native/MCP/patch payloads, explicit error denials, credential-path checks including symlinks and hard links, protected Git and merge policy. No forbidden command executes. |
+| AI-SDLC-06    | `codex-hook-handlers.test.mjs`: Codex PreToolUse/PostToolUse registration, supported frontend formatting, unsupported tool/event isolation and formatter failure.                                   |
+| AI-SDLC-07    | `format-and-evals.test.mjs`: changed regular paths, spaces/options, exclusions, deletion/symlinks, committed base and formatter failure.                                                            |
+| AI-SDLC-08    | `format-and-evals.test.mjs`: clone isolation, cleanup after provider outcomes, caller edits/ignored files, removed remotes and missing offline dependencies.                                        |
+| AI-SDLC-09    | `format-and-evals.test.mjs`: deprecated provider flags fail without invoking Codex; the runner records sandbox and isolation settings in its executable-double check.                               |
 
 Run `node --test scripts/ai-sdlc/*.test.mjs`. These public CLI tests use
 synthetic files and external executable doubles. They do not prove native

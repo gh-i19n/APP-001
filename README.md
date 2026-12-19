@@ -32,6 +32,7 @@ depricated/               Quarantined, superseded code — not a source of truth
 ## Local setup
 
 **Backend**
+
 ```bash
 docker compose up -d postgres # Postgres on localhost:5433 (see compose.yaml)
 cd server
@@ -39,6 +40,7 @@ cd server
 ```
 
 **Frontend**
+
 ```bash
 cd client
 pnpm install
@@ -113,4 +115,4 @@ See the comments in `compose.yaml` and each `Dockerfile` for how the build is st
 
 ## Project conventions
 
-`CLAUDE.md` / `AGENTS.md` at the repo root define the binding engineering rules for this codebase — layering contracts, component architecture, styling discipline, and the quarantine policy for superseded code under `depricated/`. Read them before contributing.
+[`AGENTS.md`](AGENTS.md) defines the binding engineering rules for this codebase. Read it and the [development guide](docs/engineering/development-guide.md) before contributing.

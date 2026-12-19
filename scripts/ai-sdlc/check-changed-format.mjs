@@ -48,7 +48,6 @@ try {
   const selected = [...new Set(files)].filter((file) => {
     const absolute = path.resolve(root, file);
     return (
-      !file.startsWith("scripts/ai-sdlc/vendor/") &&
       supported.test(file) &&
       absolute.startsWith(root + path.sep) &&
       existsSync(absolute) &&

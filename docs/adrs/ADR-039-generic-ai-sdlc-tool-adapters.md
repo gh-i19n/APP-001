@@ -1,10 +1,14 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-05
 decision-makers: "@gh-i19n"
 ---
 
 # ADR-039: Generic AI SDLC procedures with native tool adapters
+
+> Superseded by [proposed ADR-040](ADR-040-codex-native-ai-sdlc.md) in the
+> Codex-native workflow change. This preserves the history of the accepted
+> 2026-12-05 decision; the replacement becomes effective when accepted.
 
 ## Context and problem statement
 
@@ -55,4 +59,4 @@ Passing independent review does not replace human gate acceptance.
 
 - [Accepted plan](../changes/draft-align-ai-sdlc-workflow/plan.md)
 - [Operator guide](../engineering/ai-sdlc-workflow.md)
-- [Procedure provenance](../../.agents/skills/ai-sdlc/references/source.md)
+- [Historical setup audit](../engineering/ai-sdlc-alignment-audit-2026-12-05.md)

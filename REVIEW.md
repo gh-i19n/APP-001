@@ -4,7 +4,8 @@ The reviewer assesses every pull request with these rules. Findings inform
 the owner's decision. This guide does not create a required checkbox, approval
 count, or CI review status.
 
-For Codex, use the repository AI SDLC skill and its read-only reviewer guides.
+Use `$ai-sdlc` and its read-only reviewer guides for changes that follow the
+repository workflow.
 Review `.codex/`, `.agents/` and `scripts/ai-sdlc/` as policy and permission
 changes. Configuration presence does not prove runtime enforcement.
 
@@ -24,7 +25,7 @@ Review the diff once for each pass and tag every finding with its pass.
    tokens, credentials or personal data in URLs, logs, query keys or browser
    storage; secrets in `NEXT_PUBLIC_*` values; untrusted input inside a
    workflow `run:` script.
-3. **[policy]** Compliance with `AGENTS.md`, `CLAUDE.md`, `docs/rules/` and the
+3. **[policy]** Compliance with `AGENTS.md`, `docs/rules/` and the
    change's `docs/changes/` records: hexagonal layer boundaries and controller
    size, feature-owned code in `src/features/`, icons from `@eventorch/icons`,
    GitLab illustrations from `@eventorch/ui` (never an icon beside one),

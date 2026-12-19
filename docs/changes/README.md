@@ -1,16 +1,16 @@
 # Change records
 
 Every feature and every significant fix gets a folder here, named after its
-GitHub issue: `docs/changes/<issue-number>-<short-name>/`, for example
-`docs/changes/142-triage-and-vitals/`. The folder holds what each stage of the
-[delivery lifecycle](https://github.com/Healthalyst-Africa/claude-plugins#readme)
-produced, so anyone can see why the code is the way it is.
+issue: `docs/changes/<issue-number>-<short-name>/`, for example
+`docs/changes/142-triage-and-vitals/`. The folder holds what each stage of this
+repository's delivery lifecycle produced, so anyone can see why the code
+is the way it is.
 
-| File        | Stage  | Written with                   | Accepted by                     |
-| ----------- | ------ | ------------------------------ | ------------------------------- |
-| `intent.md` | Plan   | `/ai-native-sdlc:write-intent` | The product owner               |
-| `spec.md`   | Design | `/ai-native-sdlc:write-spec`   | The lead developer              |
-| `plan.md`   | Build  | `/ai-native-sdlc:write-plan`   | The developer who will build it |
+| File        | Stage  | Written with    | Accepted by                     |
+| ----------- | ------ | --------------- | ------------------------------- |
+| `intent.md` | Plan   | `$write-intent` | The product owner               |
+| `spec.md`   | Design | `$write-spec`   | The lead developer              |
+| `plan.md`   | Build  | `$write-plan`   | The developer who will build it |
 
 Each file starts with a status line: `Draft`, `Accepted`, `Superseded` or
 `Closed`. Acceptance is a merged pull request or a commit that changes the
@@ -29,10 +29,10 @@ to need design, stop and write an `intent.md`.
 - Keep the folders after the work ships. Mark replaced records `Superseded`
   and link their replacement.
 
-## Use from either assistant
+## Use in Codex
 
-These are generic AI SDLC records. Claude uses the shared plugin; Codex reads
-`.agents/skills/ai-sdlc/SKILL.md`. Both resume the same folder. Record each
-human acceptance, its date and the chat/PR evidence in the artifact, then
-preserve it in git history. Assistant verdicts do not accept human gates.
+Start with `$ai-sdlc` or invoke one of the direct skills in
+`.agents/skills/`. Resume the same folder across sessions. Record each human
+acceptance, its date and evidence in the artifact, then preserve it in Git
+history. An assistant verdict does not accept a human gate.
 Do not ask for the same acceptance again unless its scope changes materially.
