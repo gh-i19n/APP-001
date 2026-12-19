@@ -1,15 +1,15 @@
 # Eventorch engineering rules
 
-The engineering standard for this repository, for people and agents alike.
-`CLAUDE.md` adds the day-one commands and verification steps on top of it.
-Keep this file focused on durable repository facts; put repeatable procedures
-in skills or scripts.
+The engineering standard for this repository, for people and AI tools alike.
+Keep this file focused on durable repository facts; put day-one commands in
+`docs/engineering/development-guide.md` and repeatable procedures in skills or
+scripts.
 
 ## Authority and sources
 
 Read these before changing code, in this order of authority:
 
-1. This file and `CLAUDE.md`.
+1. This file and the applicable directory-level `AGENTS.md` files.
 2. The detailed rules in `docs/rules/`: `standard.md` (every change),
    `backend.md` (Spring Boot, hexagonal/DDD layers) and `frontend.md`
    (Next.js, shared UI package, component and styling law).
@@ -43,8 +43,7 @@ Read these before changing code, in this order of authority:
   packages include `@eventorch/ui`, `@eventorch/icons`, `@eventorch/api` and
   `@eventorch/public-portals`.
 - Record a decision that is hard to reverse, crosses modules, adds a
-  dependency or vendor, or touches personal data as an ADR with
-  `/ai-native-sdlc:write-adr`.
+  dependency or vendor, or touches personal data as an ADR with `$write-adr`.
 
 ## Design system
 
@@ -85,42 +84,40 @@ Read these before changing code, in this order of authority:
 
 ## How work flows
 
-This repository follows a generic six-stage AI SDLC workflow, inspired by
-Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook),
-using the `ai-native-sdlc` plugin enabled in `.claude/settings.json`
-(ADR-039).
+This repository follows its six-stage AI SDLC: Plan → Design → Build → Test →
+Deploy → Maintain. Start with `$ai-sdlc`; the stage procedures are directly
+available as repository skills under `.agents/skills/`.
 
-| Stage      | Produces                                                                   | Accepted by                  |
-| ---------- | -------------------------------------------------------------------------- | ---------------------------- |
-| 1 Plan     | `docs/changes/<issue>-<slug>/intent.md` (`write-intent`)                   | Product owner                |
-| 2 Design   | `spec.md` with concerns listed (`write-spec`)                              | Lead developer               |
-| 3 Build    | `plan.md` in plan mode (`write-plan`), then the code                       | The developer                |
-| 4 Test     | Check results, screenshots, `verifier` and security review                 | Evidence in the pull request |
-| 5 Deploy   | An owner-created pull request into `dev`; a release pull request to `main` | Repository owner             |
-| 6 Maintain | Incident reviews in `docs/incidents/` (`review-incident`)                  | The developer on duty        |
+| Stage      | Produces                                                             | Accepted by                  |
+| ---------- | -------------------------------------------------------------------- | ---------------------------- |
+| 1 Plan     | `docs/changes/<issue>-<slug>/intent.md` (`$write-intent`)            | Product owner                |
+| 2 Design   | `spec.md` with concerns listed (`$write-spec`)                       | Lead developer               |
+| 3 Build    | Accepted `plan.md` (`$write-plan`), then implementation              | Developer                    |
+| 4 Test     | Check results and review evidence (`$verify-change`)                 | Evidence in the pull request |
+| 5 Deploy   | Owner-created feature PR into `dev`; release PR from `dev` to `main` | Repository owner             |
+| 6 Maintain | Incident review in `docs/incidents/` (`$review-incident`)            | Developer on duty            |
 
 - Small fixes (a typo, a one-file bug fix, a dependency update) start at
   stage 3 with no change record; the pull request explains them.
 - Nothing is built without an accepted `plan.md`. If the work departs from
   it, update `plan.md` in the same commit.
 - Pull requests target `dev`. `main` only takes `dev`, through a release pull
-  request checked with `/ai-native-sdlc:prepare-release`.
+  request checked with `$prepare-release`.
 - Agents never merge, never push to `main`, `dev` or `staging`, and never
   deploy to production.
 
 ## Tools and branches
 
-- The same accepted intent, specification and plan apply to Claude and Codex.
+- The same accepted intent, specification and plan apply across Codex sessions.
   Human acceptance is recorded with its source and date; an assistant never
   supplies it. Resume accepted work without asking for the same gate again.
-- Codex: read `.agents/skills/ai-sdlc/SKILL.md` and the current procedure.
-  Claude: use the `ai-native-sdlc` plugin and these same repository rules.
+- Start with `$ai-sdlc` and use the direct repository skill for the current
+  procedure. Ordinary natural-language requests follow these same rules.
 - Integration branch: `dev`. Production branch: `main`. Protected branches:
-  `main`, `dev`, `staging`. Feature branches use `codex/` for Codex and
-  `claude/` for Claude.
+  `main`, `dev`, `staging`. Feature branches use the `codex/` prefix.
 - The repository owner creates, reviews and merges pull requests. Feature
   pull requests target `dev`; releases go from `dev` to `main` and include
-  `prepare-release` evidence. The repository requires the normal `verify` and
+  `$prepare-release` evidence. The repository requires the normal `verify` and
   `Dependency review` checks; no automated PR-authoring or review gate is used.
 - Assistants provide review evidence when asked, but never claim the owner's
   review or merge on the owner's behalf.
@@ -164,7 +161,7 @@ using the `ai-native-sdlc` plugin enabled in `.claude/settings.json`
 
 - The accepted plan was followed, or updated where the work departed.
 - The requested behaviour works, including failure and permission paths.
-- The repository's checks pass (see `CLAUDE.md`), and the report lists what
+- The repository's checks pass (see `docs/engineering/development-guide.md`), and the report lists what
   ran and what did not.
 - User-facing changes were exercised through the real journey at desktop and
   mobile widths, with the browser console and network panel checked and a

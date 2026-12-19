@@ -57,15 +57,22 @@ test("AI-SDLC-01: a missing record blocks progression", (t) => {
   assert.match(result.stderr, /required change record is missing/);
 });
 
-test("AI-SDLC-01: assistant self-approval is rejected", (t) => {
-  const directory = record(t);
-  writeFileSync(
-    path.join(directory, "plan.md"),
-    "Status: Accepted\n\n## Acceptance\nAccepted by: Codex agent\nAccepted on: 2026-12-05\nEvidence: my own verdict\n",
-  );
-  const result = gate(directory, "build");
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /named human acceptance/);
+test("AI-SDLC-01: automated acceptance actors are rejected", (t) => {
+  for (const actor of [
+    "Codex agent",
+    "Claude",
+    "AI assistant",
+    "automated reviewer",
+  ]) {
+    const directory = record(t);
+    writeFileSync(
+      path.join(directory, "plan.md"),
+      `Status: Accepted\n\n## Acceptance\nAccepted by: ${actor}\nAccepted on: 2026-12-05\nEvidence: my own verdict\n`,
+    );
+    const result = gate(directory, "build");
+    assert.equal(result.status, 1, `${actor} must not accept a gate`);
+    assert.match(result.stderr, /named human acceptance/);
+  }
 });
 
 test("AI-SDLC-01: an earlier stage does not require a later artifact", (t) => {

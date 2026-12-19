@@ -1,46 +1,61 @@
 ---
 name: ai-sdlc
-description: Run the generic six-stage AI SDLC workflow in Eventorch, including intent, specification, plan, implementation verification, ADRs, PR preparation, release readiness and incident reviews. Use for substantial changes and maintenance, and to resume accepted work across Claude and Codex.
+description: Run Eventorch's six-stage AI SDLC, resume an existing change record, or choose the right workflow procedure for a feature, fix, release, decision, or incident.
 ---
 
-# Generic AI SDLC workflow
+# Eventorch AI SDLC
 
-Read `AGENTS.md`, `CLAUDE.md` and the existing change folder before acting.
-Follow Plan → Design → Build → Test → Deploy → Maintain. People accept gates.
-Resume the same record across tools. Acceptances already given remain valid
-unless the artifact changes materially. Never infer missing acceptance.
+Read `AGENTS.md`, `docs/engineering/development-guide.md`, and the nearest
+local instructions before work. Follow Plan → Design → Build → Test → Deploy →
+Maintain. The owner accepts each required artifact; an assistant records only
+acceptance the owner actually gave. Resume an existing record and do not ask
+for an unchanged acceptance again.
 
-| Task                     | Procedure                                                             |
-| ------------------------ | --------------------------------------------------------------------- |
-| Capture intent           | [write-intent](references/procedures/write-intent/SKILL.md)           |
-| Specify behavior         | [write-spec](references/procedures/write-spec/SKILL.md)               |
-| Plan implementation      | [write-plan](references/procedures/write-plan/SKILL.md)               |
-| Record architecture      | [write-adr](references/procedures/write-adr/SKILL.md)                 |
-| Verify implementation    | [verify-change](references/procedures/verify-change/SKILL.md)         |
-| Prepare a PR             | [open-pull-request](references/procedures/open-pull-request/SKILL.md) |
-| Assess release readiness | [prepare-release](references/procedures/prepare-release/SKILL.md)     |
-| Review an incident       | [review-incident](references/procedures/review-incident/SKILL.md)     |
+| Work                           | Skill                                               |
+| ------------------------------ | --------------------------------------------------- |
+| Capture a requested change     | [$write-intent](../write-intent/SKILL.md)           |
+| Define expected behavior       | [$write-spec](../write-spec/SKILL.md)               |
+| Plan implementation            | [$write-plan](../write-plan/SKILL.md)               |
+| Record an engineering decision | [$write-adr](../write-adr/SKILL.md)                 |
+| Verify completed work          | [$verify-change](../verify-change/SKILL.md)         |
+| Prepare owner-reviewed PR text | [$open-pull-request](../open-pull-request/SKILL.md) |
+| Assess a release               | [$prepare-release](../prepare-release/SKILL.md)     |
+| Learn from an incident         | [$review-incident](../review-incident/SKILL.md)     |
 
-Read only the procedure needed for the current stage. Draft planning artifacts
-are allowed before acceptance; implementation requires an accepted plan.
-Before implementing substantial work, run
-`node scripts/ai-sdlc/check-change.mjs --record <change-directory> --stage build`.
-This checks recorded evidence; a person must still verify its provenance.
-A small fix uses the repository's documented exception, not an invented waiver.
+For a substantial change, use the following gates in order:
 
-Delegate finished-work verification to a fresh, read-only reviewer using
-[verifier](references/verifier.md), and use a separate
-[security reviewer](references/security-reviewer.md) for sensitive changes.
-Both report evidence; neither accepts human gates. Include untracked files.
+1. **Plan:** write `intent.md` and wait for owner acceptance.
+2. **Design:** write `spec.md`, resolve concerns, and wait for lead-developer
+   acceptance.
+3. **Build:** write `plan.md`, wait for developer acceptance, then implement.
+4. **Test:** run the checks required by the repository and report evidence.
+5. **Deploy:** prepare evidence for the owner; the owner creates, reviews, and
+   merges pull requests.
+6. **Maintain:** review incidents and feed corrective actions back into the
+   workflow.
 
-Codex reads these procedures directly. Claude can use the installed
-`ai-native-sdlc` plugin with the same repository rules. Never assume a Claude
-hook runs in Codex. See [the operator guide](../../../docs/engineering/ai-sdlc-workflow.md)
-for trust, coverage and outstanding prerequisites.
+Small one-file fixes may use the documented exception in `AGENTS.md`. Do not
+invent a waiver. Before a substantial implementation, run:
 
-New tests require explicit owner authorization. Log missing cases instead.
-The repository owner creates, reviews and merges pull requests. The assistant
-prepares change evidence and a PR description; it does not create or publish
-the PR unless the owner explicitly asks. Feature PRs target `dev`; releases
-flow from `dev` to `main` with `prepare-release` evidence. Never claim the
-owner's review or merge on their behalf.
+```sh
+node scripts/ai-sdlc/check-change.mjs --record <change-directory> --stage build
+```
+
+This checks recorded fields; it cannot verify who accepted them. New tests
+need explicit owner authorization. List missing cases in
+`docs/testing/awaiting-tests.md` until authorized.
+
+Use the [operator guide](../../../docs/engineering/ai-sdlc-workflow.md) for
+tool setup, hook trust, evaluation limits, and what remains manual. Local hooks
+are guardrails, not substitutes for CI or GitHub controls.
+
+The owner creates, reviews, and merges pull requests. Feature pull requests
+target `dev`; release pull requests go from `dev` to `main`. Never claim the
+owner's approval or merge.
+
+For a finished change, ask a fresh read-only reviewer to use
+[`verifier.md`](references/verifier.md). Ask a separate security reviewer for
+changes involving authentication, permissions, uploads, external input,
+dependencies, workflows, or personal data using
+[`security-reviewer.md`](references/security-reviewer.md). Include untracked
+files in both reviews.

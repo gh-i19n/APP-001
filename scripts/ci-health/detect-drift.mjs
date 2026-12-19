@@ -1,7 +1,7 @@
 // Compares the daily Client CI failure rate with its own rolling baseline.
 // Detection is deliberately plain arithmetic (mean, standard deviation and
-// Western Electric run rules) so that whether to raise an alert never depends
-// on a model. Claude is only asked to diagnose after this script decides.
+// Western Electric run rules) so whether to raise an alert never depends on a
+// model. The resulting issue is reviewed manually using the repository process.
 //
 //   node scripts/ci-health/detect-drift.mjs --runs ci-runs.jsonl \
 //     --bands scripts/ci-health/control-bands.json [--report report.md] \
@@ -88,13 +88,13 @@ export function classifyDrift(dailyRates, bands) {
   }
 
   const measuredBaseline = calculateBaseline(
-    baselinePoints.map((point) => point.failureRate)
+    baselinePoints.map((point) => point.failureRate),
   );
   const baseline = {
     ...measuredBaseline,
     standardDeviation: Math.max(
       measuredBaseline.standardDeviation,
-      bands.minimumStandardDeviation
+      bands.minimumStandardDeviation,
     ),
   };
   const scoredPoints = recentPoints.map((point) => ({
@@ -173,13 +173,13 @@ export function renderReport(classification, bands) {
       "| --- | ---: | ---: | ---: | ---: |",
       ...classification.recentPoints.map(
         (point) =>
-          `| ${point.day} | ${point.runs} | ${point.failures} | ${formatPercentage(point.failureRate)} | ${point.deviations.toFixed(1)} |`
+          `| ${point.day} | ${point.runs} | ${point.failures} | ${formatPercentage(point.failureRate)} | ${point.deviations.toFixed(1)} |`,
       ),
-      ""
+      "",
     );
   }
   lines.push(
-    "Next step: run `/ai-native-sdlc:review-incident` on this issue, or close it with the reason if the rise is understood."
+    "Next step: review the incident with `$review-incident`, or close this issue with the reason if the rise is understood.",
   );
   return `${lines.join("\n")}\n`;
 }
@@ -188,7 +188,7 @@ function main() {
   const options = readCommandLineOptions(process.argv.slice(2));
   if (typeof options.runs !== "string" || typeof options.bands !== "string") {
     console.error(
-      "Usage: detect-drift.mjs --runs <file.jsonl> --bands <control-bands.json>"
+      "Usage: detect-drift.mjs --runs <file.jsonl> --bands <control-bands.json>",
     );
     process.exit(1);
   }
@@ -196,7 +196,7 @@ function main() {
   const runs = parseRuns(readFileSync(options.runs, "utf8"));
   const classification = classifyDrift(
     calculateDailyFailureRates(runs, bands),
-    bands
+    bands,
   );
   const report = renderReport(classification, bands);
 

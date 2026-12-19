@@ -31,6 +31,6 @@ The UI package separates shadcn/Radix primitives from reusable compositions. No 
 
 The full GitLab SVGs library (`@gitlab/svgs` 3.169.0, MIT) is available locally in `.illustration-library/gitlab-svgs/`. Open `gallery.html` in that folder to browse 123 illustration previews in their original colours. The library also includes the upstream icon assets, metadata and licence.
 
-This mirrors HealthAlyst's local catalogue setup: the raw download is excluded through the repository's `.git/info/exclude` and is outside the pnpm workspace packages. It is also excluded from Docker build contexts. It is not an installed application dependency.
+The raw download is excluded through the repository's `.git/info/exclude` and is outside the pnpm workspace packages. It is also excluded from Docker build contexts. It is not an installed application dependency.
 
 Adapt selected artwork into `packages/ui/src/illustrations/`, retain its source attribution and MIT notice, and use Eventorch's semantic theme colours. Applications consume those components through `@eventorch/ui/illustrations/<name>`.

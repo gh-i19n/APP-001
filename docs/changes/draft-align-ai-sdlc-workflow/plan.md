@@ -1,3 +1,9 @@
+> **Superseded:** The current direction is recorded in
+> [draft-codex-native-ai-sdlc](../draft-codex-native-ai-sdlc/intent.md),
+> [specification](../draft-codex-native-ai-sdlc/spec.md) and
+> [plan](../draft-codex-native-ai-sdlc/plan.md). This file is retained as
+> historical evidence.
+
 # Generic AI SDLC workflow
 
 Status: Accepted workflow baseline; current cleanup authorized · Date: 2026-12-11

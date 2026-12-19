@@ -1,3 +1,9 @@
+> **Superseded:** The current direction is recorded in
+> [draft-codex-native-ai-sdlc](../draft-codex-native-ai-sdlc/intent.md),
+> [specification](../draft-codex-native-ai-sdlc/spec.md) and
+> [plan](../draft-codex-native-ai-sdlc/plan.md). This verification is retained
+> as historical evidence and does not describe the current setup.
+
 # Generic AI SDLC workflow cleanup verification
 
 Date: 2026-12-11 · Branch: `codex/remove-automated-pr-review-gate`
