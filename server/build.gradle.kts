@@ -47,7 +47,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     // API documentation
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
     // Spring Modulith
     implementation("org.springframework.modulith:spring-modulith-starter-core")
