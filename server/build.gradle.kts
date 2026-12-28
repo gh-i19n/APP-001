@@ -12,7 +12,7 @@ buildscript {
 
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.flywaydb.flyway") version "12.4.0"
 }
@@ -47,7 +47,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     // API documentation
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 
     // Spring Modulith
     implementation("org.springframework.modulith:spring-modulith-starter-core")
